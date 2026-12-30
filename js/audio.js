@@ -296,6 +296,71 @@ export function sfx(name) {
   }
 }
 
+// ---------- 环境声：宫里的鸟（birds.js 经 world3d 报上来；v 0–1 按远近，pan -1–1 左右）----------
+// 正在念台词时不出声，免得盖过英文；音效开关关着也不出声
+export function ambient(name, v = 1, pan = 0, n = 1) {
+  if (!getS().sfx || speaking || !(v > 0.02)) return;
+  if (!ctx || ctx.state !== 'running') return; // 玩家还没点过屏幕时不出声，也不在这里新建声音环境
+  const c = ctx, t = c.currentTime + 0.02, r = Math.random, out = c.createGain();
+  out.gain.value = Math.min(1, v) * 0.85;
+  if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); out.connect(p).connect(c.destination); }
+  else out.connect(c.destination);
+  const tone = (t0, f, f1, dur, peak, type = 'sine', dest = out) => {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t0);
+    o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.03, dur * 0.15));
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(dest);
+    o.start(t0);
+    o.stop(t0 + dur + 0.02);
+  };
+  switch (name) {
+    case 'flutter': case 'flitter': { // 一群飞起来：每只一串短促的扑翅声，越拍越轻，一只接一只；小鸟拍得快、声音尖
+      const small = name === 'flitter', k = Math.max(1, Math.min(8, n | 0));
+      for (let b = 0; b < k; b++) {
+        const t0 = t + (b === 0 ? 0 : 0.05 + r() * 0.35), rate = small ? 15 + r() * 4 : 9 + r() * 4, m = 7 + Math.floor(r() * 5), f0 = small ? 2000 + r() * 800 : 900 + r() * 700;
+        for (let i = 0; i < m; i++) env2(c, out, t0 + i / rate + (r() - 0.5) * 0.01, 0.004, 0, small ? 0.03 : 0.045, (small ? 0.08 : 0.15) * (1 - i / m) ** 1.4 + 0.004, 'bandpass', f0 * (1 + i * 0.02), 1.1);
+        if (!small) env2(c, out, t0, 0.01, 0, 0.12, 0.06, 'lowpass', 320, 0.7);
+      }
+      break;
+    }
+    case 'coo': { // pigeon 的「咕——咕咕」：两个差 21 Hz 的正弦叠在一起发颤，先扬后落，再滤掉高频
+      const f = 380 + r() * 60, lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 900; lp.connect(out);
+      for (let j = 0, reps = r() < 0.5 ? 2 : 1; j < reps; j++) for (const df of [0, 21]) {
+        const t0 = t + j * 0.7, o = c.createOscillator(), g = c.createGain();
+        o.frequency.setValueAtTime(f + df, t0);
+        o.frequency.linearRampToValueAtTime((f + df) * 1.1, t0 + 0.18);
+        o.frequency.linearRampToValueAtTime((f + df) * 0.92, t0 + 0.5);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.032, t0 + 0.07);
+        g.gain.setValueAtTime(0.032, t0 + 0.3);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+        o.connect(g).connect(lp);
+        o.start(t0);
+        o.stop(t0 + 0.6);
+      }
+      break;
+    }
+    case 'chirp': { // 麻雀：几声很短的高音，往下滑
+      for (let i = 0, m = 2 + Math.floor(r() * 4), t0 = t; i < m; i++, t0 += 0.07 + r() * 0.06) { const f = 3400 + r() * 1300; tone(t0, f, f * (0.62 + r() * 0.15), 0.06, 0.03); }
+      break;
+    }
+    case 'caw': { // 乌鸦：sawtooth 过两个带通，声音发扁，音高往下掉
+      const b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
+      b1.type = 'bandpass'; b1.frequency.value = 1300; b1.Q.value = 2.2; b1.connect(out);
+      b2.type = 'bandpass'; b2.frequency.value = 2500; b2.Q.value = 3; b2.connect(out);
+      for (let i = 0, m = 1 + Math.floor(r() * 3); i < m; i++) { const f = 470 + r() * 80; tone(t + i * 0.42, f, f * 0.8, 0.3, 0.09, 'sawtooth', b1); tone(t + i * 0.42, f, f * 0.8, 0.3, 0.05, 'sawtooth', b2); }
+      break;
+    }
+    default: break;
+  }
+  setTimeout(() => { try { out.disconnect(); } catch { /* 已经断开了 */ } }, 4500);
+}
+
 // ---------- 乐器：都只用 Web Audio 现场合成，不加载任何音频文件 ----------
 // 古筝 D 调定弦：21 根弦，D2 到 D6 的五声音阶。宫调（D）、羽调（B）、商调（E）都在这套弦上
 const STR = (() => { const o = [73.416, 82.407, 92.499, 110, 123.471], a = []; for (let k = 0; a.length < 21; k++) for (const f of o) if (a.length < 21) a.push(f * 2 ** k); return a; })();

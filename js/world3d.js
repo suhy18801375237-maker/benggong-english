@@ -509,7 +509,16 @@ float chHole() {
   const koi = createKoi(T, scene);
   let koiSet = false;
   // 空地上的鸟（birds.js）：吃食、被人惊飞、换个地方落下；夜里不出来
-  const birds = createBirds(T, scene);
+  // 鸟叫、扑翅的声音：离主角越远越轻（15 米外听不见），按在屏幕上的左右分声道；交给 app.js 的音效
+  const _bv = new T.Vector3();
+  const birds = createBirds(T, scene, { onSound: (kind, x, z, n) => {
+    if (!opts.onSound || mode !== 'world') return;
+    const me = ents.get('me'), cx = me ? me.x : want.tx, cz = me ? me.z : want.tz, v = 1 - Math.hypot(x - cx, z - cz) / 15;
+    if (v <= 0.05) return;
+    _bv.set(x, groundY(x, z), z).project(camera);
+    if (_bv.z > 1) return;
+    opts.onSound(kind, v * v, Math.max(-1, Math.min(1, _bv.x)) * 0.7, n);
+  } });
   function waterPoint(w) {
     if (w.kind === 'rect') return [w.x0 + Math.random() * (w.x1 - w.x0), w.z0 + Math.random() * (w.z1 - w.z0)];
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.75;

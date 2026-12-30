@@ -17,7 +17,7 @@ import { hasPor, warmPor, porInfo } from './portraits.js';
 import { livePor } from './livepor.js';
 import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
 import { CG } from './cg_data.js';
-import { speak, sfx, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
+import { speak, sfx, ambient, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
 import { h, toast, modal, pickOne, shuffle } from './ui.js';
 import { joinRoom, newCode } from './net.js';
 import { drawShareCard } from './share.js';
@@ -198,7 +198,7 @@ async function boot(hot) {
   // 首张图和画质直接交给 createWorld，免得先搭一遍后宫再拆；画质没手动设过就让它按设备自动判断
   const firstMap = S.made && MAPS[S.map] ? S.map : 'xuanxiu';
   const q = S.set.hqSet ? (S.set.hq ? 'high' : 'low') : null;
-  createWorld(stage, { map: firstMap, night: !!(S.made && S.night), ...(q ? { quality: q } : {}), onGround, onEnt, onUnit: id => targetCb && targetCb(id), reduceMotion, calm: () => !!S.set.calm })
+  createWorld(stage, { map: firstMap, night: !!(S.made && S.night), ...(q ? { quality: q } : {}), onGround, onEnt, onUnit: id => targetCb && targetCb(id), onSound: ambient, reduceMotion, calm: () => !!S.set.calm })
     .then(w => { W = w; window.__W = w; if (!S.set.hqSet && W.quality) S.set.hq = W.quality === 'high'; if (W.shyHud) W.shyHud('.k-hud > .k-me, .k-hud > .k-quest'); backdrop(); })
     .catch(err => {
       console.warn(err);

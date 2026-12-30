@@ -1,7 +1,7 @@
 // 宫里的鸟：pigeon（灰色的）、麻雀（冷宫是乌鸦）。几只一群落在空地上，低头吃食、小跳、转身；
 // 人走近（主角 1.8 米、别的人 1.0 米）就一只接一只飞起来，飞到另一片空地落下，或者飞出宫墙，过一阵再飞回来。
 // 每群隔一两分钟也会自己起飞换个地方。夜里都回窝（不显示）；减弱动态时只在地上慢慢走，不飞。
-// 用法：const birds = createBirds(T, scene); 换图后 birds.setMap(id, bounds, blocked, groundY, low)；
+// 用法：const birds = createBirds(T, scene, { onSound(kind, x, z, n) }); 换图后 birds.setMap(id, bounds, blocked, groundY, low)；
 // 每帧 birds.update(dt, now, nightK, reduced, active, ents)（dt 单位秒；ents：Map，值里有 x、z、hidden、root）。
 
 // s：体型（比真鸟放大一些，Q 版人物旁边才看得清）；fear：人走到多近就飞（乘以主角 1.8 米 / 别人 1.0 米）
@@ -24,7 +24,7 @@ const PLAN = {
   yuanming: [['pigeon', 6], ['sparrow', 4]],
 };
 
-export function createBirds(T, scene) {
+export function createBirds(T, scene, opts = {}) {
   const root = new T.Group();
   root.name = 'birds';
   scene.add(root);
@@ -140,7 +140,7 @@ export function createBirds(T, scene) {
         flocks.push(fl);
         for (let i = 0; i < cnt && birds.length < n; i++) {
           const a = rnd() * Math.PI * 2, d = 0.15 + rnd() * 0.6;
-          const bd = { s: P.s * (0.92 + rnd() * 0.16), fear: P.fear, x: sp.x + Math.cos(a) * d, z: sp.z + Math.sin(a) * d, y: sp.y, a: rnd() * Math.PI * 2, pitch: 0, st: 'ground', act: 'idle', t: rnd() * 1.5, u: 0, fl, flap: rnd() * 6, wing: 0 };
+          const bd = { k, s: P.s * (0.92 + rnd() * 0.16), fear: P.fear, x: sp.x + Math.cos(a) * d, z: sp.z + Math.sin(a) * d, y: sp.y, a: rnd() * Math.PI * 2, pitch: 0, st: 'ground', act: 'idle', t: rnd() * 1.5, u: 0, fl, flap: rnd() * 6, wing: 0 };
           bd.y = groundY(bd.x, bd.z);
           fl.birds.push(bd); birds.push(bd);
         }
@@ -167,6 +167,7 @@ export function createBirds(T, scene) {
     const away = !best || rnd() < 0.22, ang = from ? Math.atan2(cz - from.z, cx - from.x) : rnd() * Math.PI * 2;
     const nf = away ? null : flockAt(best);
     ground.forEach((bd, i) => launch(bd, away ? ang + (rnd() - 0.5) * 0.8 : 0, nf, from && i === 0 ? 0 : (from ? 0.05 : 0.1) * i + rnd() * 0.25));
+    if (opts.onSound) opts.onSound(ground.filter(b => b.k === 'sparrow').length * 2 > ground.length ? 'flitter' : 'flutter', cx, cz, ground.length);
   }
   function launch(bd, ang, nf, delay) {
     const M = map;
@@ -233,11 +234,18 @@ export function createBirds(T, scene) {
     }
   }
 
+  let callT = 3;
   function update(dt, now, nightK, reduced, active, ents) {
     const show = active && !!map && nightK < 0.55;
     if (show !== !hidden) { hidden = !show; root.visible = show; }
     if (!show) return;
     dt = Math.min(dt, 0.05);
+    // 隔几秒挑一群在地上的叫一声（乌鸦叫得少）
+    if ((callT -= dt) <= 0) {
+      callT = 2.5 + rnd() * 5;
+      const g = flocks.filter(f => f.birds.some(b => b.st === 'ground'));
+      if (g.length && opts.onSound) { const b = g[Math.floor(rnd() * g.length)].birds.find(o => o.st === 'ground'); if (b.k !== 'crow' || rnd() < 0.45) opts.onSound(b.k === 'pigeon' ? 'coo' : b.k === 'crow' ? 'caw' : 'chirp', b.x, b.z, 1); }
+    }
     // 谁离得近：主角半径大一点
     const threats = [];
     if (ents) for (const [k, en] of ents) if (en && !en.hidden && en.root && en.root.visible !== false && Number.isFinite(en.x)) threats.push({ x: en.x, z: en.z, r: k === 'me' ? 1.8 : 1.0 });
