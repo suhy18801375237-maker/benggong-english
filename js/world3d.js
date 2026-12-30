@@ -1678,7 +1678,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 }, doctor: { face: 'doctor', robe: 'plain', sleeve: 'wide', head: 'scholar', trim: '#eef0ea', belt: 1, pouch: 1, beads: 0, beard: '#9a9aa2' },
     headmaid: { board: 1, lvl: 2, flw: '#4f86d0', scarf: 1 }, lord: { face: 'lord', beads: 'pearl', pi: '#6e1f2a', mst: '#1d1a1e' }, herald: { head: 'nuan', plume: 0 },
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
-    tray: { carry: 'tray' }, basket: { carry: 'basket' },
+    tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
@@ -1902,6 +1902,12 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       for (const [dx, dz, c] of FL) B.push({ g: sphG(10, 8), m: xf(dx, by + 0.06, bz + dz, 0, 0, 0, 0.03, 0.022, 0.03), col: c, pbr: PBR.silk, ol: false });
     }
 
+    if (K.carry === 'broom') { // bamboo broom held across the body: the handle runs through both folded hands, the bristles sweep by the right foot
+      const a = 0.546, b = -0.2445; // rz then rx turn the y axis onto the handle direction (-0.52, 0.83, -0.21)
+      B.push({ g: cylG(1, 1, 1, 8), m: xf(0, 0.5, 0.27, b, 0, a, 0.011, 0.8, 0.011), col: '#c9b27a', pbr: PBR.wood, ol: false });
+      B.push({ g: cylG(1, 1, 1, 8), m: xf(0.2, 0.18, 0.35, b, 0, a, 0.02, 0.03, 0.02), col: '#5a4a3a', pbr: PBR.cotton, ol: false });
+      B.push({ g: coneG(1, 1, 10), m: xf(0.27, 0.1, 0.378, b, 0, a, 0.11, 0.24, 0.035), col: '#b39a62', pbr: PBR.straw, ol: false });
+    }
     // ===== 头 =====
     H.push({ g: headG(), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: skin, pbr: PBR.skin, uv: 'face' });
     if (K.hair !== 'girl' && K.hair !== 'curls') for (const sd of [-1, 1]) { // ears: a thin outlined disc turned a little forward, with a darker hollow, so they read from the front
@@ -2218,7 +2224,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   const OL_W = 0.011;
   function makeEnt(id, o, parent, inBattle) {
     const kind = KIND[o.kind] ? o.kind : 'lady';
-    const K = KIND[kind];
+    let K = KIND[kind];
+    if (o.mods) for (const m of String(o.mods).split(',')) if (MODS[m]) K = { ...K, ...MODS[m] }; // a mod may change the pose (broom: hands in front)
     const col = o.col || '#7fa8c9';
     const rank = kind === 'lady' ? Math.max(0, Math.min(9, o.rank ?? 2)) : null;
     const r = charBuild(kind, col, rank, !!o.old, o.mods || '');
@@ -3185,8 +3192,9 @@ void main() {
       } else {
         b.position.y = 0;
         b.rotation.z = still || e.kind === 'dummy' ? 0 : Math.sin(t * 0.8) * 0.012; // slow weight shift while standing
-        b.rotation.y = 0;
-        b.rotation.x = e.lean + bw * GB[0];
+        const sweep = e.K.carry === 'broom' && !still && !bw; // sweeping: the body turns side to side and leans in a little
+        b.rotation.y = sweep ? Math.sin(t * 2.6) * 0.22 : 0;
+        b.rotation.x = e.lean + bw * GB[0] + (sweep ? 0.07 : 0);
         const dip = bw * GB[1]; // knees bend: shorter and a touch wider, feet stay on the ground
         b.scale.set(1 + dip * 0.4, e.kind === 'dummy' ? 1 : 1 + br * 0.01 - dip, 1 + dip * 0.4);
       }

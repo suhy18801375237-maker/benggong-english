@@ -29,7 +29,7 @@ export const CROWD_LINES = {
 };
 
 // 每张图：who（cast.js 的群演 id）、route（来回走的几个点）或 wander（在一处附近转悠，r 半径）或 at（守门）
-// mods: world3d MODS for the walker (tray = tea tray held in both hands, basket = basket of cut flowers)
+// mods: world3d MODS for the walker (tray = tea tray held in both hands, basket = basket of cut flowers, broom = sweeping when idle)
 const G = (spot, dx, dz, face = 0) => ({ who: 'guard', at: [spot, dx, dz], face });
 export const CROWD = {
   xuanxiu: [
@@ -62,6 +62,7 @@ export const CROWD = {
   yangxin: [
     G('gate', -1.6, -0.6), G('gate', 1.6, -0.6),
     { who: 'eunuch', route: [['side', -1.0, -0.6], ['line_e', 1.4, 1.6]], speed: 2.2 },
+    { who: 'eunuch', mods: 'broom', wander: [-9.1, 2.4], r: 0.6, speed: 0.8 }, // sweeping up leaves under the old locust
   ],
   yuanming: [
     G('maze_gate', 1.5, 0.4),

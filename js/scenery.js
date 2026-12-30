@@ -3064,6 +3064,38 @@ function cageStand(B, x, z, ry = 0, kind = 'whiteeye') {
   });
   birdcage(B, x + Math.cos(ry) * 0.27, z - Math.sin(ry) * 0.27, TOP - 0.02, ry, kind); // hung from the crossbar, 0.27 out from the post
 }
+// Autumn chrysanthemum stand (the palace set out tiers of potted mums every autumn): a three-step red lacquer stand,
+// front row lowest, each pot blue-and-white with a crown of yellow, white, purple or bronze flowers. Faces local +z
+const MUMS = ['#f2c23c', '#f6f1e4', '#b56ab8', '#e3893a', '#f5dc72', '#d9a0d0'];
+function mumStand(B, x, z, ry = 0, L = 2.2) {
+  const K = B.K, T = B.T, low = B.low, r = rng(Math.round(x * 13 + z * 7) + 21), n = Math.max(3, Math.round(L / 0.3));
+  B.at(x, 0, z, ry, () => {
+    for (let t = 0; t < 3; t++) {
+      const ty = 0.14 + t * 0.2, tz = -t * 0.3;
+      B.p('lacquer', K.BOX, '#8e2a1e', 0, ty, tz, L, 0.035, 0.28);
+      for (const sx of [-1, 1]) B.p('lacquer', K.BOX, '#6e1f16', sx * (L / 2 - 0.02), ty / 2, tz, 0.035, ty, 0.26);
+      for (let i = 0; i < n; i++) {
+        const px = -L / 2 + (i + 0.5) * (L / n) + (r() - 0.5) * 0.03, py = ty + 0.0175, col = MUMS[Math.floor(r() * MUMS.length)], s = 0.85 + r() * 0.2;
+        B.p('matte', K.cyl(1, 0.7, 10), '#eef1f6', px, py + 0.06 * s, tz, 0.075 * s, 0.12 * s, 0.075 * s);
+        B.p('matte', K.cyl(1, 1, 10), '#3b5ba5', px, py + 0.09 * s, tz, 0.077 * s, 0.03 * s, 0.077 * s);
+        B.p('leaf', K.ICO, '#4f7a3a', px, py + 0.17 * s, tz, 0.095 * s, 0.07 * s, 0.095 * s, 0, r() * 6, 0, { w: 0.15 });
+        if (K.CARDS && !low) for (let k = 0; k < 3; k++) { const a = k * 2.1 + r(); B.p('flowercard', K.CARDS[k % K.CARDS.length], vary(T, col, r, 0.06), px + Math.cos(a) * 0.04, py + (k ? 0.22 : 0.24) * s, tz + Math.sin(a) * 0.04, 0.075 * s, 0.05 * s, 0.075 * s, 0, r() * 6, 0, { w: 0.2, wy: 1 }); }
+        else B.p('leaf', K.ICO1, col, px, py + 0.22 * s, tz, 0.075 * s, 0.05 * s, 0.075 * s, 0, 0, 0, { w: 0.15 });
+      }
+    }
+    B.block(-L / 2 - 0.05, -0.75, L / 2 + 0.05, 0.18);
+  });
+  B.bloom(x, z - 0.3, L / 2, 0.6);
+}
+// A swept heap of fallen leaves: a low mound in mixed autumn colours with loose leaves on top
+function leafPile(B, x, z, s = 1) {
+  const K = B.K, T = B.T, r = rng(Math.round(x * 17 + z * 5) + 9), C = ['#d9a83a', '#c9802a', '#e0b84a', '#a8642a'];
+  B.p('leaf', K.ICO1, '#c08a34', x, 0.03 * s, z, 0.34 * s, 0.1 * s, 0.27 * s, 0, r() * 6, 0, { w: 0.05 });
+  for (let i = 0; i < (B.low ? 4 : 10); i++) {
+    const a = r() * Math.PI * 2, d = r() * 0.24 * s;
+    B.p('leaf', K.ICO1, vary(T, C[i % C.length], r, 0.08), x + Math.cos(a) * d, (0.07 + r() * 0.03) * s, z + Math.sin(a) * d * 0.8, 0.09 * s, 0.03 * s, 0.07 * s, r() * 0.4, r() * 6, 0, { w: 0.1 });
+  }
+}
 // 水面
 function waterMesh(B, shape, o = {}) {
   const T = B.T, K = B.K;
@@ -3961,6 +3993,16 @@ function buildYangxin(B) {
   for (const sx of [-1, 1]) G.bricks({ rect: sx < 0 ? [-5.2, -3.4, -3.8, 1.4] : [3.8, -3.4, 5.2, 1.4] }, { size: 0.36, col: '#d2c6ab', v: 0.05 });
   G.bricks({ rect: [9.0, 2.0, 11.2, 7.2] }, { size: 0.42, col: '#c9bc9e', v: 0.06 });
   litter(G, 0, 0, 12, low ? 50 : 120, ['#d9a83a', '#c9802a', '#e0b84a']);
+  for (let i = 0; i < (low ? 30 : 80); i++) { // wear: faint darker and lighter patches so the paving is not one flat colour
+    const x = G.X0 + G.r() * (G.X1 - G.X0), z = G.Z0 + G.r() * (G.Z1 - G.Z0);
+    softSpot(G, x, z, 0.6 + G.r() * 1.8, G.r() < 0.55 ? 'rgba(84,70,52,0.075)' : 'rgba(255,248,232,0.07)');
+  }
+  for (const sx of [-1, 1]) {
+    softSpot(G, sx * 6.6, -3.3, 0.85, 'rgba(70,62,48,0.12)'); // splash ring round each bronze vat
+    for (const [x, z] of [[8.4, -1.8], [8.6, 6.6]]) softSpot(G, sx * x, z, 1.0, 'rgba(92,110,58,0.1)'); // damp under the pines
+    for (const [x, z, R, n] of [[12.6, 8.6, 1.2, 70], [12.7, -3.6, 1.0, 50], [5.9, -3.85, 0.9, 40], [3.4, 8.8, 1.0, 45]]) litter(G, sx * x, z, R, low ? Math.round(n * 0.4) : n, ['#d9a83a', '#c9802a', '#e0b84a', '#a8642a']); // drifts in the corners and against the walls
+  }
+  litter(G, -10.0, 2.4, 1.6, low ? 50 : 130, ['#d9a83a', '#c9802a', '#e0b84a', '#a8642a']); // under the old locust, where the sweeper is working
   G.ao([[-6.8, -10.3, 6.8, -4.1], [-16, -13, 16, NZ + 0.25], [-16, SZ - 0.2, 16, 13], [-16, -13, -EX + 0.25, 13], [EX - 0.25, -13, 16, 13],
     [-12.4, -8.2, -10.0, -4.6], [10.0, -8.2, 12.4, -4.6], [11.1, 1.7, 13.3, 7.5], [-2.0, SZ - 0.6, 2.0, SZ + 0.6]], 0.6, 0.4);
   G.finish({ edge: '#a8946e' });
@@ -4008,6 +4050,9 @@ function buildYangxin(B) {
     vat(B, sx * 6.6, -3.3, 0.9);
     for (const z of [6.4, 2.6]) palaceLamp(B, sx * 1.6, z, 1.0);
   }
+  // autumn chrysanthemum stands flanking the imperial way, facing the gate; a swept heap of leaves under the old locust
+  for (const sx of [-1, 1]) mumStand(B, sx * 4.3, 4.6, 0, 2.2);
+  leafPile(B, -9.7, 1.75, 1.0);
   locust(B, -10.6, 4.2, 1.3);
   B.group('trees-out', () => {
     for (const [x, z, s] of [[-9.0, -11.4, 1.2], [-2.8, -11.6, 1.05], [3.0, -11.5, 1.1], [9.2, -11.3, 1.2]]) pine(B, x, z, s, { block: false });
