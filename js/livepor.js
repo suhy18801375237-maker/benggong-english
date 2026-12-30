@@ -233,13 +233,16 @@ export function livePor(span) {
   if (!img) return;
   const src = img.getAttribute('src');
   const keep = cur && cur.k === k ? cur : null; // 同一人接着说：呼吸、眨眼的节奏接上，不重来
-  texFor(src).then(tex => {
+  // bust renders (portraits3d_data.js) carry whole blink / talk frames instead of eye and mouth positions
+  const frames = !span.classList.contains('has-ex');
+  const opt = s2 => (frames && s2 ? texFor(s2).catch(() => null) : null);
+  Promise.all([texFor(src), opt(p.blink), opt(p.talk)]).then(([tex, tb, tt]) => {
     if (!span.isConnected || failed) return;
     if (cur && cur.span !== span) cur.span.classList.remove('live');
     const now = performance.now();
     const ex = (/\bex-(\w+)/.exec(span.className) || [])[1];
     cur = {
-      k, p, span, img, tex, ar: p.w / p.h, dlg: span.closest('.k-dlg'),
+      k, p, span, img, tex, tb, tt, ar: p.w / p.h, dlg: span.closest('.k-dlg'),
       mode: span.classList.contains('has-ex') ? 0 : MODE[ex] || 0, ex0: now, // 有 AI 表情图就不用画的表情
       t0: keep ? keep.t0 : now - Math.random() * 4000, blinkAt: keep ? keep.blinkAt : now + 900 + Math.random() * 2500, blinkT: -1, dbl: false, talk: 0,
     };
@@ -300,7 +303,7 @@ function frame(now) {
   gl.useProgram(prog);
   gl.bindVertexArray(vao);
   gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, c.tex);
+  gl.bindTexture(gl.TEXTURE_2D, c.tb && blink > 0.5 ? c.tb : c.tt && talkNow > 0.32 ? c.tt : c.tex);
   gl.uniform1i(U.u_tex, 0);
   gl.uniform1f(U.u_ar, c.ar);
   gl.uniform1f(U.u_m, MARGIN);

@@ -5,6 +5,11 @@ export const CG = {
   "w": 1344,
   "h": 768
  },
+ "end_crown": {
+  "src": "assets/cg/end_crown.webp",
+  "w": 1344,
+  "h": 768
+ },
  "end_crown_alone": {
   "src": "assets/cg/end_crown_alone.webp",
   "w": 1344,

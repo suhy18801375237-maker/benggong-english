@@ -1,6 +1,9 @@
 // 立绘：AI 概念图做成的人物图（tools/gen/por_prep.py 生成 portraits_data.js）。
 // 有图的人物用图，没有的仍用 art.js 的 SVG 头像。表情用漫画符号 + 小动作表现（怒筋、汗滴、泪、惊叹线、闪光）。
 import { POR } from './portraits_data.js';
+import { POR3D } from './portraits3d_data.js';
+// Characters with no AI portrait yet use an in-engine bust render instead (tools/gen/por3d_server.mjs); an AI portrait always wins.
+for (const k in POR3D) if (!POR[k]) POR[k] = POR3D[k];
 
 // 主角按位分换装：me0（秀女）… me9；找不超过当前位分的最高一档，都没有就借最近的高一档
 function keyOf(who, rank) {
@@ -45,7 +48,8 @@ export function warmPor(who, rank) {
   const k = keyOf(who, rank);
   if (!k || warmed.has(k) || typeof Image === 'undefined') return;
   warmed.add(k);
-  for (const src of Object.values(POR[k].ex || {})) { const im = new Image(); im.decoding = 'async'; im.src = src; }
+  const p = POR[k];
+  for (const src of new Set([...Object.values(p.ex || {}), p.blink, p.talk].filter(Boolean))) { const im = new Image(); im.decoding = 'async'; im.src = src; }
 }
 
 // 进游戏后空闲时把立绘都预取一遍（每张几十 KB），对话里换人不会先空一下

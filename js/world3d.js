@@ -2235,6 +2235,124 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     for (const m of e.mats) m.dispose();
     e.depth.dispose();
   }
+  // ---------- Bust renders for dialogue portraits (tools/gen/por3d.mjs saves them as files) ----------
+  // Same geometry and materials as the walking figure, lit like a figurine product shot, rendered offscreen
+  // with a transparent background. frames: face-sheet cell [eyes, mouth] plus a small head pose per expression.
+  const POR_FR = {
+    calm: { f: [0, 0] }, blink: { f: [1, 0] }, talk: { f: [0, 1] },
+    happy: { f: [2, 2], roll: 0.07 }, smug: { f: [2, 0], roll: -0.05, pitch: -0.03 },
+    surprised: { f: [4, 1], pitch: -0.06 }, angry: { f: [3, 3], pitch: 0.07 }, frown: { f: [0, 3], pitch: 0.05, roll: -0.03 },
+  };
+  let porRig = null;
+  function makePorRig() {
+    const scene = new T.Scene();
+    const cam = new T.PerspectiveCamera(20, 1, 0.5, 40);
+    const L = (c, i) => { const l = new T.DirectionalLight(c, i); scene.add(l, l.target); return l; };
+    const rig = { scene, cam, hemi: new T.HemisphereLight('#fff4e6', '#6a5246', 0.5), key: L('#fff0dc', 2.4), fill: L('#dce6ff', 0.55), rimA: L('#fff2dc', 2.3), rimB: L('#cddcff', 1.4) };
+    scene.add(rig.hemi);
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+      uniforms: { tSrc: { value: null }, uExp: { value: 1 } }, depthTest: false, depthWrite: false, blending: T.NoBlending,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `uniform sampler2D tSrc; uniform float uExp; varying vec2 vUv;
+vec3 rrt(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+void main() {
+  vec4 c = texture2D(tSrc, vUv);
+  float a = clamp(c.a, 0.0, 1.0);
+  vec3 col = a > 0.0001 ? c.rgb / a : vec3(0.0);
+  col *= uExp / 0.6;
+  col = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777)) * col;
+  col = rrt(col);
+  col = clamp(mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602)) * col, 0.0, 1.0);
+  col = mix(pow(col, vec3(0.41666)) * 1.055 - 0.055, col * 12.92, vec3(lessThanEqual(col, vec3(0.0031308))));
+  gl_FragColor = vec4(col, a);
+}`,
+    }));
+    quad.frustumCulled = false;
+    rig.quadScene = new T.Scene();
+    rig.quadScene.add(quad);
+    rig.quad = quad;
+    return rig;
+  }
+  // o: { kind, col, rank, old, mods }; opt: { px (image height), az (camera yaw, negative = figure faces screen-right), el, frames }
+  // Returns { w, h, face: [fx, fy, fr], shots: { frame: canvas } }; face is relative to width / height / height like portraits_data.js.
+  function portraitShot(o, opt = {}) {
+    const kind = KIND[o.kind] ? o.kind : 'lady', K = KIND[kind];
+    const rank = kind === 'lady' ? Math.max(0, Math.min(9, o.rank ?? 2)) : null;
+    const r = charBuild(kind, o.col || '#7fa8c9', rank, !!o.old, o.mods || '');
+    const U = { uArm: { value: new T.Vector4() }, uFeet: { value: new T.Vector2() }, uHem: { value: new T.Vector3() }, uTas: { value: new T.Vector3() }, uSh: { value: new T.Vector4(r.sh[0], r.sh[1], r.sh[2], opt.ol ?? OL_W * 0.3) }, uFace: { value: new T.Vector2() } };
+    const P = POSE[K.pose] || POSE.none;
+    U.uArm.value.set(P[0], P[1], P[2], P[3]);
+    const mats = [r.body ? charMat(U, r.tex, false) : null, charMat(U, faceTex(r.faceStyle), true)];
+    const fig = new T.Group(), headPivot = new T.Group();
+    headPivot.position.y = r.neck;
+    fig.add(headPivot);
+    if (r.body) fig.add(new T.Mesh(r.body, mats[0]));
+    headPivot.add(new T.Mesh(r.head, mats[1]));
+    porRig = porRig || makePorRig();
+    const { scene: ps, cam } = porRig;
+    ps.add(fig);
+    if (envDay) { ps.environment = envDay.texture; ps.environmentIntensity = opt.env ?? 0.35; }
+    // framing in head radii: 3.0 above the face centre, 4.4 below, 2.4 to each side
+    const Rh = K.child ? 0.262 : 0.255, fc = new T.Vector3(0, r.neck + 0.215, 0);
+    const UP = opt.up ?? 3.0, DN = opt.dn ?? 4.4, SIDE = opt.side ?? 2.4;
+    const Hh = (UP + DN) * Rh, Ww = SIDE * 2 * Rh, fov = 20, d = Hh / 2 / Math.tan(fov * Math.PI / 360);
+    const az = opt.az ?? -0.3, el = opt.el ?? 0.1;
+    const tgt = new T.Vector3(0, fc.y - (DN - UP) / 2 * Rh, 0);
+    cam.fov = fov; cam.aspect = Ww / Hh; cam.near = d * 0.5; cam.far = d * 2;
+    cam.position.set(Math.sin(az) * Math.cos(el) * d, tgt.y + Math.sin(el) * d, Math.cos(az) * Math.cos(el) * d);
+    cam.lookAt(tgt);
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld();
+    // lights placed in the camera's frame around the subject: key upper-left front, fill right, two rims behind
+    const right = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), up = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1), back = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 2);
+    const put = (l, x, y, z) => { l.position.copy(fc).addScaledVector(right, x).addScaledVector(up, y).addScaledVector(back, z); l.target.position.copy(fc); l.target.updateMatrixWorld(); };
+    put(porRig.key, -1.7, 2.0, 2.0); put(porRig.fill, 2.4, 0.2, 1.4); put(porRig.rimA, 1.5, 1.6, -2.2); put(porRig.rimB, -2.0, 0.6, -1.8);
+    const li = { hemi: 0.32, key: 1.8, fill: 0.35, rimA: 2.0, rimB: 1.1, ...(opt.li || {}) };
+    for (const k in li) if (porRig[k]) porRig[k].intensity = li[k];
+    // project the face centre and one head radius up the screen
+    const pc = fc.clone().project(cam), pu = fc.clone().addScaledVector(up, Rh).project(cam);
+    const face = [+(pc.x * 0.5 + 0.5).toFixed(4), +(0.5 - pc.y * 0.5).toFixed(4), +(Math.abs(pu.y - pc.y) * 0.5).toFixed(4)];
+    const hp = opt.px || 640, wp = Math.round(hp * Ww / Hh);
+    const rt = new T.WebGLRenderTarget(wp, hp, { type: T.HalfFloatType, samples: 4 }), out = new T.WebGLRenderTarget(wp, hp);
+    const buf = new Uint8Array(wp * hp * 4);
+    // shared uniforms: daylight values for the rim / glow / gold, hair highlight follows the key light
+    const keep = { rim: G_U.uRim.value.clone(), glow: G_U.uGlowK.value, olk: G_U.uOlK.value, hl: G_U.uHairL.value.clone(), hc: G_U.uHairC.value.clone() };
+    G_U.uRim.value.setRGB(0.2, 0.17, 0.15); G_U.uGlowK.value = 1; G_U.uOlK.value = 1;
+    G_U.uHairL.value.copy(porRig.key.position).sub(fc).normalize().transformDirection(cam.matrixWorldInverse);
+    G_U.uHairC.value.copy(porRig.key.color).multiplyScalar(porRig.key.intensity);
+    const prevRT = renderer.getRenderTarget(), prevC = renderer.getClearColor(new T.Color()), prevA = renderer.getClearAlpha();
+    const shots = {};
+    try {
+      for (const name of opt.frames || Object.keys(POR_FR)) {
+        const fr = POR_FR[name] || POR_FR.calm;
+        U.uFace.value.set(fr.f[0], fr.f[1]);
+        headPivot.rotation.set(fr.pitch || 0, (opt.turn ?? 0.1) * Math.sign(-az), fr.roll || 0);
+        renderer.setRenderTarget(rt);
+        renderer.setClearColor(0x000000, 0);
+        renderer.clear();
+        renderer.render(ps, cam);
+        porRig.quad.material.uniforms.tSrc.value = rt.texture;
+        porRig.quad.material.uniforms.uExp.value = opt.exposure ?? 1.08;
+        renderer.setRenderTarget(out);
+        renderer.render(porRig.quadScene, cam);
+        renderer.readRenderTargetPixels(out, 0, 0, wp, hp, buf);
+        const cv = document.createElement('canvas');
+        cv.width = wp; cv.height = hp;
+        const g = cv.getContext('2d'), im = g.createImageData(wp, hp);
+        for (let y = 0; y < hp; y++) im.data.set(buf.subarray((hp - 1 - y) * wp * 4, (hp - y) * wp * 4), y * wp * 4);
+        g.putImageData(im, 0, 0);
+        shots[name] = cv;
+      }
+    } finally {
+      renderer.setRenderTarget(prevRT);
+      renderer.setClearColor(prevC, prevA);
+      G_U.uRim.value.copy(keep.rim); G_U.uGlowK.value = keep.glow; G_U.uOlK.value = keep.olk; G_U.uHairL.value.copy(keep.hl); G_U.uHairC.value.copy(keep.hc);
+      ps.remove(fig);
+      for (const m of mats) if (m) m.dispose();
+      rt.dispose(); out.dispose();
+    }
+    return { w: wp, h: hp, face, shots };
+  }
   // ---------- 3D 模型人物（GLB）：AI 生成后在 Blender 里绑好骨骼、做好动作（tools/blender/chibi_rig.py）----------
   // 先按程序化小人生成，模型载好后换上（同一套根节点、身体组、名牌、气泡、战斗演出照用）；没登记模型的人物不变
   let glbLib = null;
@@ -3781,6 +3899,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     orbit(daz = 0, del = 0, kz = 1, lift) { want.az += daz; want.el = clamp(want.el + del, 0.3, 1.3); zoom = clamp(zoom * kz, 0.25, 2.2); if (lift != null) camLift = lift; }, // kz：推拉；lift：注视点抬高（测试页看特写）
     // 测试页查问题用
     debug: () => ({ scene, renderer, camera, ents, bents, mapRoot, mb, post, grade, sun }),
+    portraitShot, // tools/gen/por3d.mjs: bust renders for dialogue portraits
     // 离 (x, z) 最近的可走点（测试页摆人用）
     freeNear(x, z) { const [i, j] = nearestFree(ciOf(x), cjOf(z)); return [cxOf(i), czOf(j)]; },
   };
