@@ -13,6 +13,7 @@ import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, 
 import { newCard, review as srsReview, dueList } from './srs.js';
 import { portrait } from './art.js';
 import { hasPor, warmPor, porInfo } from './portraits.js';
+import { livePor } from './livepor.js';
 import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
 import { CG } from './cg_data.js';
 import { speak, sfx, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
@@ -754,7 +755,9 @@ const porEl = (art, e) => {
   const img = hasPor(art, S.rank), same = img && lastPor === art;
   lastPor = art;
   if (img) warmPor(art, S.rank);
-  return h('div', { class: `k-por${img ? ' img' : ''}${same ? ' same' : ''}`, html: portrait(art, e || 'calm', { rank: S.rank }) });
+  const el = h('div', { class: `k-por${img ? ' img' : ''}${same ? ' same' : ''}`, html: portrait(art, e || 'calm', { rank: S.rank }) });
+  if (img) queueMicrotask(() => livePor(el.querySelector('.pimg'))); // 活立绘：呼吸、眨眼、说话张嘴
+  return el;
 };
 function say(st) {
   const who = st.me ? 'me' : st.s;

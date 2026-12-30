@@ -586,11 +586,14 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 .ex-sad .pmark { left: calc(50% - var(--R) * 0.45); top: calc(var(--Y) - var(--R) * 0.98); width: calc(var(--R) * 0.9); height: calc(var(--R) * 0.6); }
 .ex-surprised .pmark { left: calc(50% - var(--R) * 0.4); top: calc(var(--Y) - var(--R) * 2.05); }
 .ex-stern .pmark { left: calc(50% - var(--R) * 0.42); top: calc(var(--Y) - var(--R) * 0.7); width: calc(var(--R) * 0.84); height: calc(var(--R) * 0.5); }
-.ex-happy img { animation: por-hop 0.5s 0.08s ease-out; }
-.ex-angry img { animation: por-shake 0.36s 0.05s linear; }
-.ex-surprised img { animation: por-jump 0.38s 0.04s ease-out; }
-.ex-worried img { animation: por-tremble 0.5s 0.05s ease-in-out; }
-.ex-sad img { filter: saturate(0.85) brightness(0.96); animation: por-droop 0.6s ease-out forwards; }
+.ex-happy img, .ex-happy .plive { animation: por-hop 0.5s 0.08s ease-out; }
+.ex-angry img, .ex-angry .plive { animation: por-shake 0.36s 0.05s linear; }
+.ex-surprised img, .ex-surprised .plive { animation: por-jump 0.38s 0.04s ease-out; }
+.ex-worried img, .ex-worried .plive { animation: por-tremble 0.5s 0.05s ease-in-out; }
+.ex-sad img, .ex-sad .plive { filter: saturate(0.85) brightness(0.96); animation: por-droop 0.6s ease-out forwards; }
+/* 活立绘（livepor.js）：WebGL 画布盖在原图的位置上，画好第一帧后把原图藏起来 */
+.pimg .plive { position: absolute; display: block; transform-origin: 50% 85%; }
+.pimg.live > img { visibility: hidden; }
 @keyframes por-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 @keyframes por-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-8px); } 62% { transform: translateY(0) scaleY(0.97); } }
 @keyframes por-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }

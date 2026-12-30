@@ -37,7 +37,7 @@ export function porImg(who, expr = 'calm', o = {}) {
   const ex = EXPR.has(expr) ? expr : 'calm', v = exSrc(p, ex);
   // 变体叠在原图上面：变体还没下载完时先看到原图，不会闪空
   const top = v ? `<img class="pex" src="${v}" alt="" draggable="false" decoding="async">` : '';
-  return `<span class="pimg ex-${ex}${v ? ' has-ex' : ''}" style="${vars}"><img src="${p.src}" alt="" draggable="false" decoding="async">${top}${MARK[ex] ? `<i class="pmark">${MARK[ex]}</i>` : ''}</span>`;
+  return `<span class="pimg ex-${ex}${v ? ' has-ex' : ''}" data-k="${k}" style="${vars}"><img src="${p.src}" alt="" draggable="false" decoding="async">${top}${MARK[ex] ? `<i class="pmark">${MARK[ex]}</i>` : ''}</span>`;
 }
 // 某人开口时把他的表情变体预取一遍（每人只做一次）
 const warmed = new Set();
