@@ -13,7 +13,7 @@ const BEATS = [
     run: [
       { mood: 'grand' },
       { title: '序章', sub: '殿选' },
-      { look: 'step' },
+      { look: 'hall' }, // the Emperor on the throne and the herald below him in one shot
       { nar: '景和三年春。英吉利国书送抵京城——会同四译馆上下，竟说通篇无人能译。' },
       { s: 'herald', e: 'worried', zh: '启禀皇上……四译馆回话，那国书弯弯绕绕，满纸洋文，实在……实在译不出来。' },
       { s: 'emp', e: 'angry', zh: '偌大一个四译馆，连一封信都读不下来？使团入秋就到——难道要朕在洋人面前，当个哑巴天子？' },
