@@ -359,7 +359,7 @@ button:disabled { cursor: default; }
 .k-hint, .k-lzh, .k-zh, .k-len, .k-goal, .k-dlg, .k-q, .k-letter, .k-listen, .k-res, .k-rank, .k-chapter, .k-end { text-wrap: pretty; }
 /* 结算、晋位、章节页：隐去场景里的名牌和血条，正中再压暗一些，字不被挡 */
 .w-labels { transition: opacity 0.25s; }
-body:has(.k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; }
+body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; }
 .k-res { background: radial-gradient(ellipse 80% 55% at 50% 50%, rgba(24, 12, 8, 0.74), rgba(24, 12, 8, 0.45)); }
 
 /* ================= v2：殿选、晋封考核、抉择、找错译、连词成句、舆图、人物谱、结局 ================= */
