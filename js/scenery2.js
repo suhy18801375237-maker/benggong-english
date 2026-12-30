@@ -1278,6 +1278,14 @@ function terrace(B, x0, z0, x1, z1, h, o = {}) {
   if (o.walk !== false) B.raise(x0, z0, x1, z1, h);
   for (const s of stairs) stair(B, x0, z0, x1, z1, h, s);
 }
+// head of a railing post: a collar, a tapered drum and (high quality) a small pearl on top
+function railHead(B, x, hh, z) {
+  const K = B.K;
+  if (B.low) { B.p('marble', K.BOX, '#f4efe6', x, hh + 0.035, z, 0.05, 0.05, 0.05); return; }
+  B.p('marble', K.BOX, '#f6f1e8', x, hh + 0.012, z, 0.085, 0.024, 0.085);
+  B.p('marble', K.cyl(0.62, 1, 6), '#f4efe6', x, hh + 0.058, z, 0.044, 0.07, 0.044);
+  B.p('marble', K.ICO0, '#f8f4ec', x, hh + 0.104, z, 0.03, 0.032, 0.03);
+}
 // 栏杆：望柱 + 栏板 + 地栿（局部坐标两点，台面高 y）
 function railing(B, p0, p1, y, hh = 0.36) {
   const K = B.K, low = B.low;
@@ -1290,12 +1298,14 @@ function railing(B, p0, p1, y, hh = 0.36) {
     for (let i = 0; i <= n; i++) {
       const x = -L / 2 + (L * i) / n;
       B.p('marble', K.BOX, '#f2ede3', x, hh / 2, 0, 0.07, hh, 0.07);
-      B.p('marble', low ? K.BOX : K.cyl(0.55, 1, 6), '#f4efe6', x, hh + 0.035, 0, 0.045, 0.05, 0.045);
+      railHead(B, x, hh, 0);
       if (i < n) {
-        const gw = L / n - 0.07;
-        B.p('marble', K.BOX, '#ebe5d9', x + L / n / 2, hh * 0.42, 0, gw, hh * 0.55, 0.035);
-        B.p('marble', K.BOX, '#f2ede3', x + L / n / 2, hh * 0.8, 0, gw, 0.035, 0.05);
-        if (!low) B.p('marble', K.BOX, '#ddd5c7', x + L / n / 2, hh * 0.42, 0, gw * 0.7, hh * 0.32, 0.045);
+        // panel low down, an open band above it on two small vase supports, the handrail on top
+        const gw = L / n - 0.07, cx = x + L / n / 2;
+        B.p('marble', K.BOX, '#ebe5d9', cx, hh * 0.3, 0, gw, hh * 0.46, 0.035);
+        B.p('marble', K.BOX, '#f2ede3', cx, hh * 0.8, 0, gw, 0.035, 0.05);
+        if (!low) B.p('marble', K.BOX, '#ddd5c7', cx, hh * 0.3, 0, gw * 0.7, hh * 0.26, 0.045);
+        for (const f of low ? [0] : [-0.25, 0.25]) B.p('marble', low ? K.BOX : K.cyl(0.62, 1, 5), '#efe9de', cx + f * gw, hh * 0.655, 0, 0.026, hh * 0.25, 0.026);
       }
     }
   });
