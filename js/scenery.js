@@ -1878,18 +1878,56 @@ function vat(B, x, z, s = 1, o = {}) {
   if (o.fish) for (let i = 0; i < 3; i++) S('matte', K.SPH, i % 2 ? '#f08a3a' : '#f5c04a', Math.cos(i * 2) * 0.14, Y + 0.476, Math.sin(i * 2) * 0.14, 0.04, 0.012, 0.018, 0, i * 2, 0, { ao: false });
   B.circ(x, z, 0.34 * s);
 }
-// 大香炉（三足鼎 + 盖顶）
+// 亭式三足香炉：汉白玉须弥座上，三只兽面足（足尖外撇）托着圆鼓的炉身，口沿两只立耳，炉身两道弦纹、一圈小圆钉；
+// 炉盖是矮穹顶，上面立一座六角小亭（六根小柱、六角攒尖顶、角往上卷），顶上两颗圆珠叠成的宝珠。烟另用 incense() 从小亭顶上放
 function burner(B, x, z, s = 1) {
-  const K = B.K;
-  B.p('marble', K.BOX, '#e4ddd0', x, 0.09 * s, z, 1.0 * s, 0.18 * s, 1.0 * s);
-  B.p('marble', K.BOX, '#ece6da', x, 0.22 * s, z, 0.8 * s, 0.08 * s, 0.8 * s);
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.PI / 2; B.p('bronze', K.cyl(0.7, 1, 8), '#7d5f34', x + Math.cos(a) * 0.22 * s, 0.38 * s, z + Math.sin(a) * 0.22 * s, 0.05 * s, 0.32 * s, 0.05 * s); }
-  B.p('bronze', K.SPH, '#8a6a3a', x, 0.68 * s, z, 0.34 * s, 0.26 * s, 0.34 * s);
-  B.p('bronze', K.cyl(1, 1, 16), '#a8823f', x, 0.86 * s, z, 0.3 * s, 0.04 * s, 0.3 * s);
-  for (const sx of [-1, 1]) B.p('bronze', K.TORUS, '#a8823f', x + sx * 0.26 * s, 0.98 * s, z, 0.09 * s, 0.09 * s, 0.09 * s, 0, 0, sx > 0 ? -0.3 : Math.PI + 0.3);
-  B.p('bronze', K.cone(8), '#8a6a3a', x, 1.02 * s, z, 0.26 * s, 0.24 * s, 0.26 * s);
-  B.p('bronze', K.cyl(1, 1, 8), '#a8823f', x, 1.16 * s, z, 0.06 * s, 0.08 * s, 0.06 * s);
-  B.p('gold', K.SPH, '#c9952e', x, 1.24 * s, z, 0.06 * s, 0.07 * s, 0.06 * s);
+  const K = B.K, c = '#7d5f34', c2 = '#8a6a3a', hi = '#a8823f', dk = '#3a2c18', gd = '#c9952e';
+  const S = (mk, g, col, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => B.p(mk, g, col, x + px * s, py * s, z + pz * s, sx * s, sy * s, sz * s, rx, ry, rz);
+  const limb = (a, b, r, g, col = c) => { const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2], L = Math.hypot(dx, dy, dz); S('bronze', g, col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, L, r, Math.atan2(dz, dy), 0, -Math.asin(dx / L)); };
+  // 须弥座：底板、收进去的束腰、台面
+  S('marble', K.BOX, '#e4ddd0', 0, 0.06, 0, 1.0, 0.12, 1.0);
+  S('marble', K.BOX, '#d3cbbb', 0, 0.15, 0, 0.84, 0.06, 0.84);
+  S('marble', K.BOX, '#ece6da', 0, 0.205, 0, 0.92, 0.05, 0.92);
+  const Y0 = 0.23, YB = Y0 + 0.22;
+  // 三足：一只在后、两只在前；足顶兽面，膝下往外撇，足底兽爪
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.0944 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+    const top = [ca * 0.245, Y0 + 0.27, sa * 0.245], knee = [ca * 0.238, Y0 + 0.14, sa * 0.238], foot = [ca * 0.282, Y0 + 0.035, sa * 0.282];
+    limb(top, knee, 0.046, K.cyl(1, 0.85, 10));
+    limb(knee, foot, 0.039, K.cyl(1, 0.8, 10));
+    S('bronze', K.SPH, c, knee[0], knee[1], knee[2], 0.04, 0.04, 0.04);
+    S('bronze', K.SPH, c2, ca * 0.292, Y0 + 0.02, sa * 0.292, 0.052, 0.026, 0.052);
+    // 足顶兽面：鼓在炉身外面，两只眼、一个鼻头
+    S('bronze', K.SPH, hi, ca * 0.287, Y0 + 0.29, sa * 0.287, 0.058, 0.052, 0.058);
+    if (!B.low) {
+      for (const e of [-1, 1]) S('bronze', K.SPH, dk, ca * 0.336 - sa * e * 0.022, Y0 + 0.305, sa * 0.336 + ca * e * 0.022, 0.011, 0.011, 0.011);
+      S('bronze', K.SPH, c2, ca * 0.343, Y0 + 0.278, sa * 0.343, 0.02, 0.016, 0.02);
+    }
+  }
+  // 圆鼓的炉身（车床旋出来的轮廓）
+  S('bronze', K.lathe('burnerBody', [[0, 0], [0.12, 0], [0.24, 0.04], [0.31, 0.1], [0.34, 0.17], [0.336, 0.24], [0.302, 0.3], [0.272, 0.34], [0.276, 0.36], [0.304, 0.374], [0.304, 0.394], [0, 0.394]], 32), c, 0, YB, 0, 1, 1, 1);
+  S('bronze', K.ring(0.05, 32), hi, 0, YB + 0.262, 0, 0.322, 0.322, 0.322, Math.PI / 2);
+  S('bronze', K.ring(0.05, 32), hi, 0, YB + 0.06, 0, 0.266, 0.266, 0.266, Math.PI / 2);
+  if (!B.low) for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.26; S('bronze', K.SPH, hi, Math.cos(a) * 0.338, YB + 0.17, Math.sin(a) * 0.338, 0.019, 0.019, 0.019); }
+  // 立耳
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) S('bronze', K.BOX, hi, sx * 0.302, YB + 0.452, sz * 0.056, 0.034, 0.13, 0.026);
+    S('bronze', K.BOX, hi, sx * 0.302, YB + 0.52, 0, 0.034, 0.03, 0.138);
+  }
+  // 炉盖：矮穹顶，镶一道金边
+  S('bronze', K.lathe('burnerLid', [[0.31, 0], [0.305, 0.022], [0.272, 0.058], [0.212, 0.098], [0.142, 0.122], [0.11, 0.128], [0, 0.128]], 32), c2, 0, YB + 0.39, 0, 1, 1, 1);
+  S('gold', K.ring(0.06, 32), gd, 0, YB + 0.394, 0, 0.306, 0.306, 0.306, Math.PI / 2);
+  // 六角小亭：台、六根小柱、里面暗、檐枋、攒尖顶、往上卷的角、宝珠
+  const YL = YB + 0.515;
+  S('bronze', K.cyl(1, 1, 6), hi, 0, YL + 0.01, 0, 0.13, 0.02, 0.13);
+  S('bronze', K.cyl(1, 1, 6), dk, 0, YL + 0.075, 0, 0.072, 0.11, 0.072);
+  for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; S('bronze', K.cyl(1, 1, 6), c, Math.cos(a) * 0.098, YL + 0.075, Math.sin(a) * 0.098, 0.011, 0.11, 0.011); }
+  S('bronze', K.cyl(1, 1, 6), hi, 0, YL + 0.136, 0, 0.118, 0.016, 0.118);
+  S('bronze', K.cone(6), c2, 0, YL + 0.19, 0, 0.17, 0.1, 0.17);
+  if (!B.low) for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6; S('bronze', K.cone(5), hi, Math.cos(a) * 0.17, YL + 0.148, Math.sin(a) * 0.17, 0.014, 0.05, 0.014, 0, -a, -Math.PI / 2 + 0.55); }
+  S('gold', K.SPH, gd, 0, YL + 0.255, 0, 0.034, 0.034, 0.034);
+  S('gold', K.SPH, gd, 0, YL + 0.298, 0, 0.022, 0.024, 0.022);
+  S('gold', K.cone(6), gd, 0, YL + 0.334, 0, 0.008, 0.04, 0.008);
   B.block(x - 0.5 * s, z - 0.5 * s, x + 0.5 * s, z + 0.5 * s);
 }
 // 铜鹤：汉白玉圆座、铜做的山石上立一只抬头的仙鹤——S 形长颈、尖嘴朝天、双翼收起、尾羽下垂、细长腿
@@ -3754,18 +3792,55 @@ function huagai(B, hw, hd, H) {
   if (!low) for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('flag', K.cone(6), '#b8352a', sx * (rw + 0.02), H - 0.5, sz * (rd + 0.02), 0.035, 0.16, 0.035, Math.PI, 0, 0, { w: 0.7 });
   for (const sx of [-1, 1]) hangLamp(B, sx * (hw - 0.24), H - 0.6, hd - 0.04, 0.7);
 }
-// 三足鼎式香炉（石座上）
+// 方鼎（鼎式香炉）：汉白玉座上四根柱足（足顶兽面、足底兽蹄），斗形方身上宽下窄，四角和四面正中起竖棱，
+// 身上一道兽面纹带（正中竖棱当鼻梁、两边鼓眼），口沿加厚，两短边上立耳；矮盖、盖顶鎏金宝珠
 function ding(B, x, z, s = 1) {
-  const K = B.K;
+  const K = B.K, c = '#6f5532', c2 = '#7d6038', hi = '#9a7a44', dk = '#3e2f1b';
+  if (!K.FRU) { K.FRU = K.cyl(1, 0.82, 4).clone().rotateY(Math.PI / 4); K.FRU.userData.shared = true; }
   B.at(x, 0, z, 0.3, () => {
-    B.p('marble', K.BOX, '#e4ddd0', 0, 0.06 * s, 0, 0.64 * s, 0.12 * s, 0.64 * s);
-    B.p('marble', K.BOX, '#ece6da', 0, 0.15 * s, 0, 0.52 * s, 0.06 * s, 0.52 * s);
-    for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5; B.p('bronze', K.cyl(0.6, 1, 8), '#6f5532', Math.cos(a) * 0.17 * s, 0.31 * s, Math.sin(a) * 0.17 * s, 0.045 * s, 0.28 * s, 0.045 * s); }
-    B.p('bronze', K.cyl(1, 0.76, 14), '#7d6038', 0, 0.57 * s, 0, 0.28 * s, 0.3 * s, 0.28 * s);
-    B.p('bronze', K.cyl(1, 1, 14), '#9a7a44', 0, 0.73 * s, 0, 0.3 * s, 0.04 * s, 0.3 * s);
-    for (const sx of [-1, 1]) B.p('bronze', K.BOX, '#8a6a3a', sx * 0.25 * s, 0.85 * s, 0, 0.04 * s, 0.2 * s, 0.12 * s);
-    B.p('bronze', K.cyl(0.45, 1, 12), '#6f5532', 0, 0.84 * s, 0, 0.23 * s, 0.18 * s, 0.23 * s);
-    B.p('gold', K.SPH, '#c9952e', 0, 0.97 * s, 0, 0.05 * s, 0.06 * s, 0.05 * s);
+    const S = (mk, g, col, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => B.p(mk, g, col, px * s, py * s, pz * s, sx * s, sy * s, sz * s, rx, ry, rz);
+    S('marble', K.BOX, '#e4ddd0', 0, 0.06, 0, 0.64, 0.12, 0.64);
+    S('marble', K.BOX, '#ece6da', 0, 0.15, 0, 0.52, 0.06, 0.52);
+    const Y = 0.18, W = 0.25, D = 0.19, H = 0.3, YB = Y + 0.24, Q = 0.7071;
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      S('bronze', K.cyl(1, 0.8, 10), c, sx * 0.15, Y + 0.13, sz * 0.105, 0.038, 0.24, 0.038);
+      S('bronze', K.SPH, c2, sx * 0.153, Y + 0.012, sz * 0.108, 0.047, 0.024, 0.05);
+      if (!B.low) S('bronze', K.SPH, hi, sx * 0.15, Y + 0.236, sz * 0.105, 0.046, 0.034, 0.046);
+    }
+    S('bronze', K.FRU, c2, 0, YB + H / 2, 0, W / Q, H, D / Q);
+    S('bronze', K.BOX, hi, 0, YB + H + 0.015, 0, 2 * W + 0.04, 0.03, 2 * D + 0.04);
+    S('bronze', K.BOX, c, 0, YB + H - 0.06, 0, 2 * 0.975 * W + 0.014, 0.07, 2 * 0.975 * D + 0.014);
+    if (!B.low) {
+      // 兽面纹：长边两面各一对鼓眼；四角、四面正中起竖棱
+      for (const sz of [-1, 1]) for (const ex of [-1, 1]) {
+        S('bronze', K.SPH, c2, ex * 0.066, YB + H - 0.06, sz * (0.975 * D + 0.007), 0.019, 0.012, 0.008);
+        S('bronze', K.BOX, hi, ex * 0.07, YB + H - 0.036, sz * (0.975 * D + 0.009), 0.05, 0.008, 0.008, 0, 0, -ex * 0.32);
+        S('bronze', K.BOX, hi, ex * 0.118, YB + H - 0.06, sz * (0.975 * D + 0.009), 0.03, 0.008, 0.008, 0, 0, ex * 0.6);
+      }
+      // 四面下半截一圈 U 形排列的小圆钉（顺着斗形往下收）
+      const hw = h => 0.82 + 0.18 * h / H;
+      for (const [w, d, ax] of [[W, D, 'z'], [D, W, 'x']]) for (const sd of [-1, 1]) {
+        const pts = [];
+        for (let i = 0; i < 5; i++) if (i !== 2) pts.push([(-0.68 + i * 0.34) * w, 0.05]); // 正中让给竖棱
+        for (const e of [-1, 1]) for (let j = 1; j < 3; j++) pts.push([e * 0.68 * w, 0.05 + j * 0.065]);
+        for (const [u, h] of pts) {
+          const off = d * hw(h) + 0.006, uu = u * hw(h);
+          if (ax === 'z') S('bronze', K.SPH, hi, uu, YB + h, sd * off, 0.013, 0.013, 0.01);
+          else S('bronze', K.SPH, hi, sd * off, YB + h, uu, 0.01, 0.013, 0.013);
+        }
+      }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) S('bronze', K.BOX, hi, sx * (0.91 * W + 0.016), YB + H / 2, sz * (0.91 * D + 0.016), 0.014, H * 0.92, 0.05, 0, Math.atan2(sx, sz), 0);
+      for (const sz of [-1, 1]) S('bronze', K.BOX, hi, 0, YB + H / 2 - 0.01, sz * (0.91 * D + 0.016), 0.016, H * 0.86, 0.034);
+      for (const sx of [-1, 1]) S('bronze', K.BOX, hi, sx * (0.91 * W + 0.016), YB + H / 2 - 0.01, 0, 0.034, H * 0.86, 0.016);
+    }
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) S('bronze', K.BOX, hi, sx * (W - 0.012), YB + H + 0.1, sz * 0.062, 0.03, 0.15, 0.024);
+      S('bronze', K.BOX, hi, sx * (W - 0.012), YB + H + 0.183, 0, 0.03, 0.03, 0.148);
+    }
+    S('bronze', K.BOX, c, 0, YB + H + 0.045, 0, 2 * W - 0.03, 0.03, 2 * D - 0.03);
+    S('bronze', K.FRU, c2, 0, YB + H + 0.085, 0, (W - 0.07) / Q, 0.05, (D - 0.06) / Q, Math.PI);
+    S('bronze', K.cyl(0.7, 1, 12), hi, 0, YB + H + 0.13, 0, 0.04, 0.04, 0.04);
+    S('gold', K.SPH, '#c9952e', 0, YB + H + 0.18, 0, 0.048, 0.052, 0.048);
   });
   B.circ(x, z, 0.3 * s, 0.2);
 }
