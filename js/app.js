@@ -856,6 +856,7 @@ function sayLine(st) {
   if (!en && !zh) return Promise.resolve();
   alog(`${c.n}：${plain(en || '')} ${fmt(zh || '')}`.slice(0, 90));
   frameTalk(st);
+  if (!AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
   const box = dlgBox(c.art ? '' : 'noart');
   box.append(
     porEl(c.art, st.e),
