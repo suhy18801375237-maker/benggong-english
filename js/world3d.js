@@ -3069,6 +3069,20 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
       lift = e.sy - y;
     }
+    // 对决台上名牌（带血条）挨得太近时不淡掉，往上错开一层；近的人先占位，远的往上让
+    if (vis && mode === 'battle') {
+      const bh = e.tagH || (e.tagH = e.tag.offsetHeight) || 30;
+      let y = e.sy - lift;
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false;
+        for (let i = 0; i < tagRects.length; i += 4) {
+          if (sx + hw - 2 > tagRects[i] && sx - hw + 2 < tagRects[i + 2] && y > tagRects[i + 1] && y - bh < tagRects[i + 3]) { y = tagRects[i + 1] - 1; moved = true; }
+        }
+        if (!moved) break;
+      }
+      lift = e.sy - y;
+      tagRects.push(sx - hw, y - bh, sx + hw, y);
+    }
     const k = e.liftT ? Math.min(1, (now - e.liftT) / 110) : 1; // 挪动、淡入淡出都有个缓动，不跳
     e.lift = e.lift == null ? lift : e.lift + (lift - e.lift) * k;
     e.liftT = now;
