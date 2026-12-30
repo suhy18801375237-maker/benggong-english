@@ -861,7 +861,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // 每个零件：{ g 几何, m 矩阵, col 颜色（或按顶点算颜色的函数）, c2 镶边色, pbr, arm（±1 左右臂 / ±2 左右脚）,
   //             hem [不摆的高度, 摆满的高度], tas [挂点高度, 长度]（流苏权重）, uv 'body'|'slv'|'face'|'raw'|空, ol 描边, olc 描边色 }
   const PBR = {
-    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.58, 0, 0.1, 0.115], hair: [0.52, 0, 0.3, 0],
+    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.58, 0, 0.1, 0.115], hair: [0.52, 0, 0.3, 0], hairM: [0.66, 0, 0.06, 0],
     gold: [0.28, 0.92, 0, 0], silver: [0.26, 0.9, 0, 0], pearl: [0.2, 0.06, 0.6, 0.06], jewel: [0.12, 0.1, 0, 0.08], enamel: [0.24, 0.2, 0, 0.03],
     leather: [0.5, 0, 0.2, 0], felt: [0.9, 0, 0.55, 0], fur: [0.95, 0, 1, 0], straw: [0.82, 0, 0.2, 0], wood: [0.72, 0, 0, 0], ghost: [0.42, 0, 0.4, 0.42], lace: [0.7, 0, 0.5, 0.04],
   };
@@ -1429,13 +1429,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     noble: { ew: 0.195, eh: 0.29, ey: 0.45, bh: 1.34, irx: 0.78, br: 25, by: 0.315, bx: 0.285, my: 0.245, iris: ['#1c0c14', '#5a2840', '#b0708a'], lash: '#1e1018', lw: 1.2, flick: 1.8, brow: '#3c2630', bw: 0.75, blush: 0.38, mouth: '#a8343e', lip: '#c8323f' },
     dowager: { ew: 0.165, eh: 0.215, lid: 0.32, iris: ['#160c0c', '#3e2620', '#7a5a46'], lash: '#22161a', lw: 1, flick: 1.1, brow: '#4a3e40', bw: 0.75, blush: 0.18, mouth: '#8a3a46', lip: '#a33848', lines: 1 },
     elder: { ew: 0.14, eh: 0.18, lid: 0.22, iris: ['#1a100c', '#4a3022', '#8a6a4c'], lash: '#2a1c1a', lw: 0.9, flick: 0.4, brow: '#4a4040', bw: 1.1, stern: 1, blush: 0.18, mouth: '#8a4448', lines: 1 },
-    man: { ew: 0.152, eh: 0.235, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#1a1010', '#3c2820', '#73503a'], lash: '#221616', lw: 0.85, flick: 0, brow: '#2a1d1a', bw: 1.55, blush: 0.14, mouth: '#8a4a42' },
-    emperor: { ew: 0.156, eh: 0.24, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1e1210', lw: 1, flick: 0.2, brow: '#1e1412', bw: 1.7, blush: 0.12, mouth: '#8a4440' },
-    lord: { ew: 0.152, eh: 0.215, ey: 0.45, bh: 1.38, irx: 0.78, lid: 0.3, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 0.95, flick: 0, brow: '#1e1614', bw: 1.8, stern: 1, blush: 0.1, mouth: '#7e4440' },
-    doctor: { ew: 0.15, eh: 0.2, ey: 0.45, lid: 0.42, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.85, flick: 0, brow: '#8e8e96', bw: 1.7, blush: 0.14, mouth: '#8a4a42', lines: 1 },
-    oldman: { ew: 0.12, eh: 0.145, lid: 0.25, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.8, flick: 0, brow: '#ece8e0', bw: 1.9, blush: 0.12, mouth: '#7a4440', lines: 1 },
+    man: { ew: 0.186, eh: 0.312, ey: 0.45, bh: 1.12, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#1a0f0c', '#4a2e22', '#8a6044'], lash: '#1c1414', lw: 1.05, flick: 0.12, brow: '#221714', bw: 3.2, barch: 0.14, bfill: 1, hatch: 0, blush: 0.26, mouth: '#8a4a42' },
+    emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 3.35, barch: 0.14, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' },
+    lord: { ew: 0.18, eh: 0.285, ey: 0.45, bh: 1.1, irx: 0.78, lid: 0.32, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 1.05, flick: 0, brow: '#1e1614', bw: 3.35, barch: 0.1, bfill: 1, hatch: 0, stern: 1, blush: 0.14, mouth: '#7e4440' },
+    doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#8e8e96', bw: 2.9, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
+    oldman: { ew: 0.13, eh: 0.165, lid: 0.27, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.85, flick: 0, brow: '#ece8e0', bw: 2.9, barch: 0.14, bfill: 1, hatch: 0, blush: 0.14, mouth: '#7a4440', lines: 1 },
     west_w: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
-    west_m: { ew: 0.15, eh: 0.23, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 0.85, flick: 0, brow: '#8a7a68', bw: 1.4, blush: 0.16, mouth: '#9a5048' },
+    west_m: { ew: 0.18, eh: 0.3, ey: 0.45, bh: 1.15, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 1, flick: 0.1, brow: '#8a7a68', bw: 2.85, barch: 0.16, bfill: 1, hatch: 0, blush: 0.24, mouth: '#9a5048' },
     child: { ew: 0.205, eh: 0.34, ey: 0.44, bh: 1.28, irx: 0.8, br: 27, by: 0.31, bx: 0.29, my: 0.235, iris: ['#13243c', '#3d76b8', '#a6d4f4'], lash: '#3a2818', lw: 0.85, flick: 0.5, brow: '#c89a50', bw: 0.8, blush: 0.62, mouth: '#c0505a', freckles: 1 },
     ghost: { ghost: 1, ew: 0.23, eh: 0.36, ex: 0.2, ey: 0.56, by: 0.41, bx: 0.31, my: 0.36, blush: 0.85, mouth: '#4a3a5a' },
     dummy: { dummy: 1, ew: 0.1, eh: 0.1, blush: 0, mouth: '#3a2416' },
@@ -1450,7 +1450,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const br = P.br || 22, cx = U(0.5 + sx * (P.bx || 0.27)), cy = V(P.by || 0.335), gr = g.createRadialGradient(cx, cy, 1, cx, cy, br);
       gr.addColorStop(0, `rgba(246,116,128,${P.blush})`); gr.addColorStop(1, 'rgba(246,116,128,0)');
       g.fillStyle = gr; g.fillRect(cx - br - 2, cy - br - 2, br * 2 + 4, br * 2 + 4);
-      if (P.ghost) continue;
+      if (P.ghost || P.hatch === 0) continue;
       g.strokeStyle = `rgba(255,255,255,${P.blush * 0.5})`; g.lineWidth = 1.5;
       for (let k = 0; k < 3; k++) { g.beginPath(); g.moveTo(cx - 8 + k * 6, cy + 3); g.lineTo(cx - 5 + k * 6, cy - 3); g.stroke(); }
     }
@@ -1466,7 +1466,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         const raise = eyes === 4 ? -h * 0.35 : 0, knit = eyes === 3 || P.stern ? h * 0.3 : 0;
         g.strokeStyle = P.brow; g.lineWidth = 3.2 * P.bw;
         const bh = P.bh || 1.45;
-        g.beginPath(); g.moveTo(cx - sx * w * 0.85, cy - h * bh + raise + knit); g.quadraticCurveTo(cx + sx * w * 0.05, cy - h * (bh + 0.35) + raise, cx + sx * w * 1.05, cy - h * (bh - 0.1) + raise - knit * 0.3); g.stroke();
+        const bix = cx - sx * w * 0.85, biy = cy - h * bh + raise + knit, bcx = cx + sx * w * 0.05, bcy = cy - h * (bh + (P.barch ?? 0.35)) + raise, box = cx + sx * w * 1.05, boy = cy - h * (bh - 0.1) + raise - knit * 0.3;
+        if (P.bfill) { // tapered brush-stroke brow: full width at the inner end, a fine tip at the outer end
+          const T = 3.2 * P.bw;
+          g.fillStyle = P.brow; g.beginPath(); g.moveTo(bix, biy - T * 0.5);
+          g.quadraticCurveTo(bcx, bcy - T * 0.55, box, boy - T * 0.08); g.quadraticCurveTo(bcx, bcy + T * 0.42, bix, biy + T * 0.5);
+          g.quadraticCurveTo(bix - sx * T * 0.42, biy, bix, biy - T * 0.5); g.fill();
+        } else { g.beginPath(); g.moveTo(bix, biy); g.quadraticCurveTo(bcx, bcy, box, boy); g.stroke(); }
       }
       if (P.dummy) { g.fillStyle = '#2a1a10'; g.beginPath(); g.arc(cx, cy, eyes === 1 || eyes === 3 ? 2 : 7, 0, 7); g.fill(); continue; }
       if (eyes === 1 || (eyes === 0 && P.closedIdle)) { // 眨眼：一道下弯的弧，眼尾带两根睫毛
@@ -1573,14 +1579,14 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // ---------- 头发：单位球按发际线收进头里；高光是一圈「天使环」 ----------
   // 发际线阈值 thr(方位角)：前额 / 耳上 / 耳后 / 后颈。d.y 高于阈值的部分是头发
   // qing 写成 [方位, 阈值] 的点：正中分缝处略高，两边额角往下盖一点，再到耳上、耳后、后颈
-  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], queue: [0.95, 0.55, -0.1, -0.45], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], bang: [[0, 0.15], [0.14, 0.15], [0.22, 0.08], [0.32, 0.0], [0.5, -0.04], [0.75, -0.15], [1, -0.62]], none: [2, 2, 2, 2] };
-  function hairCol(base) {
+  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], queue: [[0, 0.95], [0.2, 0.9], [0.33, 0.34], [0.5, 0.17], [0.75, -0.12], [1, -0.45]], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], bang: [[0, 0.15], [0.14, 0.15], [0.22, 0.08], [0.32, 0.0], [0.5, -0.04], [0.75, -0.15], [1, -0.62]], none: [2, 2, 2, 2] };
+  function hairCol(base, ringK = 0.35) {
     const c0 = lin(base), o = hsl(base), hi = lin(hslHex(o.h, o.s * 0.6, Math.min(0.92, o.l + 0.22))), part = lin(hslHex(o.h, o.s, o.l * 0.7));
     return (x, y, z) => {
       const l = Math.hypot(x, y, z) || 1, dy = y / l, dx = x / l, dz = z / l;
       const ring = Math.exp(-(((dy - 0.5) / 0.08) ** 2)) * (0.55 + 0.45 * Math.sin(Math.atan2(dx, dz) * 14));
       const pt = dz > 0.15 && Math.abs(dx) < 0.035 && dy > 0.3 ? 1 : 0;
-      return [0, 1, 2].map(i => (c0[i] + (hi[i] - c0[i]) * ring * 0.35) * (1 - pt) + part[i] * pt);
+      return [0, 1, 2].map(i => (c0[i] + (hi[i] - c0[i]) * ring * ringK) * (1 - pt) + part[i] * pt);
     };
   }
   // 发片：从头顶一直铺到发际线为止（发际线是网格的真实边缘，不是把球面压进头里，所以边缘是一条顺滑的弧线）
@@ -1915,8 +1921,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       H.push({ g: sphG(12, 10), m: em.clone().multiply(xf(0, 0, 0, 0, 0, 0, 0.016, 0.05, 0.036)), col: skin, pbr: PBR.skin, olc: mixHex(skin, '#7a3a2a', 0.55) });
       H.push({ g: sphG(10, 8), m: em.clone().multiply(xf(sd * 0.009, -0.004, 0.002, 0, 0, 0, 0.007, 0.032, 0.021)), col: mixHex(skin, '#c0705a', 0.35), pbr: PBR.skin, ol: false });
     }
-    const hc0 = hairCol(hair);
-    if (K.hair !== 'none') H.push({ g: hairG(K.hair || 'qing', 1), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: hc0, pbr: PBR.hair, uv: 'hair', olc: hslHex(hsl(hair).h, 0.3, 0.06) });
+    const hc0 = hairCol(hair, K.hair === 'queue' ? 0.1 : 0.35); // queue: the side hair sits right where the static ring would be, so keep it dark
+    if (K.hair !== 'none') H.push({ g: hairG(K.hair || 'qing', 1), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: hc0, pbr: K.hair === 'queue' ? PBR.hairM : PBR.hair, uv: 'hair', olc: hslHex(hsl(hair).h, 0.3, 0.06) });
     const TOP = hc + R * 0.95;
     const HP = (g, m, c, pbr, extra = {}) => H.push({ g, m, col: c, pbr, ...extra });
     // 旗头的燕尾（脑后扁髻）
@@ -2100,8 +2106,9 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       HP(sphG(10, 8), hm.clone().multiply(xf(0, 0.19, 0, 0, 0, 0, 0.022)), '#c9a24a', PBR.gold, { ol: false });
     } else if (head === 'skull') { // 太监瓜皮帽
       const seamC = lin('#3a3644'), capC = lin('#1c1a22');
-      HP(cached('skull', () => new T.SphereGeometry(1, seg(28, 12), seg(10, 5), 0, Math.PI * 2, 0, Math.PI * 0.46)), xf(0, hc, 0, 0, 0, 0, R * 1.06, R * 1.02, R * 1.01), (x, y, z) => { const a = Math.atan2(x, z) * 3 / Math.PI; return Math.abs(a - Math.round(a)) < 0.06 ? seamC : capC; }, PBR.satin, { olc: '#050508' });
-      HP(cylG(0.268, 0.268, 0.034, 28, true), xf(0, hc + R * 0.96 * Math.cos(Math.PI * 0.46) - 0.01, 0), '#2a2830', PBR.satin);
+      const capT = 0.41; // the cap's lower edge sits just above the brows, so the eyes and brows stay clear
+      HP(cached('skull2', () => new T.SphereGeometry(1, seg(28, 12), seg(10, 5), 0, Math.PI * 2, 0, Math.PI * capT)), xf(0, hc, 0, 0, 0, 0, R * 1.06, R * 1.02, R * 1.01), (x, y, z) => { const a = Math.atan2(x, z) * 3 / Math.PI; return Math.abs(a - Math.round(a)) < 0.06 ? seamC : capC; }, PBR.satin, { olc: '#050508' });
+      HP(cylG(0.262, 0.262, 0.034, 28, true), xf(0, hc + R * 0.96 * Math.cos(Math.PI * capT) - 0.01, 0), '#2a2830', PBR.satin);
       HP(sphG(10, 8), xf(0, hc + R * 1.02 + 0.012, 0, 0, 0, 0, 0.024), '#c0262d', PBR.silk, { ol: false });
     } else if (head === 'knot') { // 嬷嬷圆髻 + 玉簪
       HP(sphG(16, 12), xf(0, hc + 0.12, -0.19, 0, 0, 0, 0.1, 0.095, 0.095), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });

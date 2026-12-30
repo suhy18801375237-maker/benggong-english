@@ -20,6 +20,11 @@ export const CG = {
   "w": 1344,
   "h": 768
  },
+ "end_quiet": {
+  "src": "assets/cg/end_quiet.webp",
+  "w": 1344,
+  "h": 768
+ },
  "end_sisters": {
   "src": "assets/cg/end_sisters.webp",
   "w": 1344,
