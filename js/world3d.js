@@ -1398,6 +1398,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     elder: { ew: 0.14, eh: 0.18, lid: 0.22, iris: ['#1a100c', '#4a3022', '#8a6a4c'], lash: '#2a1c1a', lw: 0.9, flick: 0.4, brow: '#4a4040', bw: 1.1, stern: 1, blush: 0.18, mouth: '#8a4448', lines: 1 },
     man: { ew: 0.152, eh: 0.235, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#1a1010', '#3c2820', '#73503a'], lash: '#221616', lw: 0.85, flick: 0, brow: '#2a1d1a', bw: 1.55, blush: 0.14, mouth: '#8a4a42' },
     emperor: { ew: 0.156, eh: 0.24, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1e1210', lw: 1, flick: 0.2, brow: '#1e1412', bw: 1.7, blush: 0.12, mouth: '#8a4440' },
+    doctor: { ew: 0.15, eh: 0.2, ey: 0.45, lid: 0.42, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.85, flick: 0, brow: '#8e8e96', bw: 1.7, blush: 0.14, mouth: '#8a4a42', lines: 1 },
     oldman: { ew: 0.12, eh: 0.145, lid: 0.25, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.8, flick: 0, brow: '#ece8e0', bw: 1.9, blush: 0.12, mouth: '#7a4440', lines: 1 },
     west_w: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
     west_m: { ew: 0.15, eh: 0.23, ey: 0.45, bh: 1.38, irx: 0.78, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 0.85, flick: 0, brow: '#8a7a68', bw: 1.4, blush: 0.16, mouth: '#9a5048' },
@@ -1632,7 +1633,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // ---------- 拼一个人 ----------
   const geoCache = new Map();
   // 个别人物的小改动（cast.js 的 mods，逗号分隔）：glasses 戴眼镜、gent 不戴三角帽的棕发洋人、apron 白围裙
-  const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 } };
+  // doctor：何太医（对上立绘）——黑方巾正中一颗松石、灰白山羊胡、青布袍白袖口、腰带挂药囊，不戴朝珠
+  const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 }, doctor: { face: 'doctor', robe: 'plain', sleeve: 'wide', head: 'scholar', trim: '#eef0ea', belt: 1, pouch: 1, beads: 0, beard: '#9a9aa2' } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
@@ -1771,6 +1773,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const emp = kind === 'emperor';
       B.push({ g: torG(0.212, 0.017, 6, 30), m: xf(0, 0.46, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: emp ? '#e6b03a' : '#3a2a20', pbr: emp ? PBR.satin : PBR.leather });
       for (const sd of emp ? [-1, 0, 1] : [0]) B.push({ g: sphG(10, 6), m: xf(sd * 0.07, 0.46, 0.19 - Math.abs(sd) * 0.015, 0, 0, 0, 0.028, 0.022, 0.01), col: emp ? '#cfe6d0' : '#c9a24a', pbr: emp ? PBR.jewel : PBR.gold, ol: false });
+    }
+    if (K.pouch) { // 药囊：腰带上垂一根细带，挂一只扁布囊，囊口一颗扣
+      B.push({ g: cylG(0.006, 0.006, 0.07, 5), m: xf(-0.118, 0.43, 0.192), col: '#5a4434', pbr: PBR.cotton, ol: false });
+      B.push({ g: sphG(12, 10), m: xf(-0.12, 0.36, 0.2, 0.12, 0.5, 0, 0.048, 0.066, 0.024), col: '#7a5a44', pbr: PBR.cotton, olc: '#3a2a20' });
+      B.push({ g: sphG(6, 4), m: xf(-0.11, 0.39, 0.224, 0, 0, 0, 0.011), col: '#3fb6c8', pbr: PBR.jewel, ol: false });
     }
     if (K.apron) { // 白围裙（御膳房）：贴着袍子的轮廓，下摆略往外张，腰上一道系带
       const P = PROF[profName] || PROF.man;
@@ -1980,6 +1987,12 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         const g0 = lin('#6a7d58'), g1 = lin('#2f8a5e'), eye = lin('#1d2f6b'), ring = lin('#c9a640');
         HP(sphG(14, 10), fm.clone().multiply(xf(0, 0.12, 0, 0, 0, 0, 0.028, 0.13, 0.006)), (x, y) => { const t = (y + 1) / 2; if (t > 0.86) return eye; if (t > 0.8) return ring; return [0, 1, 2].map(i => g0[i] + (g1[i] - g0[i]) * t); }, PBR.satin, { ol: false, tasW: 0.4 });
       }
+    } else if (head === 'scholar') { // 太医黑方巾：下沿一圈厚边，上面略收的高筒、前半圈几道竖褶，平顶；正前一颗松石
+      const hm = xf(0, TOP - 0.135, -0.012, -0.08);
+      HP(latheG([[0.236, 0], [0.252, 0.03], [0.254, 0.072], [0.242, 0.098], [0.216, 0.108], [0.212, 0.2], [0.202, 0.3], [0.182, 0.33], [0.001, 0.336]], 32, 12), hm, '#2b2b31', PBR.cotton, { olc: '#09090d' });
+      for (let k = -3; k <= 3; k++) { const a = k * 0.36; HP(cylG(0.0065, 0.0065, 0.19, 5), hm.clone().multiply(xf(Math.sin(a) * 0.209, 0.215, Math.cos(a) * 0.209, -0.05 * Math.cos(a), 0, 0.05 * Math.sin(a))), '#3a3a42', PBR.cotton, { ol: false }); }
+      HP(sphG(12, 10), hm.clone().multiply(xf(0, 0.062, 0.252, 0, 0, 0, 0.042, 0.042, 0.022)), '#3fb6c8', PBR.jewel, { ol: false });
+      HP(torG(0.046, 0.007, 5, 18), hm.clone().multiply(xf(0, 0.062, 0.25)), '#2b2b31', PBR.cotton, { ol: false });
     } else if (head === 'liang') { // 侍卫红缨凉帽
       const hm = xf(0, TOP - 0.1, 0, -0.08);
       const straw = lin('#e2cd96'), strawD = lin('#c4ab70');
@@ -2034,9 +2047,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       HP(cylG(0.004, 0.004, ex * 2 - 0.1, 6), xf(0, ey + 0.012, R * 0.95 * 0.93 + 0.024, 0, 0, Math.PI / 2), '#8a6a3a', PBR.gold, { ol: false });
       for (const sd of [-1, 1]) HP(cylG(0.003, 0.003, 0.2, 6), xf(sd * (ex + 0.05), ey + 0.01, 0.12, Math.PI / 2, 0, 0), '#8a6a3a', PBR.gold, { ol: false });
     }
-    if (old) {
-      HP(sphG(14, 12), xf(0, hc - 0.27, 0.16, -0.3, 0, 0, 0.075, 0.13, 0.05), '#f3f1ec', [0.85, 0, 0.6, 0.05], { tas: [hc - 0.15, 0.25], olc: '#7a7670' });
-      for (const sd of [-1, 1]) HP(sphG(10, 8), xf(sd * 0.04, hc - 0.115, 0.215, 0, 0, sd * 0.4, 0.045, 0.012, 0.015), '#f3f1ec', [0.85, 0, 0.6, 0.05], { ol: false });
+    const beard = old ? '#f3f1ec' : K.beard;
+    if (beard) {
+      // 山羊胡：下巴往下收成尖（扁管子），两撇八字胡往下垂
+      HP(taperG([[0, 0, 0], [0, -0.09, -0.012], [0, -0.17, -0.04], [0, -0.23, -0.075]], 0.058, 0.008, 12, 10), xf(0, hc - 0.175, 0.205, 0, 0, 0, 1, 1, 0.5), beard, [0.85, 0, 0.6, 0.05], { tas: [hc - 0.15, 0.25], olc: mixHex(beard, '#000000', 0.5) });
+      for (const sd of [-1, 1]) HP(sphG(10, 8), xf(sd * 0.042, hc - 0.122, 0.213, 0, 0, sd * 0.62, 0.05, 0.012, 0.015), beard, [0.85, 0, 0.6, 0.05], { ol: false });
     }
     if (K.male && kind !== 'west_man' && !old && face === 'man') { /* 年轻男子不加胡须 */ }
     const faceStyle = old ? 'oldman' : face;

@@ -31,7 +31,11 @@ export const CROWD_LINES = {
 // 每张图：who（cast.js 的群演 id）、route（来回走的几个点）或 wander（在一处附近转悠，r 半径）或 at（守门）
 const G = (spot, dx, dz, face = 0) => ({ who: 'guard', at: [spot, dx, dz], face });
 export const CROWD = {
-  xuanxiu: [G('gate', -1.7, -0.6), G('gate', 1.7, -0.6)],
+  xuanxiu: [
+    G('gate', -1.7, -0.6), G('gate', 1.7, -0.6),
+    { who: 'eunuch', route: [[-9.6, 8.4], [-8.0, 5.2], [-9.4, 1.4], [-9.9, -1.8], [-9.4, 1.4], [-8.0, 5.2]], speed: 1.9 }, // 顺着西边来回传话（绕开牡丹台、太湖石）
+    { who: 'maid', col: '#8fb3a0', wander: [8.6, 2.3], r: 0.8, speed: 1.3 }, // 东边牡丹台前
+  ],
   hougong: [
     { who: 'maid', route: [['chuxiu', 0.8, 1.0], ['center', 1.6, 1.2], ['kitchen', -1.2, 0.8], ['center', 2.4, -0.6]], speed: 1.7 },
     { who: 'eunuch', route: [['kitchen', -0.8, -0.6], ['center', -0.6, -1.2], ['street', -1.0, 0.8], ['school', 1.4, 0.8], ['street', -1.0, 0.8], ['center', -0.6, -1.2]], speed: 2.4 },

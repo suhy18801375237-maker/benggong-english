@@ -1,7 +1,7 @@
 // 人物表（全部原创）。剧本里用 id 指人；同一类群演写成 'xiunv#2'（#后是编号，外观取同一条）。
 // n 中文名 · en 英文称呼 · art 对话头像（art.js）· kind 地图小人（world3d）· col 主色 · voice 朗读音色（audio.js）
 // title 人物谱里的身份 · bio 一句话介绍 · from 第几章登场（人物谱里没见过的人显示剪影和这个提示）
-// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron，见 world3d.js MODS）；extra: 群演，不进人物谱
+// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron / doctor，见 world3d.js MODS）；extra: 群演，不进人物谱
 // minor: 次要人物，第一次开口时不亮登场卡（只进人物谱）
 export const CAST = {
   tao: { n: '小桃', en: 'Xiaotao', art: 'tao', kind: 'maid', col: '#8fb59a', voice: 'tao', title: '贴身宫女', bio: '天真忠心，一个洋文也不识。你教她一个词，她就记一辈子。', from: 'pro' },
@@ -19,7 +19,7 @@ export const CAST = {
   ash: { n: '艾希沃思夫人', en: 'Lady Ashworth', art: 'ash', kind: 'west_lady', col: '#6d8fb8', voice: 'ash', title: '英吉利使臣夫人', bio: '热情好奇，爱喝茶，也爱问为什么。', from: 'ch2' },
   env: { n: '艾希沃思爵士', en: 'Sir Edmund Ashworth', art: 'env', kind: 'west_man', col: '#2e3f5c', mods: 'gent', voice: 'env', male: true, title: '英吉利使臣', bio: '正派、讲规矩，说话一板一眼。', from: 'ch4' },
   lily: { n: '莉莉', en: 'Lily', art: 'lily', kind: 'west_girl', col: '#e7a3b8', voice: 'lily', title: '使臣的女儿 · 八岁', bio: '活泼大胆，最爱迷宫和糖。', from: 'ch2' },
-  he: { n: '何太医', en: 'Dr. He', art: 'he', kind: 'official', col: '#5d7a5a', voice: 'he', male: true, title: '太医院院判', bio: '守旧，但不糊涂；病人面前肯认错。', from: 'ch3' },
+  he: { n: '何太医', en: 'Dr. He', art: 'he', kind: 'official', col: '#5d7a5a', mods: 'doctor', voice: 'he', male: true, title: '太医院院判', bio: '守旧，但不糊涂；病人面前肯认错。', from: 'ch3' },
   zhang: { n: '张阁老', en: 'Grand Secretary Zhang', art: 'zhang', kind: 'official', col: '#6b2a2a', old: true, voice: 'zhang', male: true, title: '内阁大学士', bio: '真心怕「以夷变夏」的老臣，固执，却讲道理。', from: 'fin' },
   gong: { n: '掌事宫女', minor: true, en: 'the head maid', art: 'gong', kind: 'maid', col: '#6b7f9a', voice: 'gong', title: '皇后身边的掌事宫女', bio: '皇后的耳目，说话从不多一个字。', from: 'ch1' },
   fu: { n: '小福子', minor: true, en: 'Xiaofu', art: 'fu', kind: 'eunuch', col: '#3e5f8a', mods: 'apron', voice: 'fu', male: true, title: '御膳房太监（商铺）', bio: '嘴甜手快，好东西都在他那儿。', from: 'ch1' },
