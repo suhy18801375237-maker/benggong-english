@@ -73,8 +73,8 @@ function drawWillow(g, N, r) {
       const t = py / N;
       for (const side of [-1, 1]) {
         if (r() < 0.1) continue;
-        const L = W * 0.46 * (1 - t * 0.45) * (0.78 + r() * 0.36), ang = 0.38 + r() * 0.42;
-        leaves.push({ x: px, y: py + (side > 0 ? N / 80 : 0), L, wk: 0.2 + r() * 0.06, rot: Math.atan2(Math.cos(ang), side * Math.sin(ang)), v: 0.74 + r() * 0.26 });
+        const L = W * 0.5 * (1 - t * 0.4) * (0.8 + r() * 0.35), ang = 0.3 + r() * 0.32;
+        leaves.push({ x: px, y: py + (side > 0 ? N / 80 : 0), L, wk: 0.17 + r() * 0.05, rot: Math.atan2(Math.cos(ang), side * Math.sin(ang)), v: 0.74 + r() * 0.26 });
       }
     });
     leaves.sort((a, b) => a.v - b.v);
@@ -116,11 +116,49 @@ function strandGeo(T) {
   g.userData.shared = true;
   return g;
 }
-// hang one twig from (x, y, z): width w, length L, turned by a; cell 0..3 picks the twig in the atlas
-export function willowTwig(B, x, y, z, w, L, a, col, cell) {
+// A twig that arches: it leaves the branch bent out along +x by `bend` radians and straightens to hang along -y at
+// the tip. Arc length 1 and width k, so scale it evenly by the twig length; seg segments, two crossed strips as above
+function arcStrandGeo(T, bend, seg, k) {
+  const pos = [], nor = [], uv = [], C = [[0, 0, bend]], sub = 8;
+  let cx = 0, cy = 0;
+  for (let i = 0; i < seg; i++) {
+    for (let j = 0; j < sub; j++) { const ph = bend * (1 - (i + (j + 0.5) / sub) / seg); cx += Math.sin(ph) / (seg * sub); cy -= Math.cos(ph) / (seg * sub); }
+    C.push([cx, cy, bend * (1 - (i + 1) / seg)]);
+  }
+  // corner of the strip at centre-line point c: side -1 or 1; the x strip widens across the line, the z strip along z
+  const at = (c, side, flat) => (flat ? [c[0] + Math.cos(c[2]) * side * k / 2, c[1] + Math.sin(c[2]) * side * k / 2, 0] : [c[0], c[1], side * k / 2]);
+  for (const flat of [true, false]) {
+    for (const sd of [1, -1]) {
+      const n = flat ? [0, 0.89, sd * 0.45] : [-sd * 0.45, 0.89, 0];
+      for (let i = 0; i < seg; i++) {
+        const v0 = 1 - i / seg, v1 = 1 - (i + 1) / seg;
+        const q = [[...at(C[i], -1, flat), 0, v0], [...at(C[i], 1, flat), 1, v0], [...at(C[i + 1], 1, flat), 1, v1], [...at(C[i + 1], -1, flat), 0, v1]];
+        for (const t of sd > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { const [x, y, z, u, w] = q[t]; pos.push(x, y, z); nor.push(...n); uv.push(u, w); }
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.computeBoundingBox();
+  g.userData.shared = true;
+  return g;
+}
+// hang one arching twig of length L from (x, y, z), turned by a, its tip swung out by tilt along (cos a, -sin a);
+// deep picks the more strongly bent shape (sprays over a crown), cell 0..3 the twig in the atlas
+export function willowArc(B, x, y, z, L, a, col, cell, tilt = 0, wk = 1.4, deep = false) {
+  const K = B.K;
+  if (!K.STRANDC) return false;
+  B.p('willowcard', K.STRANDC[deep ? 1 : 0], col, x, y, z, L, L, L, 0, a, tilt, { w: wk, wy: -1, vy: [1.06, 0.84], uvr: [cell * 0.25 + 0.004, 0, cell * 0.25 + 0.246, 1] });
+  return true;
+}
+// hang one twig from (x, y, z): width w, length L, turned by a; cell 0..3 picks the twig in the atlas;
+// tilt swings the tip out along (cos a, -sin a) in x, z; wk is its wind weight
+export function willowTwig(B, x, y, z, w, L, a, col, cell, tilt = 0, wk = 1.4) {
   const K = B.K;
   if (!K.STRAND) return false;
-  B.p('willowcard', K.STRAND, col, x, y, z, w, L, w, 0, a, 0, { w: 1.4, wy: -1, vy: [1.06, 0.84], uvr: [cell * 0.25 + 0.004, 0, cell * 0.25 + 0.246, 1] });
+  B.p('willowcard', K.STRAND, col, x, y, z, w, L, w, 0, a, tilt, { w: wk, wy: -1, vy: [1.06, 0.84], uvr: [cell * 0.25 + 0.004, 0, cell * 0.25 + 0.246, 1] });
   return true;
 }
 // cut-out shadow for a fixed alpha-tested card material (wind included, so the shadow sways with it)
@@ -231,6 +269,7 @@ export function foliageKit(T, K, low, cvs, tex) {
   K.cardBloom = mk(drawBlooms, 307);
   K.cardWillow = mk(drawWillow, 313);
   K.STRAND = strandGeo(T);
+  K.STRANDC = [arcStrandGeo(T, 0.45, low ? 2 : 4, 0.24), arcStrandGeo(T, 0.85, low ? 3 : 5, 0.26)];
   const n = low ? 8 : 16;
   K.CARDS = [0, 1, 2, 3, 4, 5].map(i => cardCluster(T, n, 911 + i * 37));
   K.leafGlow = { value: LEAF_GLOW[0] };

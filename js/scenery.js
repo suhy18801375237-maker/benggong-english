@@ -5,7 +5,7 @@
 // 另附：heightAt(x,z) 站立高度、hemi/exposure/night 光照补充、margin（blocked 已含的人物半径余量）。
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）；殿的正面朝 +z。
 import { MAPS } from './maps.js';
-import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, alphaDepth } from './foliage.js';
+import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, willowArc, alphaDepth } from './foliage.js';
 import { paintGrass, scatterTufts, GRASS_MS, tuftGeos } from './groundfx.js';
 import { puddleMaterial, puddleEdge } from './puddles.js';
 import { bannerKit, BANNER_MS, bannerCell, bannerUV } from './banners.js';
@@ -1617,20 +1617,45 @@ function pine(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.12 * s);
 }
 // 垂柳
+// weeping willow: a stout, leaning trunk forks low into limbs that arch up and out under a low, wide crown made
+// of twigs alone: sprays arch over the top and shoulders, a long curtain falls from the rim and flares outward, a
+// short inner ring fills the gap under it. A small dull mass inside keeps the crown from being see-through
 function willow(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 97 + z * 53) + 3), T = B.T, K = B.K;
-  const top = [x + 0.18 * s, 1.25 * s, z - 0.06 * s];
-  limb(B, [x, 0, z], top, 0.11 * s, '#5b4632');
-  const crown = [];
-  for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.3; crown.push([top[0] + Math.cos(a) * 0.32 * s, (1.6 + (i % 2) * 0.18) * s, top[2] + Math.sin(a) * 0.3 * s]); }
-  for (const c of crown) { limb(B, top, c, 0.05 * s, '#5b4632'); blob(B, c[0], c[1], c[2], 0.42 * s, 0.26 * s, 0.42 * s, vary(T, '#8dbb63', r), 0.5); }
-  // hanging twigs: leafy cut-out strips round the crown (old blocky strips only if the kit has no twig cards)
-  const ns = B.low ? 12 : 26;
-  for (let i = 0; i < ns; i++) {
-    const a = (i / ns) * Math.PI * 2 + r() * 0.3, rr = (0.42 + r() * 0.34) * s, L = (0.75 + r() * 0.6) * s, yt = (1.66 + r() * 0.16) * s;
-    const col = vary(T, i % 2 ? '#a3cc74' : '#86b85f', r, 0.06), tx = top[0] + Math.cos(a) * rr, tz = top[2] + Math.sin(a) * rr;
-    if (!willowTwig(B, tx, yt, tz, L * 0.26, L, a + (r() - 0.5) * 0.6, col, i % 4))
-      B.p('leaf', K.BOX, col, tx, yt - L / 2, tz, 0.05 * s, L, 0.02 * s, 0, a, 0, { w: 1.4, wy: -1, vy: [1.05, 0.85] });
+  const ln = r() * Math.PI * 2, lx = Math.cos(ln) * 0.17 * s, lz = Math.sin(ln) * 0.17 * s;
+  const knee = [x + lx * 0.4, 0.5 * s, z + lz * 0.4], fork = [x + lx, 0.98 * s, z + lz];
+  limb(B, [x, 0, z], knee, 0.14 * s, '#5f4a36', 0.88);
+  limb(B, knee, fork, 0.12 * s, '#665039', 0.8);
+  if (!B.low) for (let i = 0; i < 3; i++) { const a = ln + 1.2 + i * 2.1 + r() * 0.4; limb(B, [x, 0.2 * s, z], [x + Math.cos(a) * 0.25 * s, 0, z + Math.sin(a) * 0.25 * s], 0.06 * s, '#5f4a36', 0.6); }
+  const cx = fork[0] + lx * 0.4, cz = fork[2] + lz * 0.4, nl = B.low ? 3 : 5;
+  for (let i = 0; i < nl; i++) {
+    const a = ln + (i / nl) * Math.PI * 2 + (r() - 0.5) * 0.5, R = (0.5 + r() * 0.2) * s;
+    const mid = [fork[0] + Math.cos(a) * R * 0.42, (1.45 + r() * 0.12) * s, fork[2] + Math.sin(a) * R * 0.42];
+    const tip = [cx + Math.cos(a) * R, (1.78 + r() * 0.14) * s, cz + Math.sin(a) * R];
+    limb(B, fork, mid, 0.06 * s, '#665039'); limb(B, mid, tip, 0.036 * s, '#6b5440');
+  }
+  B.p('leaf', K.ICO, '#5b8642', cx, 1.84 * s, cz, 0.34 * s, 0.13 * s, 0.34 * s, 0, 0, 0, { vy: [0.62, 1.0], w: 0.45, wy: 1 });
+  const twig = (px, py, pz, L, phi, tilt, col, cell, wk, deep) => {
+    if (willowArc(B, px, py, pz, L, -phi, col, cell, tilt, wk, deep)) return;
+    if (!willowTwig(B, px, py, pz, L * 0.27, L, -phi, col, cell, tilt, wk) && tilt < 0.6)
+      B.p('leaf', K.BOX, col, px, py - L / 2, pz, 0.05 * s, L, 0.02 * s, 0, phi, 0, { w: 1.4, wy: -1, vy: [1.05, 0.85] });
+  };
+  const n1 = B.low ? 6 : 13, n2 = B.low ? 7 : 18, nc = B.low ? 14 : 34, ni = B.low ? 4 : 10;
+  for (let i = 0; i < n1; i++) {
+    const phi = (i / n1) * Math.PI * 2 + r() * 0.4, rr = (0.03 + r() * 0.16) * s;
+    twig(cx + Math.cos(phi) * rr, (2.1 + r() * 0.06) * s, cz + Math.sin(phi) * rr, (0.66 + r() * 0.2) * s, phi, 0.75 + r() * 0.25, vary(T, '#b4d680', r, 0.06), i % 4, 0.6, true);
+  }
+  for (let i = 0; i < n2; i++) {
+    const phi = (i / n2) * Math.PI * 2 + r() * 0.35, rr = (0.26 + r() * 0.2) * s;
+    twig(cx + Math.cos(phi) * rr, (1.98 + r() * 0.08) * s, cz + Math.sin(phi) * rr, (0.72 + r() * 0.24) * s, phi, 0.4 + r() * 0.25, vary(T, i % 2 ? '#a9d077' : '#9ac46b', r, 0.06), (i + 1) % 4, 0.9, true);
+  }
+  for (let i = 0; i < nc; i++) {
+    const phi = (i / nc) * Math.PI * 2 + r() * 0.22, rr = (0.6 + r() * 0.28) * s;
+    twig(cx + Math.cos(phi) * rr, (1.82 + r() * 0.16) * s, cz + Math.sin(phi) * rr, (1.05 + r() * 0.55) * s, phi, 0.02 + r() * 0.1, vary(T, i % 2 ? '#a3cc74' : '#86b85f', r, 0.06), i % 4, 1.4);
+  }
+  for (let i = 0; i < ni; i++) {
+    const phi = (i / ni) * Math.PI * 2 + r() * 0.5, rr = (0.28 + r() * 0.2) * s;
+    twig(cx + Math.cos(phi) * rr, 1.86 * s, cz + Math.sin(phi) * rr, (0.7 + r() * 0.3) * s, phi, 0.1 + r() * 0.15, vary(T, '#7fae58', r, 0.06), (i + 2) % 4, 1.2);
   }
   if (o.block !== false) B.circ(x, z, 0.13 * s);
 }
