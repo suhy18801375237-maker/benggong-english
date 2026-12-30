@@ -2638,38 +2638,91 @@ function goldRail(B, p0, p1, y, hh = 0.26) {
     B.p('gold', K.BOX, '#d9a83a', 0, hh * 0.5, 0, L, 0.025, 0.03);
   });
 }
+// boat hull along x (bow +x): full width through the middle, narrowing to a stem at each end, the gunwale rising
+// toward both ends; outer skin, inner skin above the deck, the rim between them, a gold band under the rim and
+// the deck planks. Indexed, so the skin shades smooth
+function hullGeo(T, L, bw, h, o = {}) {
+  const N = o.n || 26, t = 0.05, E = o.taper ?? 0.95, rise = o.rise ?? 0.36, keel = -0.3;
+  const half = x => { const u = Math.max(0, (Math.abs(x) - (L / 2 - E)) / E); return Math.max(0.025, (bw / 2) * Math.sqrt(Math.max(0, 1 - u * u))); };
+  const topY = x => { const u = Math.max(0, (Math.abs(x) - 1.0) / (L / 2 - 1.0)); return h + 0.06 + rise * u * u; };
+  const lift = x => { const u = Math.abs(x) / (L / 2); return 1 - 0.6 * u * u * u * u; };
+  const prof = [[1, null], [1, 0.02], [0.9, -0.15], [0.62, -0.25], [0.3, -0.29]];
+  const cols = [...prof.map(([f, y]) => [-f, y]), [0, keel], ...prof.slice().reverse().map(([f, y]) => [f, y])], nc = cols.length;
+  const X = i => -L / 2 + (L * i) / N;
+  const mk = (pos, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  // outer skin
+  let pos = [], idx = [];
+  for (let i = 0; i <= N; i++) { const x = X(i), w = half(x), ty = topY(x), k = lift(x); for (const [f, y] of cols) pos.push(x, y == null ? ty : y * k, f * w); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < nc - 1; j++) { const a = i * nc + j, b = a + 1, c = a + nc, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const skin = mk(pos, idx);
+  // rim and inner skin above the deck: outer top, inner top, inner at deck, (across) inner at deck, inner top, outer top
+  pos = []; idx = [];
+  for (let i = 0; i <= N; i++) { const x = X(i), w = half(x), wi = Math.max(0.005, w - t), ty = topY(x); pos.push(x, ty, -w, x, ty, -wi, x, h - 0.02, -wi, x, h - 0.02, wi, x, ty, wi, x, ty, w); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < 5; j++) { if (j === 2) continue; const a = i * 6 + j, b = a + 1, c = a + 6, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const rim = mk(pos, idx);
+  // gold band just under the rim, both sides
+  pos = []; idx = [];
+  for (const sd of [-1, 1]) { const o0 = pos.length / 3; for (let i = 0; i <= N; i++) { const x = X(i), w = half(x) + 0.006, ty = topY(x); pos.push(x, ty - 0.025, sd * w, x, ty - 0.085, sd * w); }
+    for (let i = 0; i < N; i++) { const a = o0 + i * 2, b = a + 1, c = a + 2, d = a + 3; if (sd < 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } }
+  const band = mk(pos, idx);
+  // deck: plan outline at deck height
+  const poly = [];
+  for (let i = 0; i <= N; i++) poly.push([X(i), -Math.max(0.005, half(X(i)) - t)]);
+  for (let i = N; i >= 0; i--) poly.push([X(i), Math.max(0.005, half(X(i)) - t)]);
+  return { skin, rim, band, poly, topY, half };
+}
+// a round bar from a to b (radius r at a, r * taper at b), any material
+function tube(B, mk, a, b, r, col, taper = 0.75, seg = 8) {
+  const T = B.T, d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length();
+  if (len < 1e-4) return;
+  d.divideScalar(len);
+  const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d);
+  B.pm(mk, B.K.cyl(taper, 1, seg), col, new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new T.Vector3(r, len + r * 0.3, r)));
+}
 // 龙舟：沿 x，龙头朝 +x；甲板面高 h，可上人（gap = 北侧留口的半宽）
 function dragonBoat(B, x, z, o = {}) {
   const K = B.K, T = B.T, h = o.h ?? 0.22, L = o.L ?? 4.4, bw = o.bw ?? 1.1, gap = o.gap ?? 0.9;
-  const hull = [[-L / 2, 0], [-L / 2 + 0.6, -bw / 2], [L / 2 - 0.6, -bw / 2], [L / 2, 0], [L / 2 - 0.6, bw / 2], [-L / 2 + 0.6, bw / 2]];
-  const sc = (k, d) => hull.map(([px, pz]) => [px * k, pz * d]);
+  const H = hullGeo(T, L, bw, h, { n: B.low ? 16 : 26 });
   B.at(x, 0, z, 0, () => {
-    B.p('lacquer', prismGeo(T, hull, -0.3, h - 0.08), '#8e2a1e', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
-    B.p('gold', prismGeo(T, sc(1.005, 1.05), h - 0.17, h - 0.1), '#d9a83a', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
-    B.p('wood', prismGeo(T, sc(0.96, 0.9), h - 0.08, h), '#c49a68', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false, uvk: 2.5 });
-    for (let i = -7; i <= 7; i++) B.p('wood', K.BOX, '#8a6440', i * 0.26, h + 0.003, 0, 0.012, 0.006, bw * 0.84, 0, 0, 0, { ao: false });
+    B.p('lacquer', H.skin, '#8e2a1e', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+    B.p('lacquer', H.rim, '#a3271c', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+    B.p('gold', H.band, '#d9a83a', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+    B.p('wood', prismGeo(T, H.poly, h - 0.08, h), '#c49a68', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false, uvk: 2.5 });
+    for (let i = -7; i <= 7; i++) B.p('wood', K.BOX, '#8a6440', i * 0.26, h + 0.003, 0, 0.012, 0.006, 2 * (H.half(i * 0.26) - 0.06), 0, 0, 0, { ao: false });
     // 船舷：南侧整段，北侧（靠码头）中间留口
     const zz = bw / 2 - 0.06;
     goldRail(B, [-L / 2 + 0.7, zz], [L / 2 - 0.7, zz], h);
     B.seg(-L / 2 + 0.7, zz, L / 2 - 0.7, zz, 0.04);
     for (const [a, b] of [[-L / 2 + 0.7, -gap], [gap, L / 2 - 0.7]]) { goldRail(B, [a, -zz], [b, -zz], h); B.seg(a, -zz, b, -zz, 0.04); }
-    // 龙头
-    const hx = L / 2;
-    B.beam('gold', [hx - 0.45, h - 0.05, 0], [hx + 0.05, h + 0.72, 0], 0.22, '#c9952e', 0.2);
-    B.p('gold', K.BOX, '#d9a83a', hx + 0.2, h + 0.86, 0, 0.42, 0.26, 0.28);
-    B.p('gold', K.BOX, '#c9952e', hx + 0.48, h + 0.82, 0, 0.24, 0.14, 0.22);
-    B.p('lacquer', K.BOX, '#b8322a', hx + 0.46, h + 0.73, 0, 0.26, 0.06, 0.2);
-    B.p('gold', K.SPH, '#f4e6b0', hx + 0.66, h + 0.7, 0, 0.06, 0.06, 0.06);
+    // dragon head on an S-curved neck rising from the stem; open jaws round a pearl, horns, flame mane, whiskers
+    const hx = L / 2, ty = H.topY(hx - 0.1), gd = '#d9a83a', gd2 = '#c9952e', gn = '#2f7d5b', gn2 = '#3f9a72';
+    const neck = [[hx - 0.32, ty - 0.12, 0], [hx - 0.08, ty + 0.12, 0], [hx - 0.02, h + 0.62, 0], [hx + 0.14, h + 0.8, 0]];
+    for (let i = 0; i < 3; i++) tube(B, 'gold', neck[i], neck[i + 1], 0.13 - i * 0.022, i % 2 ? gd : gd2, 0.86, 10);
+    for (let i = 0; i < 4; i++) B.p('gold', K.SPH, '#e9c25a', neck[1][0] + 0.04 + i * 0.035, ty + 0.18 + i * 0.12, 0, 0.05, 0.03, 0.08, 0, 0, -0.5);
+    B.p('gold', K.SPH, gd, hx + 0.25, h + 0.88, 0, 0.27, 0.19, 0.21, 0, 0, -0.12);
+    B.p('gold', K.SPH, gd2, hx + 0.48, h + 0.86, 0, 0.19, 0.085, 0.15, 0, 0, -0.08);
+    B.p('lacquer', K.SPH, '#b8322a', hx + 0.44, h + 0.79, 0, 0.13, 0.05, 0.11);
+    B.p('gold', K.SPH, gd2, hx + 0.41, h + 0.72, 0, 0.17, 0.045, 0.12, 0, 0, -0.32);
+    B.p('gold', K.SPH, '#fbf3d6', hx + 0.62, h + 0.78, 0, 0.055, 0.055, 0.055);
     for (const sz of [-1, 1]) {
-      B.p('matte', K.SPH, '#1f1a14', hx + 0.32, h + 0.94, sz * 0.13, 0.045, 0.045, 0.03);
-      B.p('gold', K.cone(6), '#e9b43c', hx + 0.06, h + 1.1, sz * 0.09, 0.035, 0.28, 0.035, 0, 0, 0.7);
-      B.p('matte', K.BOX, '#2f7d5b', hx - 0.04, h + 0.8, sz * 0.1, 0.32, 0.34, 0.035, 0, 0, 0.55);
-      B.beam('gold', [hx + 0.58, h + 0.8, sz * 0.09], [hx + 0.86, h + 0.72, sz * 0.26], 0.014, '#e9b43c');
+      B.p('matte', K.SPH, '#f7f1e3', hx + 0.36, h + 0.97, sz * 0.12, 0.05, 0.045, 0.04);
+      B.p('matte', K.SPH, '#1f1a14', hx + 0.39, h + 0.975, sz * 0.145, 0.026, 0.026, 0.02);
+      B.p('lacquer', K.BOX, '#b8322a', hx + 0.36, h + 1.03, sz * 0.12, 0.12, 0.025, 0.06, 0, sz * 0.2, -0.25);
+      tube(B, 'gold', [hx + 0.2, h + 1.02, sz * 0.08], [hx - 0.06, h + 1.24, sz * 0.15], 0.028, '#e9b43c', 0.45, 6);
+      tube(B, 'gold', [hx + 0.02, h + 1.15, sz * 0.12], [hx + 0.03, h + 1.27, sz * 0.2], 0.016, '#e9b43c', 0.4, 6);
+      B.beam('gold', [hx + 0.58, h + 0.84, sz * 0.08], [hx + 0.8, h + 0.76, sz * 0.27], 0.013, '#e9b43c');
+      B.beam('gold', [hx + 0.8, h + 0.76, sz * 0.27], [hx + 0.86, h + 0.66, sz * 0.36], 0.011, '#e9b43c');
     }
-    // 龙尾
-    B.beam('gold', [-L / 2 + 0.4, h - 0.05, 0], [-L / 2 - 0.08, h + 0.5, 0], 0.2, '#c9952e', 0.15);
-    B.beam('gold', [-L / 2 - 0.08, h + 0.5, 0], [-L / 2 - 0.02, h + 0.92, 0], 0.13, '#c9952e', 0.1);
-    B.p('matte', K.BOX, '#2f7d5b', -L / 2 - 0.12, h + 1.02, 0, 0.3, 0.24, 0.03, 0, 0, -0.45);
+    for (let i = 0; i < 5; i++) {
+      const px = hx + 0.12 - i * 0.12, py = h + 1.02 - i * 0.1;
+      B.p('matte', K.cone(6), i % 2 ? gn : gn2, px, py, 0, 0.05, 0.3 - i * 0.03, 0.03, 0, 0, 0.95 + i * 0.06);
+    }
+    B.p('matte', K.cone(6), gn, hx + 0.36, h + 0.63, 0, 0.04, 0.16, 0.03, 0, 0, Math.PI - 0.3);
+    // tail: curls up from the stern into a fan of flames
+    const tx = -L / 2, tt = H.topY(tx + 0.1);
+    const tail = [[tx + 0.3, tt - 0.1, 0], [tx + 0.02, tt + 0.12, 0], [tx - 0.1, h + 0.72, 0], [tx - 0.04, h + 0.98, 0], [tx + 0.1, h + 1.06, 0]];
+    for (let i = 0; i < 4; i++) tube(B, 'gold', tail[i], tail[i + 1], 0.11 - i * 0.022, i % 2 ? gd : gd2, 0.8, 8);
+    for (let i = 0; i < 3; i++) B.p('matte', K.cone(6), i % 2 ? gn2 : gn, tx + 0.12 + i * 0.02, h + 1.1, (i - 1) * 0.07, 0.05, 0.34, 0.03, (i - 1) * 0.5, 0, 0.55 + i * 0.15);
     // 船篷：靠船尾
     const c0 = -L / 2 + 0.75, c1 = c0 + 1.0, cz = bw / 2 - 0.14;
     for (const px of [c0, c1]) for (const sz of [-1, 1]) { B.p('lacquer', K.COL, '#a3271c', px, h + 0.45, sz * cz, 0.035, 0.9, 0.035); B.circ(px, sz * cz, 0.035); }
