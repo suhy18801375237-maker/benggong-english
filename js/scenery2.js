@@ -1498,15 +1498,31 @@ function rockery(B, x, z, s = 1, o = {}) {
 }
 // 荷叶荷花（池面上）
 
+// 宫灯（立杆六角灯）：方石座，朱漆灯杆三道金箍，金托盘上一盏六角灯——六根金框、上下金边，
+// 六角伞盖角尖朝上，每个角下挂一缕红穗，顶上金宝珠
 function palaceLamp(B, x, z, s = 1, y = 0) {
   const K = B.K;
-  B.p('marble', K.BOX, '#e4ddd0', x, y + 0.06 * s, z, 0.22 * s, 0.12 * s, 0.22 * s);
-  B.p('lacquer', K.cyl(0.8, 1, 8), '#5a1c16', x, y + 0.5 * s, z, 0.03 * s, 0.8 * s, 0.03 * s);
-  B.p('gold', K.cyl(1, 0.7, 6), '#c9952e', x, y + 0.92 * s, z, 0.08 * s, 0.04 * s, 0.08 * s);
-  B.p('lamp', K.cyl(1, 0.84, 6), '#e2442f', x, y + 1.04 * s, z, 0.11 * s, 0.2 * s, 0.11 * s);
-  for (const yy of [0.94, 1.14]) B.p('gold', K.cyl(1, 1, 6), '#d9a83a', x, y + yy * s, z, 0.115 * s, 0.02 * s, 0.115 * s);
-  B.p('gold', K.cone(6), '#c9952e', x, y + 1.19 * s, z, 0.14 * s, 0.09 * s, 0.14 * s);
-  B.p('gold', K.SPH, '#e9b43c', x, y + 1.25 * s, z, 0.025 * s, 0.03 * s, 0.025 * s);
+  const S = (mk, g, col, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0, o) => B.p(mk, g, col, x + px * s, y + py * s, z + pz * s, sx * s, sy * s, sz * s, rx, ry, rz, o);
+  S('marble', K.BOX, '#e4ddd0', 0, 0.04, 0, 0.24, 0.08, 0.24);
+  S('marble', K.BOX, '#d6cebf', 0, 0.1, 0, 0.18, 0.04, 0.18);
+  S('marble', K.BOX, '#ece6da', 0, 0.135, 0, 0.21, 0.03, 0.21);
+  S('lacquer', K.cyl(0.8, 1, 8), '#5a1c16', 0, 0.52, 0, 0.032, 0.76, 0.032);
+  for (const yy of [0.19, 0.6, 0.84]) S('gold', K.cyl(1, 1, 8), '#c9952e', 0, yy, 0, 0.037, 0.02, 0.037);
+  S('gold', K.cyl(1, 0.45, 6), '#c9952e', 0, 0.915, 0, 0.11, 0.05, 0.11);
+  S('lamp', K.cyl(1, 1, 6), '#e2442f', 0, 1.04, 0, 0.105, 0.2, 0.105);
+  for (const yy of [0.94, 1.14]) S('gold', K.cyl(1, 1, 6), '#d9a83a', 0, yy, 0, 0.118, 0.022, 0.118);
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3, sa = Math.sin(a), ca = Math.cos(a);
+    S('gold', K.BOX, '#b8862a', sa * 0.107, 1.04, ca * 0.107, 0.014, 0.2, 0.014, 0, a, 0);
+    if (B.low) continue;
+    B.at(x + sa * 0.155 * s, y + 1.172 * s, z + ca * 0.155 * s, a, () => B.p('gold', K.cone(5), '#d9a83a', 0, 0.016 * s, 0, 0.012 * s, 0.05 * s, 0.012 * s, 0.8, 0, 0));
+    S('gold', K.SPH, '#e9b43c', sa * 0.158, 1.15, ca * 0.158, 0.012, 0.012, 0.012);
+    S('cloth', K.cyl(0.35, 1, 5), '#c8302a', sa * 0.158, 1.09, ca * 0.158, 0.015, 0.1, 0.015);
+  }
+  S('gold', K.cyl(1, 1, 6), '#b8862a', 0, 1.163, 0, 0.158, 0.012, 0.158);
+  S('gold', K.cone(6), '#c9952e', 0, 1.205, 0, 0.16, 0.08, 0.16);
+  S('gold', K.SPH, '#e9b43c', 0, 1.262, 0, 0.028, 0.032, 0.028);
+  S('gold', K.cone(6), '#e9b43c', 0, 1.31, 0, 0.012, 0.05, 0.012);
   B.lamp(x, y + 1.04 * s, z);
   B.circ(x, z, 0.1 * s);
 }

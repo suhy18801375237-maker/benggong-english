@@ -1540,7 +1540,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // ---------- 头发：单位球按发际线收进头里；高光是一圈「天使环」 ----------
   // 发际线阈值 thr(方位角)：前额 / 耳上 / 耳后 / 后颈。d.y 高于阈值的部分是头发
   // qing 写成 [方位, 阈值] 的点：正中分缝处略高，两边额角往下盖一点，再到耳上、耳后、后颈
-  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], queue: [0.95, 0.55, -0.1, -0.45], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], none: [2, 2, 2, 2] };
+  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], queue: [0.95, 0.55, -0.1, -0.45], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], bang: [[0, 0.15], [0.14, 0.15], [0.22, 0.08], [0.32, 0.0], [0.5, -0.04], [0.75, -0.15], [1, -0.62]], none: [2, 2, 2, 2] };
   function hairCol(base) {
     const c0 = lin(base), o = hsl(base), hi = lin(hslHex(o.h, o.s * 0.6, Math.min(0.92, o.l + 0.22))), part = lin(hslHex(o.h, o.s, o.l * 0.7));
     return (x, y, z) => {
@@ -1557,10 +1557,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const thrAt = Array.isArray(H[0])
         ? ph => { let k = 1; while (k < H.length - 1 && H[k][0] < ph) k++; const [p0, t0] = H[k - 1], [p1, t1] = H[k]; return t0 + (t1 - t0) * sm(p0, p1, ph); }
         : ph => (ph < 0.5 ? H[0] + (H[1] - H[0]) * sm(0, 0.5, ph) : ph < 0.75 ? H[1] + (H[2] - H[1]) * sm(0.5, 0.75, ph) : H[2] + (H[3] - H[2]) * sm(0.75, 1, ph));
-      const nu = seg(40, 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
+      const nu = seg(style === 'bang' ? 96 : 40, style === 'bang' ? 40 : 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
       for (let j = 0; j <= nv + 1; j++) for (let i = 0; i <= nu; i++) { // 多出的最后一圈：沿发际线直直插进头皮，交线干净
         const a = -Math.PI + (i / nu) * Math.PI * 2, ph = Math.abs(a) / Math.PI; // 接缝在脑后；ph 0 前额 → 1 后颈
-        const v = Math.min(1, j / nv), th = Math.acos(Math.max(-0.97, Math.min(0.97, thrAt(ph)))) * v; // 头顶 → 发际线
+        const cut = style === 'bang' && ph < 0.26 ? 0.07 * (0.5 + 0.5 * Math.cos(a * 11)) ** 3 * (1 - ph / 0.26) : 0; // 刘海分成几束，束间往上收
+        const v = Math.min(1, j / nv), th = Math.acos(Math.max(-0.97, Math.min(0.97, thrAt(ph) + cut))) * v; // 头顶 → 发际线
         const r = (j > nv ? 0.95 : 1.06 - 0.025 * sm(0.75, 1, v)) * R;
         const dx = Math.sin(th) * Math.sin(a), dy = Math.cos(th), dz = Math.sin(th) * Math.cos(a);
         pos.push(dx * r, dy * r * 0.97, dz * r * 0.97); nor.push(dx, dy, dz); uv.push(i / nu, v);
@@ -1641,7 +1642,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // sunhat：艾希沃思夫人——草帽往后仰着戴（蓝缎带、粉花），红棕头发编两条辫子，白围裙
   const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 }, doctor: { face: 'doctor', robe: 'plain', sleeve: 'wide', head: 'scholar', trim: '#eef0ea', belt: 1, pouch: 1, beads: 0, beard: '#9a9aa2' },
     headmaid: { board: 1, lvl: 2, flw: '#4f86d0', scarf: 1 }, lord: { face: 'lord', beads: 'pearl', pi: '#6e1f2a', mst: '#1d1a1e' }, herald: { head: 'nuan', plume: 0 },
-    sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 } };
+    sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
+    taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
@@ -1781,6 +1783,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       B.push({ g: torG(0.212, 0.017, 6, 30), m: xf(0, 0.46, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: emp ? '#e6b03a' : '#3a2a20', pbr: emp ? PBR.satin : PBR.leather });
       for (const sd of emp ? [-1, 0, 1] : [0]) B.push({ g: sphG(10, 6), m: xf(sd * 0.07, 0.46, 0.19 - Math.abs(sd) * 0.015, 0, 0, 0, 0.028, 0.022, 0.01), col: emp ? '#cfe6d0' : '#c9a24a', pbr: emp ? PBR.jewel : PBR.gold, ol: false });
     }
+    if (K.sash) B.push({ g: torG(0.206, 0.02, 6, 30), m: xf(0, 0.47, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: K.sash, pbr: PBR.silk, olc: '#8a8270' }); // 腰上一道布带（小桃）
     if (K.pouch) { // 药囊：腰带上垂一根细带，挂一只扁布囊，囊口一颗扣
       B.push({ g: cylG(0.006, 0.006, 0.07, 5), m: xf(-0.118, 0.43, 0.192), col: '#5a4434', pbr: PBR.cotton, ol: false });
       B.push({ g: sphG(12, 10), m: xf(-0.12, 0.36, 0.2, 0.12, 0.5, 0, 0.048, 0.066, 0.024), col: '#7a5a44', pbr: PBR.cotton, olc: '#3a2a20' });
@@ -1849,7 +1852,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     // 旗头的燕尾（脑后扁髻）
     if (K.hair === 'qing' && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     // 两缕垂发：从额角顺着脸边垂到腮边，盖住一点发际线，不像戴了顶帽子
-    if (K.hair === 'qing') for (const sd of [-1, 1]) {
+    if (K.hair === 'qing' || K.hair === 'bang') for (const sd of [-1, 1]) {
       const pt = (deg, dy, r) => { const a = (deg * Math.PI) / 180, h = Math.sqrt(1 - dy * dy); return [sd * h * Math.sin(a) * R * r, hc + dy * R * 0.96 * r, h * Math.cos(a) * R * 0.95 * r]; };
       HP(taperG([pt(44, 0.24, 1.03), pt(55, 0.02, 1.07), pt(60, -0.22, 1.09), pt(57, -0.38, 1.08)], 0.026, 0.007, 10, 6), null, hair, PBR.hair, { olc: '#120e14' });
     }
@@ -1869,7 +1872,18 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const hairBase = () => HP(sphG(16, 10), xf(0, TOP - 0.03, -0.03, 0, 0, 0, 0.17, 0.11, 0.16), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     if (head === 'bun') { // 小两把头：宫女是小横髻；主角 0 档红头绳一朵花、1 档两朵花（青白玉簪）、2 档金簪三朵花加穗子、3 档髻最大
       const maid = kind === 'maid' && !K.board, bw = 0.16;
-      if (maid) {
+      if (K.twin) for (const sd of [-1, 1]) { // 两个圆髻（小桃）：髻上一道箍，髻下前侧扎一只蝴蝶结，两条带子垂下来
+        const a = 0.82, r = R + 0.03, cx = sd * Math.sin(a) * r, cy = hc + Math.cos(a) * r * 0.96;
+        HP(sphG(18, 12), xf(cx, cy, -0.03, 0, 0, -sd * 0.5, 0.088, 0.084, 0.086), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
+        HP(torG(0.062, 0.013, 6, 20), xf(cx - sd * Math.sin(a) * 0.045, cy - Math.cos(a) * 0.045, -0.03, -Math.PI / 2, sd * a, 0), mixHex(hair, '#000000', 0.25), PBR.hair, { ol: false });
+        const bm = xf(sd * 0.236, hc + 0.1, 0.09, 0, sd * 0.95, -sd * 0.4), at = m => bm.clone().multiply(m), bc = K.twin;
+        for (const k of [-1, 1]) {
+          HP(sphG(12, 8), at(xf(k * 0.056, 0.006, 0, 0, 0, -k * 0.25, 0.06, 0.04, 0.02)), bc, PBR.satin, { olc: '#7a3a52' });
+          HP(sphG(10, 6), at(xf(k * 0.024, -0.07, -0.004, 0, 0, k * 0.22, 0.02, 0.066, 0.008)), bc, PBR.satin, { ol: false, tasW: 0.35 });
+        }
+        HP(sphG(10, 8), at(xf(0, 0, 0.01, 0, 0, 0, 0.025, 0.025, 0.02)), mixHex(bc, '#ffffff', 0.2), PBR.satin, { ol: false });
+      }
+      else if (maid) {
         HP(sphG(18, 12), xf(0, TOP - 0.012, -0.05, -0.25, 0, 0, bw, 0.06, 0.075), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
         flower(H, xf(-bw * 0.62, TOP + 0.02, 0.0, -0.3, -0.4, 0), 0.72, '#f7c6d3', C.gold);
         HP(torG(0.045, 0.009, 5, 16), xf(bw * 0.55, TOP + 0.004, -0.03, 0, 0.5, 0), mixHex(col, '#ffffff', 0.45), PBR.silk, { ol: false });
