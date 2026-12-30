@@ -5,7 +5,7 @@
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）。
 // 通用的搭建工具（贴图、合并、寻路形状、屋顶、树……）抄自 scenery.js 的一个早期版本，这里独立维护，不 import 它。
 import { MAPS } from './maps.js';
-import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners } from './foliage.js';
+import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, alphaDepth } from './foliage.js';
 import { paintGrass, scatterTufts, GRASS_MS } from './groundfx.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
@@ -33,6 +33,7 @@ export async function buildMap(T, id, ctx = {}) {
     const B = new Builder(T, ctx, info, id);
     BUILDERS[id](B);
     mb = assemble(B);
+    mb.blooms = B.blooms;
     // 个别 fadeable 的触发盒要收窄（例：机房只在人走进屋里时才淡，站门口不淡）
     if (B.fadeClip) for (const f of mb.fadeables) if (f.box && B.fadeClip[f.name]) B.fadeClip[f.name](f.box);
   } else mb = placeholder(T, id, ctx, info);
@@ -466,7 +467,7 @@ class Builder {
     this.groups = []; this.cur = this.newGroup('static', false);
     this.hard = []; this.soft = []; this.carve = []; this.heights = [];
     this.lanterns = []; this.water = []; this.updaters = []; this.nightFns = []; this.stateFns = {}; this.disposers = [];
-    this.base = 0; this.nocast = false; this.places = [];
+    this.base = 0; this.nocast = false; this.places = []; this.blooms = [];
     this.rnd = rng(9001);
     this.uTime = { value: 0 };
     this.root = new T.Group();
@@ -486,6 +487,8 @@ class Builder {
   }
   // 局部点 → 世界 (x, z)
   w(x, z, y = 0) { const v = this._v.set(x, y, z).applyMatrix4(this.M); return [v.x, v.z, v.y]; }
+  // 记下一处花（世界坐标）给蝴蝶找：r 花丛半径，h 花的高度（落脚处），h < 0 只在旁边绕、不落
+  bloom(x, z, r = 0.4, h = 0.4) { const [wx, wz] = this.w(x, z); this.blooms.push(wx, wz, r, h); }
   mat4(x, y, z, sx, sy, sz, rx, ry, rz) { return new this.T.Matrix4().compose(this._v.set(x, y, z), this._q.setFromEuler(this._e.set(rx, ry, rz)), this._s.set(sx, sy, sz)); }
   // 放一个零件：材质桶、几何、颜色、位置、缩放、旋转、选项（uvm/uvr/vy/w/wy/base/ao）
   p(mk, geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, o) {
@@ -782,6 +785,7 @@ function assemble(B, extra = {}) {
       mesh.castShadow = !key.endsWith('~') && !NOCAST.has(mk);
       mesh.receiveShadow = true;
       if ((MS[mk] || MS.matte).bill) mesh.customDepthMaterial = cardDepth(B, mk, MS[mk]);
+      else if ((MS[mk] || MS.matte).ash) mesh.customDepthMaterial = alphaDepth(B, mk, MS[mk]);
       mesh.name = `${g.name}:${key}`;
       holder.add(mesh);
     }
@@ -1460,11 +1464,21 @@ function shrub(B, x, z, s = 1, col = '#4f8a4a', y = 0) {
 }
 // 花丛（小花点）
 function flowers(B, x0, z0, x1, z1, n, cols = ['#f49ab0', '#fff4d6', '#ffe28a', '#f7b6c8', '#ffffff'], seed = 1) {
-  const r = rng(seed), K = B.K;
+  const r = rng(seed), K = B.K, T = B.T;
+  B.bloom((x0 + x1) / 2, (z0 + z1) / 2, Math.min(2.2, Math.hypot(x1 - x0, z1 - z0) / 2), 0.2);
+  // planted in drifts: a few patch centres, each with its own colour; a plant mostly takes the colour of the nearest patch
+  const nd = Math.max(2, Math.min(cols.length + 2, Math.round(n / 7))), drifts = [];
+  for (let i = 0; i < nd; i++) drifts.push([x0 + r() * (x1 - x0), z0 + r() * (z1 - z0), cols[i % cols.length]]);
   for (let i = 0; i < n; i++) {
-    const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
-    B.p('leaf', K.ICO1, '#5f9a4a', x, 0.06, z, 0.09, 0.06, 0.09, 0, r() * 3, 0, { w: 0.1 });
-    B.p('leaf', K.ICO1, cols[i % cols.length], x + 0.02, 0.12, z, 0.045, 0.035, 0.045, 0, 0, 0, { w: 0.15 });
+    const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0), s = 0.9 + r() * 0.65;
+    let best = drifts[0], bd = 1e9;
+    for (const d of drifts) { const dd = (d[0] - x) ** 2 + (d[1] - z) ** 2; if (dd < bd) { bd = dd; best = d; } }
+    const col = r() < 0.86 ? best[2] : cols[Math.floor(r() * cols.length)];
+    // a low leafy cushion (leaf cards round its edge) ...
+    blob(B, x, 0.075 * s, z, 0.14 * s, 0.085 * s, 0.14 * s, vary(T, i % 3 ? '#5b8f45' : '#4f8240', r, 0.1), 0.12, r() * 6, K.ICO0);
+    // ... with a crown of small flowers on top (flower cards, tinted by the vertex colour)
+    if (K.CARDS) B.p('flowercard', K.CARDS[i % K.CARDS.length], vary(T, col, r, 0.05), x + (r() - 0.5) * 0.04, 0.155 * s, z + (r() - 0.5) * 0.04, 0.115 * s, 0.06 * s, 0.115 * s, 0, r() * 6, 0, { w: 0.2, wy: 1, vy: [0.92, 1.12] });
+    else B.p('leaf', K.ICO1, col, x + 0.02, 0.14 * s, z, 0.06 * s, 0.04 * s, 0.06 * s, 0, 0, 0, { w: 0.15 });
   }
 }
 // 山石：几块变形的石头
@@ -1628,6 +1642,7 @@ function lion(B, x, z, ry = 0, flip = 1, s = 1) {
 // 青花花盆
 function pot(B, x, z, flower = '#f4a9bd', s = 1.3) {
   const K = B.K;
+  B.bloom(x, z, 0.16 * s, 0.4 * s);
   B.p('matte', K.cyl(1, 0.7, 12), '#eef1f6', x, 0.1 * s, z, 0.15 * s, 0.2 * s, 0.15 * s);
   B.p('matte', K.cyl(1, 1, 12), '#3b5ba5', x, 0.15 * s, z, 0.152 * s, 0.05 * s, 0.152 * s);
   B.p('matte', K.cyl(1, 1, 12), '#3b5ba5', x, 0.205 * s, z, 0.16 * s, 0.025 * s, 0.16 * s);
@@ -1973,10 +1988,13 @@ function willow(B, x, z, s = 1, o = {}) {
   const crown = [];
   for (let i = 0; i < 4; i++) { const a = i * 1.7 + 0.3; crown.push([top[0] + Math.cos(a) * 0.32 * s, (1.6 + (i % 2) * 0.18) * s, top[2] + Math.sin(a) * 0.3 * s]); }
   for (const c of crown) { limb(B, top, c, 0.05 * s, '#5b4632'); blob(B, c[0], c[1], c[2], 0.42 * s, 0.26 * s, 0.42 * s, vary(T, '#8dbb63', r), 0.5); }
-  const ns = B.low ? 12 : 28;
+  // hanging twigs: leafy cut-out strips round the crown (old blocky strips only if the kit has no twig cards)
+  const ns = B.low ? 12 : 26;
   for (let i = 0; i < ns; i++) {
-    const a = (i / ns) * Math.PI * 2 + r() * 0.3, rr = (0.45 + r() * 0.3) * s, L = (0.7 + r() * 0.6) * s, yt = (1.62 + r() * 0.2) * s;
-    B.p('leaf', K.BOX, i % 2 ? '#9cc56f' : '#7fb05a', top[0] + Math.cos(a) * rr, yt - L / 2, top[2] + Math.sin(a) * rr, 0.05 * s, L, 0.02 * s, 0, a, 0, { w: 1.4, wy: -1, vy: [1.05, 0.85] });
+    const a = (i / ns) * Math.PI * 2 + r() * 0.3, rr = (0.42 + r() * 0.34) * s, L = (0.75 + r() * 0.6) * s, yt = (1.66 + r() * 0.16) * s;
+    const col = vary(T, i % 2 ? '#a3cc74' : '#86b85f', r, 0.06), tx = top[0] + Math.cos(a) * rr, tz = top[2] + Math.sin(a) * rr;
+    if (!willowTwig(B, tx, yt, tz, L * 0.26, L, a + (r() - 0.5) * 0.6, col, i % 4))
+      B.p('leaf', K.BOX, col, tx, yt - L / 2, tz, 0.05 * s, L, 0.02 * s, 0, a, 0, { w: 1.4, wy: -1, vy: [1.05, 0.85] });
   }
   if (o.block !== false) B.circ(x, z, 0.13 * s);
 }
@@ -2283,6 +2301,7 @@ function balustrade(B, p0, p1, y = 0, o = {}) {
 // 石瓶（带座），可插花
 function urn(B, x, z, s = 1, y = 0, flower) {
   const K = B.K;
+  if (flower) B.bloom(x, z, 0.2 * s, y + 0.78 * s);
   B.p('marble', K.BOX, '#e7e1d5', x, y + 0.08 * s, z, 0.3 * s, 0.16 * s, 0.3 * s);
   B.p('marble', kgeo(B, 'URN'), '#f1ebe1', x, y + 0.16 * s, z, 0.34 * s, 0.5 * s, 0.34 * s);
   if (flower) { B.p('leaf', K.ICO0, '#4f7a3c', x, y + 0.7 * s, z, 0.2 * s, 0.14 * s, 0.2 * s, 0, 0, 0, { w: 0.2 }); for (let i = 0; i < 5; i++) { const a = i * 1.26; B.p('leaf', K.ICO0, flower, x + Math.cos(a) * 0.1 * s, y + (0.78 + (i % 2) * 0.04) * s, z + Math.sin(a) * 0.1 * s, 0.06 * s, 0.05 * s, 0.06 * s, 0, a, 0, { w: 0.25 }); } }
@@ -2292,6 +2311,7 @@ function urn(B, x, z, s = 1, y = 0, flower) {
 // 菊花丛：一团叶 + 几朵花
 function mum(B, x, z, s, r, cols) {
   const K = B.K, T = B.T;
+  B.bloom(x, z, 0.22 * s, 0.3 * s);
   B.p('leaf', K.ICO0, vary(T, '#4c7638', r, 0.12), x, 0.15 * s, z, 0.23 * s, 0.16 * s, 0.23 * s, 0, r() * 6, 0, { w: 0.22 });
   const n = 2 + (r() < 0.55 ? 1 : 0);
   for (let i = 0; i < n; i++) B.p('leaf', K.ICO0, vary(T, cols[(i + Math.floor(r() * 2)) % cols.length], r, 0.06), x + (r() - 0.5) * 0.26 * s, (0.28 + r() * 0.08) * s, z + (r() - 0.5) * 0.26 * s, 0.075 * s, 0.05 * s, 0.075 * s, 0, r() * 6, 0, { w: 0.32 });

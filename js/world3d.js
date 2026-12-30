@@ -5,6 +5,7 @@
 import { MAPS, spotXZ } from './maps.js';
 import { createKoi } from './koi.js';
 import { createBirds } from './birds.js';
+import { createButterflies } from './butterflies.js';
 
 // three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
 const THREE_URL = 'three';
@@ -511,6 +512,7 @@ float chHole() {
   // 空地上的鸟（birds.js）：吃食、被人惊飞、换个地方落下；夜里不出来
   // 鸟叫、扑翅的声音：离主角越远越轻（15 米外听不见），按在屏幕上的左右分声道；交给 app.js 的音效
   const _bv = new T.Vector3();
+  const butterflies = createButterflies(T, scene); // 花丛边的蝴蝶（花的位置由 scenery 的 B.bloom 记下）
   const birds = createBirds(T, scene, { onSound: (kind, x, z, n) => {
     if (!opts.onSound || mode !== 'world') return;
     const me = ents.get('me'), cx = me ? me.x : want.tx, cz = me ? me.z : want.tz, v = 1 - Math.hypot(x - cx, z - cz) / 15;
@@ -3231,6 +3233,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const mbB = typeof mb.blocked === 'function' ? mb.blocked : () => false;
       birds.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low');
     } catch (err) { console.warn('[birds]', err); birds.clear(); }
+    try { butterflies.setMap(id, mb.blooms, groundY, quality === 'low'); } catch (err) { console.warn('[butterflies]', err); butterflies.clear(); }
     setFadeables(mb.fadeables);
     waters = (mb.water || []).filter(Boolean);
     const lamps = (mb.lanterns || []).map(l => (Array.isArray(l) ? { x: l[0], y: l[1], z: l[2] } : l)).filter(l => l && Number.isFinite(l.x));
@@ -3311,6 +3314,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); koiSet = true; } }
     koi.update(dt, now, nightK, motionOff(), mode === 'world');
     birds.update(dt, now, nightK, motionOff(), mode === 'world', ents);
+    butterflies.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
     if (mode === 'world') {

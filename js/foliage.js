@@ -9,6 +9,8 @@ function rng(seed) { let s = (seed >>> 0) % 2147483647 || 1; return () => ((s = 
 export const FOLIAGE_MS = {
   leafcard: { r: 0.86, map: 'cardLeaf', at: 0.42, ds: 1, wind: 1, own: 1, bill: 1 },
   flowercard: { r: 0.8, map: 'cardBloom', at: 0.4, ds: 1, wind: 1, own: 1, bill: 1 },
+  // willow twigs: fixed (not camera-facing) crossed strips, cut out by the texture; ash = cast a cut-out shadow too
+  willowcard: { r: 0.8, map: 'cardWillow', at: 0.34, wind: 1, own: 1, ash: 1 },
 };
 
 // 叶片图：一簇密密的杏仁形小叶，从簇心往外放射，越靠外越亮（簇心被自己挡着，暗一点），
@@ -54,6 +56,88 @@ function drawBlooms(g, N, r) {
     g.fillStyle = 'rgb(255,236,180)'; g.beginPath(); g.arc(0, 0, f.R * 0.2, 0, Math.PI * 2); g.fill();
     g.restore();
   }
+}
+
+// Willow atlas: four hanging twigs side by side (each strip N/4 wide, N tall), a thin wavering stem with narrow
+// leaves on both sides pointing down and out, smaller toward the tip; near white, tinted by the vertex colour
+function drawWillow(g, N, r) {
+  const W = N / 4;
+  for (let c = 0; c < 4; c++) {
+    g.save(); g.translate(c * W, 0);
+    const pts = []; let x = W / 2;
+    const drift = (r() - 0.5) * 0.25;
+    for (let y = 2; y <= N - 4; y += N / 40) { pts.push([x, y]); x = Math.min(W * 0.62, Math.max(W * 0.38, x + (r() - 0.5) * W * 0.03 + drift)); }
+    const leaves = [];
+    pts.forEach(([px, py], i) => {
+      if (i < 1) return;
+      const t = py / N;
+      for (const side of [-1, 1]) {
+        if (r() < 0.1) continue;
+        const L = W * 0.46 * (1 - t * 0.45) * (0.78 + r() * 0.36), ang = 0.38 + r() * 0.42;
+        leaves.push({ x: px, y: py + (side > 0 ? N / 80 : 0), L, wk: 0.2 + r() * 0.06, rot: Math.atan2(Math.cos(ang), side * Math.sin(ang)), v: 0.74 + r() * 0.26 });
+      }
+    });
+    leaves.sort((a, b) => a.v - b.v);
+    for (const f of leaves) {
+      const w = f.L * f.wk, c1 = Math.round(f.v * 255), c0 = Math.round(f.v * 200);
+      g.save(); g.translate(f.x, f.y); g.rotate(f.rot);
+      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(f.L * 0.35, -w, f.L, 0); g.quadraticCurveTo(f.L * 0.35, w, 0, 0); g.closePath();
+      const gr = g.createLinearGradient(0, 0, f.L, 0);
+      gr.addColorStop(0, `rgb(${c0},${c0},${c0})`); gr.addColorStop(1, `rgb(${c1},${c1},${c1})`);
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = 'rgba(40,40,40,0.3)'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.28)'; g.beginPath(); g.moveTo(f.L * 0.08, 0); g.lineTo(f.L * 0.85, 0); g.stroke();
+      g.restore();
+    }
+    g.strokeStyle = 'rgb(118,112,96)'; g.lineWidth = Math.max(1.2, N / 170);
+    g.beginPath(); pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py))); g.stroke();
+    g.restore();
+  }
+}
+// One twig: two crossed strips hanging from y 0 down to y -1, 1 wide. Each strip is built twice with opposite
+// winding (front faces only), and every normal leans up, so the twigs light like the crown above them
+function strandGeo(T) {
+  const pos = [], nor = [], uv = [];
+  const quad = (ax, az) => { // strip along (ax, az)
+    const nx = -az, nz = ax;
+    for (const sd of [1, -1]) {
+      const n = [nx * sd * 0.45, 0.89, nz * sd * 0.45];
+      const v = [[-0.5, 0, 0, 1], [0.5, 0, 1, 1], [0.5, -1, 1, 0], [-0.5, -1, 0, 0]];
+      const tri = sd > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
+      for (const k of tri) { const [a, y, u, w] = v[k]; pos.push(ax * a, y, az * a); nor.push(...n); uv.push(u, w); }
+    }
+  };
+  quad(1, 0); quad(0, 1);
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.computeBoundingBox();
+  g.userData.shared = true;
+  return g;
+}
+// hang one twig from (x, y, z): width w, length L, turned by a; cell 0..3 picks the twig in the atlas
+export function willowTwig(B, x, y, z, w, L, a, col, cell) {
+  const K = B.K;
+  if (!K.STRAND) return false;
+  B.p('willowcard', K.STRAND, col, x, y, z, w, L, w, 0, a, 0, { w: 1.4, wy: -1, vy: [1.06, 0.84], uvr: [cell * 0.25 + 0.004, 0, cell * 0.25 + 0.246, 1] });
+  return true;
+}
+// cut-out shadow for a fixed alpha-tested card material (wind included, so the shadow sways with it)
+export function alphaDepth(B, key, spec) {
+  const T = B.T, c = B._alphaDepth || (B._alphaDepth = {});
+  if (c[key]) return c[key];
+  const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: B.K[spec.map], alphaTest: spec.at || 0.4 });
+  if (spec.wind) {
+    m.onBeforeCompile = sh => {
+      sh.uniforms.uTime = B.uTime;
+      sh.vertexShader = sh.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float wind;\nuniform float uTime;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${WIND_GLSL}`);
+    };
+    m.customProgramCacheKey = () => 'scenery-alpha-depth';
+  }
+  return (c[key] = m);
 }
 
 // 单位球上的一组卡片：方向用斐波那契球面 + 抖动，底部少放（镜头从上往下看）。
@@ -145,6 +229,8 @@ export function foliageKit(T, K, low, cvs, tex) {
   const mk = (draw, seed) => { const cv = cvs(N), g = cv.getContext('2d'); g.clearRect(0, 0, N, N); draw(g, N, rng(seed)); return tex(cv, true, false); };
   K.cardLeaf = mk(drawLeaves, 301);
   K.cardBloom = mk(drawBlooms, 307);
+  K.cardWillow = mk(drawWillow, 313);
+  K.STRAND = strandGeo(T);
   const n = low ? 8 : 16;
   K.CARDS = [0, 1, 2, 3, 4, 5].map(i => cardCluster(T, n, 911 + i * 37));
   K.leafGlow = { value: LEAF_GLOW[0] };
