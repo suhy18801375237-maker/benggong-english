@@ -2311,17 +2311,55 @@ function mat(B, x, z, ry = 0, col = '#c9b07a') {
     B.p('cloth', K.BOX, '#9a8a7a', 0, 0.06, 0.15, 0.62, 0.05, 0.9);
   });
 }
-// 井：石井圈 + 辘轳架
+// 井：两层方石井台上一圈八角汉白玉井栏（每面一块凹进去的面板、正中一朵浮雕团花，上下各压一圈，井口一道磨圆的内沿），
+// 两根木立柱（脚下夹石墩）架着辘轳：横轴中间是绕了几圈井绳的绳筒，一头曲柄；绳上挂着一只刚打上水来的木桶（两道铁箍、提梁、桶里有水）
 function well(B, x, z, s = 1) {
-  const K = B.K;
-  B.p('stone', K.cyl(1, 1.05, 16), '#8e8a83', x, 0.22 * s, z, 0.42 * s, 0.44 * s, 0.42 * s);
-  B.p('matte', K.CIRC, '#1b2224', x, 0.43 * s, z, 0.3 * s, 1, 0.3 * s, 0, 0, 0, { ao: false });
-  B.p('stone', K.cyl(1, 1, 16), '#9c978e', x, 0.45 * s, z, 0.44 * s, 0.04 * s, 0.44 * s);
-  for (const sx of [-1, 1]) B.p('wood', K.BOX, '#5a4232', x + sx * 0.46 * s, 0.6 * s, z, 0.06 * s, 1.2 * s, 0.06 * s);
-  B.p('wood', K.cyl(1, 1, 8), '#6a4e3a', x, 1.0 * s, z, 0.05 * s, 0.9 * s, 0.05 * s, 0, 0, Math.PI / 2);
-  B.p('wood', K.BOX, '#4a3628', x, 0.75 * s, z, 0.01, 0.5 * s, 0.01);
-  B.p('wood', K.cyl(1, 0.85, 8), '#6a4e3a', x, 0.5 * s, z, 0.07 * s, 0.1 * s, 0.07 * s);
-  B.circ(x, z, 0.46 * s);
+  const K = B.K, R = 0.42, H = 0.5, Y0 = 0.095, ap = R * Math.cos(Math.PI / 8), side = 2 * R * Math.sin(Math.PI / 8);
+  const PX = 0.56, AY = 1.15, AX = PX + 0.08, BY = 0.83, BZ = 0.085;
+  B.at(x, 0, z, 0, () => {
+    const S = (mk, g, c, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0, o) => B.p(mk, g, c, px * s, py * s, pz * s, sx * s, sy * s, sz * s, rx, ry, rz, o);
+    // 井台
+    S('stone', K.BOX, '#9d978c', 0, 0.035, 0, 1.3, 0.07, 1.24);
+    S('stone', K.BOX, '#aaa498', 0, 0.082, 0, 1.16, 0.025, 1.1);
+    // 八角井栏（八个平面朝前后左右和四个斜角）、底脚一圈、口沿一圈
+    S('marble', K.cyl(1, 1, 8), '#d6d0c2', 0, Y0 + H / 2, 0, R, H, R, 0, Math.PI / 8, 0);
+    S('marble', K.cyl(1, 1, 8), '#cbc4b5', 0, Y0 + 0.02, 0, R + 0.025, 0.04, R + 0.025, 0, Math.PI / 8, 0);
+    S('marble', K.cyl(1, 1, 8), '#e4ded2', 0, Y0 + H + 0.022, 0, R + 0.025, 0.044, R + 0.025, 0, Math.PI / 8, 0);
+    // 井口：黑洞 + 一道磨圆的内沿
+    S('matte', K.CIRC, '#101618', 0, Y0 + H + 0.046, 0, 0.27, 1, 0.27, 0, 0, 0, { ao: false });
+    S('marble', K.ring(0.09, 28), '#e8e2d6', 0, Y0 + H + 0.045, 0, 0.27, 0.27, 0.27, Math.PI / 2);
+    // 每面一块凹进去的面板，正中一朵团花
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, nx = Math.sin(a), nz = Math.cos(a);
+      S('marble', K.BOX, '#c2baab', nx * (ap + 0.004), Y0 + H * 0.5, nz * (ap + 0.004), side * 0.66, H * 0.56, 0.012, 0, a, 0);
+      if (!B.low) {
+        S('marble', K.ring(0.16, 18), '#e6e0d3', nx * (ap + 0.01), Y0 + H * 0.5, nz * (ap + 0.01), 0.05, 0.05, 0.05, 0, a, 0);
+        S('marble', K.SPH, '#e6e0d3', nx * (ap + 0.008), Y0 + H * 0.5, nz * (ap + 0.008), 0.022, 0.022, 0.01, 0, a, 0);
+      }
+    }
+    // 辘轳架：两根立柱（脚下石墩夹着）、柱顶小帽
+    for (const sx of [-1, 1]) {
+      S('stone', K.BOX, '#9a9488', sx * PX, 0.17, 0, 0.15, 0.2, 0.17);
+      S('wood', K.BOX, '#5c4331', sx * PX, (0.1 + AY + 0.08) / 2, 0, 0.075, AY - 0.02, 0.085);
+      S('wood', K.BOX, '#4e3829', sx * PX, AY + 0.1, 0, 0.1, 0.04, 0.11);
+    }
+    // 横轴穿过两根柱子；中间绳筒两头有挡盘，绳子绕了几圈
+    S('wood', K.cyl(1, 1, 10), '#6d513c', 0, AY, 0, 0.028, 2 * AX, 0.028, 0, 0, Math.PI / 2);
+    S('wood', K.cyl(1, 1, 14), '#7a5c44', 0, AY, 0, 0.085, 0.5, 0.085, 0, 0, Math.PI / 2);
+    for (const ex of [-0.25, 0.25]) S('wood', K.cyl(1, 1, 14), '#5a4232', ex, AY, 0, 0.105, 0.025, 0.105, 0, 0, Math.PI / 2);
+    if (!B.low) for (let i = 0; i < 12; i++) S('cloth', K.ring(0.15, 16), i % 2 ? '#8f7650' : '#9a8058', -0.176 + i * 0.032, AY, 0, 0.098, 0.098, 0.098, 0, Math.PI / 2, 0);
+    // 曲柄：横轴一头往下一根臂，臂底一根把手
+    S('wood', K.BOX, '#5c4331', AX + 0.015, AY - 0.09, 0, 0.03, 0.22, 0.045);
+    S('wood', K.cyl(1, 1, 8), '#6d513c', AX + 0.075, AY - 0.18, 0, 0.018, 0.12, 0.018, 0, 0, Math.PI / 2);
+    // 井绳从绳筒前面垂下来，挂着木桶
+    S('cloth', K.cyl(1, 1, 6), '#a88a5e', 0, (BY + 0.185 + AY) / 2, BZ, 0.009, AY - BY - 0.185, 0.009);
+    S('wood', K.cyl(1, 0.84, 14), '#8a6646', 0, BY, BZ, 0.1, 0.17, 0.1);
+    S('matte', K.CIRC, '#4c6a72', 0, BY + 0.086, BZ, 0.088, 1, 0.088, 0, 0, 0, { ao: false });
+    for (const [yy, r] of [[BY - 0.05, 0.091], [BY + 0.055, 0.099]]) S('bronze', K.ring(0.1, 18), '#3b3530', 0, yy, BZ, r, r, r, Math.PI / 2);
+    S('bronze', K.ring(0.07, 16), '#3b3530', 0, BY + 0.085, BZ, 0.1, 0.1, 0.1);
+  });
+  B.circ(x, z, 0.5 * s);
+  for (const sx of [-1, 1]) B.circ(x + sx * PX * s, z, 0.1 * s);
 }
 
 // ======================================================================
@@ -2629,12 +2667,17 @@ function wallGate(B, o = {}) {
   B.group(nm + ':roof', () => B.at(0, h + 0.25, 0, 0, () => roof(B, { type: 'xuanshan', W: w + 1.1, D: th + 0.75, H: 0.32, color: cap, ov: 0.2, ext: 0.08, drop: 0.04 })), o.fade !== false);
   for (const sx of [-1, 1]) B.block(sx * (w / 2 + 0.01), -th / 2, sx * (w / 2 + 0.43), th / 2, 0.2);
 }
-// 陶罐（药罐、水缸），可加盖
+// 陶罐：车床轮廓（圈足、圆鼓的身子、溜肩、短颈、卷边），表面上了一层亮面；lid=true 时口上蒙一块布、颈上扎一圈绳，
+// 大一点的罐子肩上贴一张红纸签；不盖布的罐口是黑的
 function jar(B, x, z, s = 1, col = '#6e4a34', lid = true, y = 0) {
-  const K = B.K;
-  B.p('matte', K.SPH, col, x, y + 0.2 * s, z, 0.17 * s, 0.2 * s, 0.17 * s);
-  B.p('matte', K.cyl(1, 1, 10), shadeHex(B.T, col, 0.8), x, y + 0.38 * s, z, 0.09 * s, 0.06 * s, 0.09 * s);
-  if (lid) B.p('cloth', K.cyl(1, 0.9, 10), '#c9b07a', x, y + 0.42 * s, z, 0.1 * s, 0.03 * s, 0.1 * s);
+  const K = B.K, S = (mk, g, c, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0, o) => B.p(mk, g, c, x + px * s, y + py * s, z + pz * s, sx * s, sy * s, sz * s, rx, ry, rz, o);
+  S('lacquer', K.lathe('jarBody', [[0, 0], [0.1, 0], [0.112, 0.012], [0.106, 0.03], [0.15, 0.09], [0.178, 0.18], [0.172, 0.26], [0.142, 0.32], [0.1, 0.356], [0.088, 0.372], [0.088, 0.388], [0.101, 0.396], [0.102, 0.408], [0.084, 0.414], [0.07, 0.41], [0, 0.41]], 22), col, 0, 0, 0, 1, 1, 1);
+  if (lid) {
+    S('cloth', K.cyl(0.92, 1.12, 14), '#c9b07a', 0, 0.39, 0, 0.108, 0.05, 0.108);
+    S('cloth', K.SPH, '#cfb784', 0, 0.412, 0, 0.104, 0.035, 0.104);
+    S('cloth', K.ring(0.12, 16), '#7a3a2a', 0, 0.382, 0, 0.112, 0.112, 0.112, Math.PI / 2);
+  } else S('matte', K.CIRC, '#1c1410', 0, 0.411, 0, 0.075, 1, 0.075, 0, 0, 0, { ao: false });
+  if (!B.low && s >= 0.5) S('matte', K.BOX, '#b8322a', 0, 0.22, 0.176, 0.06, 0.06, 0.006, -0.1, 0, Math.PI / 4);
 }
 // 竹匾（簸箕）放在矮凳上，晒着药材
 function herbTray(B, x, z, s = 1, cols = ['#8a6a3a', '#a07a4a', '#7a8a4a']) {
@@ -2643,14 +2686,25 @@ function herbTray(B, x, z, s = 1, cols = ['#8a6a3a', '#a07a4a', '#7a8a4a']) {
   B.p('wood', K.cyl(1, 0.94, 18), '#c9a86a', x, 0.3 * s, z, 0.34 * s, 0.035 * s, 0.34 * s);
   for (let i = 0; i < 9; i++) { const a = r() * 6.28, d = r() * 0.24 * s; B.p('leaf', K.ICO1, cols[i % cols.length], x + Math.cos(a) * d, 0.33 * s, z + Math.sin(a) * d, 0.06 * s, 0.02 * s, 0.06 * s, 0, 0, 0, { w: 0 }); }
 }
-// 药碾子（石碾槽 + 碾轮）
+// 药碾子：生铁船形碾槽（中段平、两头往上起、槽头一颗圆钮，槽里一道深沟、沟里一点药末）放在矮木座上，
+// 碾轮立在沟里，中间穿一根两头有握把的木轴，推着来回碾
 function mortar(B, x, z, s = 1, ry = 0) {
-  const K = B.K;
+  const K = B.K, ir = '#4a4642', ir2 = '#5e5953';
   B.at(x, 0, z, ry, () => {
-    B.p('stone', K.BOX, '#8e8a83', 0, 0.12 * s, 0, 0.7 * s, 0.24 * s, 0.24 * s);
-    B.p('matte', K.BOX, '#4a4440', 0, 0.245 * s, 0, 0.6 * s, 0.01, 0.08 * s);
-    B.p('stone', K.cyl(1, 1, 16), '#9c978e', 0.08 * s, 0.3 * s, 0, 0.14 * s, 0.05 * s, 0.14 * s, Math.PI / 2, 0, 0);
-    B.p('wood', K.cyl(1, 1, 6), '#6a4e3a', 0.08 * s, 0.3 * s, 0, 0.015 * s, 0.4 * s, 0.015 * s, Math.PI / 2, 0, 0);
+    const S = (mk, g, c, px, py, pz, sx, sy, sz, rx = 0, ry2 = 0, rz = 0) => B.p(mk, g, c, px * s, py * s, pz * s, sx * s, sy * s, sz * s, rx, ry2, rz);
+    S('matte', K.BOX, '#6a4e3a', 0, 0.04, 0, 0.7, 0.08, 0.26);
+    S('bronze', K.BOX, ir, 0, 0.14, 0, 0.42, 0.12, 0.16);
+    for (const e of [-1, 1]) {
+      S('bronze', K.BOX, ir, e * 0.25, 0.17, 0, 0.14, 0.12, 0.15, 0, 0, e * 0.42);
+      S('bronze', K.SPH, ir2, e * 0.3, 0.245, 0, 0.034, 0.03, 0.07);
+    }
+    S('matte', K.BOX, '#1e1a17', 0, 0.2005, 0, 0.36, 0.012, 0.05);
+    if (!B.low) for (const [px, c, w] of [[-0.08, '#b59a6a', 0.05], [0.15, '#a88d5c', 0.035]]) S('matte', K.SPH, c, px, 0.203, 0, w, 0.008, 0.022);
+    // 碾轮、轮心、穿心木轴和两头握把
+    S('bronze', K.cyl(1, 1, 20), ir2, 0.07, 0.26, 0, 0.1, 0.03, 0.1, Math.PI / 2, 0, 0);
+    S('bronze', K.cyl(1, 1, 10), ir, 0.07, 0.26, 0, 0.032, 0.06, 0.032, Math.PI / 2, 0, 0);
+    S('wood', K.cyl(1, 1, 8), '#7a5c44', 0.07, 0.26, 0, 0.014, 0.46, 0.014, Math.PI / 2, 0, 0);
+    for (const e of [-1, 1]) S('wood', K.cyl(1, 1, 8), '#5a4232', 0.07, 0.26, e * 0.2, 0.022, 0.08, 0.022, Math.PI / 2, 0, 0);
   });
   B.circ(x, z, 0.3 * s);
 }
@@ -2663,15 +2717,36 @@ function laundry(B, x, z, L = 2.0, ry = 0, cols = ['#e8e2d2', '#c9d6dc', '#e6d2c
     for (let i = 0; i < 3; i++) B.p('cloth', K.BOX, cols[i % cols.length], -L / 2 + 0.35 + i * (L - 0.7) / 2, 1.18, 0, 0.42, 0.55, 0.012, 0, 0, (i - 1) * 0.03);
   });
 }
-// 小推车（独轮车，歪在墙角）
+// 独轮车（鸡公车）：一只带轮条的大木轮在车身正中，上面罩着轮罩；两根长车把往后伸、后面两条支腿着地；
+// 轮子两边各一块载货板，各压一只扎了口的麻袋（药材）
 function cart(B, x, z, ry = 0) {
-  const K = B.K;
+  const K = B.K, w = '#7a5a42', w2 = '#5e4432', R = 0.26, CY = 0.27, WZ = 0.05, PIT = 0.118;
   B.at(x, 0, z, ry, () => {
-    B.p('wood', K.BOX, '#7a5a42', 0, 0.32, 0, 0.5, 0.05, 0.8, 0.12, 0, 0);
-    for (const sx of [-1, 1]) { B.p('wood', K.BOX, '#7a5a42', sx * 0.25, 0.42, 0, 0.04, 0.2, 0.8, 0.12, 0, 0); B.beam('wood', [sx * 0.2, 0.3, -0.4], [sx * 0.24, 0.18, -0.95], 0.04, '#6a4e3a'); }
-    B.p('wood', K.cyl(1, 1, 14), '#5a4232', 0, 0.2, 0.42, 0.2, 0.06, 0.2, 0, 0, Math.PI / 2);
+    // 轮圈、轮心、8 根轮条（轮子在 yz 平面里，轴朝 x）
+    B.p('matte', K.ring(0.13, 24), w2, 0, CY, WZ, R, R, R, 0, Math.PI / 2, 0);
+    B.p('matte', K.cyl(1, 1, 10), w2, 0, CY, WZ, 0.05, 0.1, 0.05, 0, 0, Math.PI / 2);
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; B.p('matte', K.BOX, w, 0, CY + Math.sin(a) * R / 2, WZ + Math.cos(a) * R / 2, 0.02, R, 0.02, Math.PI / 2 - a, 0, 0); }
+    // 两根车把（前低后高）、三道横撑、后面两条支腿
+    const rail = zz => 0.36 + (0.45 - zz) / 1.35 * 0.16;
+    for (const sx of [-1, 1]) {
+      B.beam('matte', [sx * 0.21, rail(0.45), 0.45], [sx * 0.21, rail(-0.9), -0.9], 0.045, w, 0.032);
+      B.beam('matte', [sx * 0.21, rail(-0.5), -0.5], [sx * 0.23, 0.0, -0.54], 0.035, w2, 0.03);
+    }
+    for (const zz of [0.4, -0.3, -0.62]) B.p('matte', K.BOX, w2, 0, rail(zz) + 0.01, zz, 0.46, 0.035, 0.04, PIT, 0, 0);
+    // 轮罩：两块侧板 + 顶上一条脊
+    for (const sx of [-1, 1]) B.p('matte', K.BOX, w, sx * 0.055, 0.49, WZ, 0.015, 0.13, 0.58, PIT, 0, 0);
+    B.p('matte', K.BOX, w2, 0, 0.56, WZ, 0.13, 0.03, 0.58, PIT, 0, 0);
+    // 载货板 + 麻袋（扎口朝后）
+    for (const [sx, c] of [[-1, '#bfa77c'], [1, '#a8916a']]) {
+      B.p('matte', K.BOX, w, sx * 0.19, rail(0.025) + 0.025, 0.025, 0.2, 0.025, 0.66, PIT, 0, 0);
+      B.p('cloth', K.SPH, c, sx * 0.19, rail(0.025) + 0.15, 0.04, 0.11, 0.12, 0.22, PIT, 0, 0);
+      if (!B.low) {
+        B.p('cloth', K.cone(8), c, sx * 0.19, rail(-0.22) + 0.17, -0.22, 0.045, 0.08, 0.045, -Math.PI / 2 + PIT, 0, 0);
+        B.p('cloth', K.ring(0.25, 10), '#7a5a3a', sx * 0.19, rail(-0.17) + 0.165, -0.17, 0.045, 0.045, 0.045, PIT, 0, 0);
+      }
+    }
   });
-  B.circ(x, z, 0.4);
+  for (const lz of [0.15, -0.55]) B.circ(x + lz * Math.sin(ry), z + lz * Math.cos(ry), 0.34);
 }
 // 水面
 function waterMesh(B, shape, o = {}) {
