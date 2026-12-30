@@ -2,10 +2,12 @@
 // 有图的人物用图，没有的仍用 art.js 的 SVG 头像。表情用漫画符号 + 小动作表现（怒筋、汗滴、泪、惊叹线、闪光）。
 import { POR } from './portraits_data.js';
 
-// 主角按位分换装：me0（秀女）… me9；找不超过当前位分的最高一档
+// 主角按位分换装：me0（秀女）… me9；找不超过当前位分的最高一档，都没有就借最近的高一档
 function keyOf(who, rank) {
   if (who !== 'me') return POR[who] ? who : null;
-  for (let r = Math.min(9, Math.max(0, Math.round(rank ?? 0))); r >= 0; r--) if (POR['me' + r]) return 'me' + r;
+  const r0 = Math.min(9, Math.max(0, Math.round(rank ?? 0)));
+  for (let r = r0; r >= 0; r--) if (POR['me' + r]) return 'me' + r;
+  for (let r = r0 + 1; r <= 9; r++) if (POR['me' + r]) return 'me' + r; // 低档的还没画好：先借最近的高一档，免得画风前后不一
   return null;
 }
 export const hasPor = (who, rank) => !!keyOf(who, rank);
@@ -49,3 +51,5 @@ export function warmPor(who, rank) {
 // 进游戏后空闲时把立绘都预取一遍（每张几十 KB），对话里换人不会先空一下
 function preload() { for (const p of Object.values(POR)) { const im = new Image(); im.decoding = 'async'; im.src = p.src; } }
 if (typeof window !== 'undefined' && typeof Image !== 'undefined') (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(preload);
+// 画到 Canvas 上用（分享卡）：返回 { src, w, h, face } 或 null
+export function porInfo(who, rank) { const k = keyOf(who, rank); return k ? POR[k] : null; }

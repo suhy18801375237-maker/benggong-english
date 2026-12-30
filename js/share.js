@@ -74,7 +74,12 @@ function seal(g, x, y, text) {
   g.restore();
 }
 
-// card：{ portrait, kicker, big, line, en, stats, foot, stamp }
+function loadImg(src) {
+  return new Promise((res, rej) => { const im = new Image(); im.decoding = 'async'; im.onload = () => res(im); im.onerror = rej; im.src = src; });
+}
+
+// card：{ portrait, por, art, kicker, big, line, en, stats, foot, stamp }
+// por：AI 立绘 { src, w, h, face:[脸心x, 脸心y, 脸半径] }，有就用它代替 SVG 头像；art：结局插画的 src，有就把插画当主图
 export async function drawShareCard(card) {
   const W = 720, H = 1080;
   await fontsReady(`本宫说英语${card.big || ''}${card.kicker || ''}${card.line || ''}${card.foot || ''}`);
@@ -101,23 +106,47 @@ export async function drawShareCard(card) {
   g.fillStyle = RED; g.font = `70px ${BRUSH}`; g.fillText('本宫说英语', W / 2, 140);
   g.fillStyle = INK2; g.font = `italic 26px ${EN}`; g.fillText('Her Majesty Speaks English', W / 2, 180);
 
-  // 立绘：米色圆光 + 金边
-  const cx = W / 2, cy = 420;
-  const halo = g.createRadialGradient(cx, cy - 10, 30, cx, cy, 190);
-  halo.addColorStop(0, '#fffaf0'); halo.addColorStop(1, '#f3e2bf');
-  g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 188, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = GOLD; g.lineWidth = 4; g.stroke();
-  if (card.portrait) {
-    try {
-      const img = await svgImage(card.portrait);
-      g.save(); g.beginPath(); g.arc(cx, cy, 186, 0, Math.PI * 2); g.clip();
-      g.drawImage(img, cx - 160, cy - 230, 320, 448);
-      g.restore();
-    } catch { /* 立绘画不上就只留圆光 */ }
+  let art = null;
+  if (card.art) { try { art = await loadImg(card.art); } catch { art = null; } }
+  if (art) {
+    // 结局插画：描金框里的横幅大图
+    const ax = 64, aw = W - 128, ah = Math.round((aw * art.height) / art.width), ay = 214;
+    g.save(); g.shadowColor = 'rgba(60, 20, 5, 0.35)'; g.shadowBlur = 22; g.shadowOffsetY = 8;
+    g.fillStyle = '#3a1a0c'; g.fillRect(ax - 8, ay - 8, aw + 16, ah + 16); g.restore();
+    g.drawImage(art, ax, ay, aw, ah);
+    g.strokeStyle = GOLD; g.lineWidth = 4; g.strokeRect(ax - 6, ay - 6, aw + 12, ah + 12);
+    g.strokeStyle = 'rgba(255, 240, 200, 0.6)'; g.lineWidth = 1.5; g.strokeRect(ax + 6, ay + 6, aw - 12, ah - 12);
+  } else {
+    // 立绘：米色圆光 + 金边
+    const cx = W / 2, cy = 420;
+    const halo = g.createRadialGradient(cx, cy - 10, 30, cx, cy, 190);
+    halo.addColorStop(0, '#fffaf0'); halo.addColorStop(1, '#f3e2bf');
+    g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, 188, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = GOLD; g.lineWidth = 4; g.stroke();
+    let drawn = false;
+    if (card.por) {
+      try {
+        const im = await loadImg(card.por.src), [fx, fy, fr] = card.por.face;
+        const k = 64 / (fr * im.height), dw = im.width * k, dh = im.height * k;
+        g.save(); g.beginPath(); g.arc(cx, cy, 186, 0, Math.PI * 2); g.clip();
+        g.drawImage(im, cx - fx * dw, cy - 14 - fy * dh, dw, dh);
+        g.restore();
+        g.strokeStyle = GOLD; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, 188, 0, Math.PI * 2); g.stroke();
+        drawn = true;
+      } catch { /* 立绘没加载上就退回 SVG 头像 */ }
+    }
+    if (!drawn && card.portrait) {
+      try {
+        const img = await svgImage(card.portrait);
+        g.save(); g.beginPath(); g.arc(cx, cy, 186, 0, Math.PI * 2); g.clip();
+        g.drawImage(img, cx - 160, cy - 230, 320, 448);
+        g.restore();
+      } catch { /* 立绘画不上就只留圆光 */ }
+    }
   }
 
   // 题眼
-  let y = 680;
+  let y = art ? 640 : 680;
   if (card.kicker) { g.fillStyle = INK2; g.font = `30px ${SERIF}`; g.fillText(card.kicker, W / 2, y); }
   y += 112;
   if (card.big) {

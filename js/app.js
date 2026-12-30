@@ -12,7 +12,7 @@ import { createCAT, SELF, rankFor, CSE_DESC } from './placement.js';
 import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, newProfileTheta, order } from './bank.js';
 import { newCard, review as srsReview, dueList } from './srs.js';
 import { portrait } from './art.js';
-import { hasPor, warmPor } from './portraits.js';
+import { hasPor, warmPor, porInfo } from './portraits.js';
 import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
 import { CG } from './cg_data.js';
 import { speak, sfx, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
@@ -1352,7 +1352,7 @@ const SHARE = {
   ending: () => {
     const id = S.flags.ending, def = CH.fin && CH.fin.endings && CH.fin.endings[id];
     const title = (def && def.title) || ENDING_NAMES[id] || '结局';
-    return { kicker: `结局 · ${RANK_N[S.rank]}`, big: title, line: ENDING_HINT[id] || '', en: (def && def.en) || '', stamp: '结局',
+    return { kicker: `结局 · ${RANK_N[S.rank]}`, big: title, line: ENDING_HINT[id] || '', en: (def && def.en) || '', stamp: '结局', art: CG['end_' + id] && CG['end_' + id].src,
       invite: `我在《本宫说英语》里走到了结局「${title}」（结局图鉴 ${gallery().length}/${ENDINGS.length}）。一道洋文诏，英语成了宫里的晋升之路——你会走到哪一个？` };
   },
 };
@@ -1363,7 +1363,7 @@ function shareView(kind, onClose) {
   const c = f();
   const acc = S.stats.n ? Math.round((S.stats.ok / S.stats.n) * 100) : 0;
   const stats = S.stats.n >= 5 ? `${meName()}　·　答题 ${S.stats.n}　·　答对 ${acc}%` : `${meName()}　·　Lv ${S.lvl}`;
-  const card = { portrait: portrait('me', 'happy', { rank: S.rank, svg: true }), stats, ...c };
+  const card = { portrait: portrait('me', 'happy', { rank: S.rank, svg: true }), por: porInfo('me', S.rank), stats, ...c };
   const imgBox = h('div', { class: 'k-share' }, h('p', { class: 'k-hint' }, '正在画……'));
   modal({ title: '分享卡', cls: 'share', onClose,
     body: h('div', {}, imgBox, h('p', { class: 'k-invite' }, c.invite), h('p', { class: 'k-hint' }, '手机上长按图片即可保存；发给姐妹，看谁封得更高。')),
