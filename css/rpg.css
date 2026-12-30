@@ -261,6 +261,22 @@ button:disabled { cursor: default; }
 .k-set span { display: flex; flex-direction: column; }
 .k-set small { font-size: 12px; color: var(--ink2); }
 .k-set input { width: 22px; height: 22px; accent-color: var(--red); }
+/* palace toggle: parchment track with a pearl knob; on = lacquer red with a gold rim */
+.k-set input[type=checkbox] {
+  -webkit-appearance: none; appearance: none; flex: none; margin: 0; cursor: pointer;
+  width: 50px; height: 28px; border-radius: 14px; border: 1.5px solid #b99c6b;
+  background-color: #ddd0b8;
+  background-image: radial-gradient(circle, #fffdf7 0 7.5px, #fbeed2 8.5px, #c69b4e 9.6px, rgba(198, 155, 78, 0) 10.6px), linear-gradient(rgba(255, 255, 255, 0.35), rgba(0, 0, 0, 0.07));
+  background-repeat: no-repeat; background-size: 24px 24px, 100% 100%; background-position: 0 50%, 0 0;
+  box-shadow: inset 0 1px 3px rgba(70, 40, 10, 0.28);
+  transition: background-position 0.22s cubic-bezier(0.3, 1.45, 0.5, 1), background-color 0.2s, border-color 0.2s;
+}
+.k-set input[type=checkbox]:checked { background-color: var(--red); border-color: var(--gold); background-position: 23px 50%, 0 0; box-shadow: inset 0 1px 3px rgba(60, 10, 0, 0.45), 0 0 0 2px rgba(226, 176, 74, 0.18); }
+.k-set .k-pick { display: inline-flex; flex-direction: row; flex: none; border: 1.5px solid #b99c6b; border-radius: 15px; overflow: hidden; background: #efe6d4; box-shadow: inset 0 1px 2px rgba(70, 40, 10, 0.18); }
+.k-pick button { font: inherit; font-size: 13px; line-height: 1; padding: 6px 11px; border: 0; background: transparent; color: var(--ink2); cursor: pointer; transition: background 0.15s, color 0.15s; }
+.k-pick button + button { border-left: 1px solid rgba(185, 156, 107, 0.45); }
+.k-pick button.on { background: linear-gradient(#b8352b, #8e1f1a); color: #fff3d6; text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+@media (prefers-reduced-motion: reduce) { .k-set input[type=checkbox], .k-pick button { transition: none; } }
 .k-joinrow { display: flex; gap: 8px; margin-top: 10px; }
 .k-code { flex: 1; min-width: 0; border: 1.5px solid var(--line); border-radius: 10px; padding: 9px 12px; font: 18px var(--f-en); letter-spacing: 0.2em; background: #fffbf2; }
 .k-team { margin: 8px 0 0; padding-left: 18px; line-height: 1.8; }

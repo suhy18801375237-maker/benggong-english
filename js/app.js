@@ -2115,14 +2115,23 @@ function worldMap() {
 }
 // 致谢（按《人工智能生成合成内容标识办法》注明 AI 生成的美术和配音）
 const CREDITS = '致谢：部分美术由 AI 生成（Z-Image-Turbo、BiRefNet 等开源模型）；英文配音由 AI 合成（Kokoro-82M，Apache-2.0）。字体 Ma Shan Zheng、Noto Serif SC、EB Garamond（SIL OFL 1.1）；3D 引擎 three.js（MIT）。人物与剧情均为原创。';
+// Segmented choice (replaces a native select): one pill per option, the chosen one in palace red
+function seg(opts, isOn, set, label) {
+  return h('span', { class: 'k-pick', role: 'radiogroup', 'aria-label': label }, opts.map(([v, n]) => h('button', {
+    type: 'button', role: 'radio', 'aria-checked': String(isOn(v)), class: isOn(v) ? 'on' : null,
+    onclick: e => {
+      set(v); save(); sfx('tap');
+      for (const b of e.currentTarget.parentNode.children) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+    } }, n)));
+}
 function settings() {
   sfx('tap');
   const row = (k, label, sub, after) => h('label', { class: 'k-set' }, h('span', {}, h('b', {}, label), sub ? h('small', {}, sub) : null), h('input', { type: 'checkbox', checked: S.set[k] || null, onchange: e => { S.set[k] = e.target.checked; if (k === 'bgm') (S.set.bgm ? startBgm() : stopBgm()); if (after) after(); save(); } }));
   const close = modal({ title: '设置', body: h('div', {},
     row('sfx', '音效'), row('bgm', '背景乐'), row('voice', '自动朗读英文台词'), row('relax', '从容模式', '答题时间放宽一半'), row('calm', '减弱震屏与闪光', '打斗时镜头更稳，挨打只泛淡色'),
     row('hq', '高画质', '阴影、光晕更细腻；手机发烫时可关', () => { S.set.hqSet = true; if (W && W.setQuality) W.setQuality(S.set.hq ? 'high' : 'low'); }),
-    h('label', { class: 'k-set' }, h('span', {}, h('b', {}, '朗读语速')), h('select', { onchange: e => { S.set.rate = +e.target.value; save(); } }, [[0.8, '慢'], [1, '正常'], [1.15, '快']].map(([v, n]) => h('option', { value: v, selected: S.set.rate === v || null }, n)))),
-    h('label', { class: 'k-set' }, h('span', {}, h('b', {}, '台词难度'), h('small', {}, '默认跟着位分和水平走')), h('select', { onchange: e => { S.set.tier = e.target.value; save(); } }, [['auto', '自动'], ['1', '基础'], ['2', '提高'], ['3', '熟练']].map(([v, n]) => h('option', { value: v, selected: String(S.set.tier) === v || null }, n)))),
+    h('div', { class: 'k-set' }, h('span', {}, h('b', {}, '朗读语速')), seg([[0.8, '慢'], [1, '正常'], [1.15, '快']], v => (S.set.rate ?? 1) === v, v => { S.set.rate = v; }, '朗读语速')),
+    h('div', { class: 'k-set' }, h('span', {}, h('b', {}, '台词难度'), h('small', {}, '默认跟着位分和水平走')), seg([['auto', '自动'], ['1', '基础'], ['2', '提高'], ['3', '熟练']], v => String(S.set.tier ?? 'auto') === v, v => { S.set.tier = v; }, '台词难度')),
     row('review', '评审试玩', '考核自动通过，可以直接选章看剧情（给审稿、试玩用）', () => { close(); settings(); }),
     S.set.review ? h('button', { class: 'k-btn ghost', type: 'button', disabled: busy || null, onclick: () => { close(); chapterSelect(); } }, '选章试玩') : null,
     h('p', { class: 'k-hint k-credits' }, CREDITS)),
