@@ -4,6 +4,7 @@
 // 只管画面与操作，剧情、战斗规则都在别处。
 import { MAPS, spotXZ } from './maps.js';
 import { createKoi } from './koi.js';
+import { createBirds } from './birds.js';
 
 // three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
 const THREE_URL = 'three';
@@ -507,6 +508,8 @@ float chHole() {
   // 池塘锦鲤（koi.js）：水面图算好后才撒鱼
   const koi = createKoi(T, scene);
   let koiSet = false;
+  // 空地上的鸟（birds.js）：吃食、被人惊飞、换个地方落下；夜里不出来
+  const birds = createBirds(T, scene);
   function waterPoint(w) {
     if (w.kind === 'rect') return [w.x0 + Math.random() * (w.x1 - w.x0), w.z0 + Math.random() * (w.z1 - w.z0)];
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.75;
@@ -2365,6 +2368,18 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     }
     return [i, j];
   }
+  // 从起点走得到的格子（从起点一圈圈往外找）：鸟只落在这些地方，免得落进屋里、墙外
+  function reachMask(x, z) {
+    const m = new Uint8Array(NX * NZ), [i0, j0] = nearestFree(ciOf(x), cjOf(z));
+    if (!free(i0, j0)) return m;
+    const st = [j0 * NX + i0];
+    m[st[0]] = 1;
+    while (st.length) {
+      const c = st.pop(), i = c % NX, j = (c - i) / NX;
+      for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (free(a, b) && !m[b * NX + a]) { m[b * NX + a] = 1; st.push(b * NX + a); }
+    }
+    return m;
+  }
   function astar(si, sj, ti, tj) {
     const N = NX * NZ, g = new Float32Array(N).fill(1e9), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
     const heap = [];
@@ -3188,6 +3203,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const hf = typeof mb.heightAt === 'function' ? mb.heightAt : typeof mb.height === 'function' ? mb.height : null;
     groundY = hf ? (x, z) => { const h = +hf(x, z); return Number.isFinite(h) ? h : 0; } : () => 0;
     buildGrid(b, typeof mb.blocked === 'function' ? mb.blocked : () => false, mb.margin || 0);
+    try {
+      const st = spotXZ(id, MAPS[id].start) || [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2], rm = reachMask(st[0], st[1]);
+      const mbB = typeof mb.blocked === 'function' ? mb.blocked : () => false;
+      birds.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low');
+    } catch (err) { console.warn('[birds]', err); birds.clear(); }
     setFadeables(mb.fadeables);
     waters = (mb.water || []).filter(Boolean);
     const lamps = (mb.lanterns || []).map(l => (Array.isArray(l) ? { x: l[0], y: l[1], z: l[2] } : l)).filter(l => l && Number.isFinite(l.x));
@@ -3267,6 +3287,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (mb && mb.update && mode === 'world') { try { mb.update(now / 1000, dt); } catch (err) { console.warn(err); mb.update = null; } }
     if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); koiSet = true; } }
     koi.update(dt, now, nightK, motionOff(), mode === 'world');
+    birds.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
     if (mode === 'world') {
