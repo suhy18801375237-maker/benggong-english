@@ -8,6 +8,7 @@ import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, alphaDepth } from './foliage.js';
 import { paintGrass, scatterTufts, GRASS_MS, tuftGeos } from './groundfx.js';
 import { puddleMaterial, puddleEdge } from './puddles.js';
+import { bannerKit, BANNER_MS, bannerCell, bannerUV } from './banners.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
@@ -374,6 +375,7 @@ function makeKit(T, low) {
     K.leafN = normalTex(N, H, 3.2);
   }
   foliageKit(T, K, low, cvs, tex); // 蓬松树冠的叶片卡、花瓣卡（foliage.js）
+  bannerKit(T, K, low, cvs, tex); // painted pennant cloth (banners.js)
   // ---- 水面法线：几道正弦叠加，可平铺 ----
   {
     const N = 256, H = new Float32Array(N * N), r = rng(71), waves = [];
@@ -757,30 +759,30 @@ function makeMat(B, key) {
   const m = phys ? new T.MeshPhysicalMaterial({ ...o, clearcoat: s.cc, clearcoatRoughness: 0.22 }) : new T.MeshStandardMaterial(o);
   m.userData.key = key;
   if (s.bill) billify(m, B.uTime, false, K.leafGlow);
-  else if (s.wind) windify(B, m);
+  else if (s.wind) windify(B, m, s.glsl);
   if (s.glow) B.glowMats.push(m);
   return m;
 }
-function windify(B, m) {
+function windify(B, m, glsl) {
   const u = B.uTime;
   m.onBeforeCompile = sh => {
     sh.uniforms.uTime = u;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float wind;\nuniform float uTime;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${glsl || `
         float ph = position.x * 0.8 + position.z * 0.6;
         transformed.x += wind * (sin(uTime * 1.6 + ph) * 0.045 + sin(uTime * 3.3 + ph * 1.7) * 0.015);
         transformed.z += wind * (cos(uTime * 1.25 + ph * 1.2) * 0.035);
-        transformed.y += wind * sin(uTime * 2.1 + ph) * 0.01;`);
+        transformed.y += wind * sin(uTime * 2.1 + ph) * 0.01;`}`);
   };
-  m.customProgramCacheKey = () => 'scenery-wind';
+  m.customProgramCacheKey = () => (glsl ? 'scenery-wind-cloth' : 'scenery-wind');
 }
 function cloneMat(B, m) {
   const c = m.clone();
   c.userData = { ...m.userData };
   const sp = MS[m.userData.key];
   if (sp && sp.bill) billify(c, B.uTime, false, B.K.leafGlow);
-  else if (sp && sp.wind) windify(B, c);
+  else if (sp && sp.wind) windify(B, c, sp.glsl);
   if (MS[m.userData.key] && MS[m.userData.key].glow) B.glowMats.push(c);
   return c;
 }
@@ -3483,7 +3485,7 @@ function buildYongshou(B) {
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, G.U(a * 1.45), 0, Math.PI * 2); g.fill(); g.restore();
   }
   G.finish({ edge: '#8f8a80', rough: 0.55, env: 1.3 });
-  for (const [x, z, a, b] of PUD) waterMesh(B, { kind: 'ellipse', x, z, a, b }, { y: 0.012, color: '#6d7c84', opacity: 0.6, list: false });
+  for (const [x, z, a, b] of PUD) waterMesh(B, { kind: 'ellipse', x, z, a, b }, { y: 0.012, color: '#62696b', opacity: 0.6, list: false });
   // ---- 院墙、垂花门、门内影壁 ----
   wall(B, [[-EX, NZ], [EX, NZ]], { h: 1.45 });
   wall(B, [[EX, NZ], [EX, SZ]], { h: 1.45 });
@@ -3775,6 +3777,7 @@ function buildProps(B) {
 // ======================================================================
 // Art-D：太和殿广场（taihe）、冷宫（lenggong）
 // ======================================================================
+MS.banner = BANNER_MS; // painted pennant cloth, swallowtail cut out by its texture, ripple runs down it
 MS.flag = { r: 0.8, wind: 1 };                        // 幡、华盖垂幔：随风轻摆（下沿动，上沿不动）
 MS.peel = { r: 0.95, map: 'peel', uvs: 2.2, ao: 1 };   // 冷宫：起皮、剥落的旧墙（贴图 K.peel 在 buildLenggong 里按需生成）
 
@@ -4005,10 +4008,17 @@ function banner(B, x, z, s = 1, col = '#e6b43a') {
     B.p('gold', K.cone(6), '#d9a83a', 0, H + 0.1, 0, 0.05, 0.2, 0.05);
     B.p('gold', K.ICO0, '#d9a83a', 0, H - 0.04, 0, 0.045, 0.05, 0.045);
     B.p('lacquer', K.BOX, '#8e2a1e', 0.16, H - 0.18, 0, 0.42, 0.03, 0.03);
-    B.p('flag', K.BOX, col, 0.18, H - 0.95, 0, 0.34, 1.5, 0.012, 0, 0, 0, { w: 0.9, wy: -1 });
-    B.p('flag', K.BOX, '#b8352a', 0.18, H - 1.74, 0, 0.34, 0.08, 0.014, 0, 0, 0, { w: 0.9 });
-    B.p('flag', K.cyl(1, 1, 16), '#c9952e', 0.18, H - 0.7, 0.009, 0.11, 0.004, 0.11, Math.PI / 2, 0, 0, { w: 0.3 });
-    B.p('flag', K.cyl(1, 1, 16), '#b8352a', 0.18, H - 0.7, 0.011, 0.06, 0.004, 0.06, Math.PI / 2, 0, 0, { w: 0.3 });
+    if (K.CLOTH) { // painted cloth: header, flame border, medallion, sea-wave foot, swallowtail; a red tassel under the spear
+      const cell = bannerCell(B.T, col);
+      B.p('flag', K.cone(8), '#b8352a', 0, H - 0.135, 0, 0.055, 0.15, 0.055, Math.PI, 0, 0, { w: 0.35 });
+      B.p('gold', K.ICO0, '#d9a83a', 0.375, H - 0.18, 0, 0.024, 0.024, 0.024);
+      B.p('gold', K.cyl(1, 1, 8), '#c9952e', 0.18, H - 0.207, 0, 0.011, 0.39, 0.011, 0, 0, Math.PI / 2);
+      B.p('banner', K.CLOTH, '#ffffff', 0.18, H - 0.99, 0, 0.36, 1.56, 1, 0, 0, 0, { w: 0.9, wy: -1, uvr: bannerUV(cell) });
+      if (!B.low) B.p('flag', K.STRIPBOX, cell ? '#e2ab33' : '#b3302a', 0.385, H - 1.06, 0, 0.026, 1.72, 0.005, 0, 0, 0, { w: 1.1, wy: -1 });
+    } else {
+      B.p('flag', K.BOX, col, 0.18, H - 0.95, 0, 0.34, 1.5, 0.012, 0, 0, 0, { w: 0.9, wy: -1 });
+      B.p('flag', K.BOX, '#b8352a', 0.18, H - 1.74, 0, 0.34, 0.08, 0.014, 0, 0, 0, { w: 0.9 });
+    }
   });
   B.circ(x, z, 0.15 * s, 0.2);
 }

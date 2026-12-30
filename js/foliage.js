@@ -133,9 +133,9 @@ export function alphaDepth(B, key, spec) {
       sh.uniforms.uTime = B.uTime;
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float wind;\nuniform float uTime;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>${WIND_GLSL}`);
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${spec.glsl || WIND_GLSL}`);
     };
-    m.customProgramCacheKey = () => 'scenery-alpha-depth';
+    m.customProgramCacheKey = () => (spec.glsl ? 'scenery-alpha-depth-cloth' : 'scenery-alpha-depth');
   }
   return (c[key] = m);
 }

@@ -30,11 +30,15 @@ button:disabled { cursor: default; }
 .w-place { position: absolute; left: 0; top: 0; font: 17px/1 var(--f-brush); color: #fff8e6; text-shadow: 0 1px 2px rgba(60, 20, 10, 0.9), 0 0 8px rgba(60, 20, 10, 0.5); white-space: nowrap; will-change: transform; transition: opacity 0.25s; }
 .w-bubble { position: absolute; left: 0; top: 0; max-width: 230px; padding: 7px 10px; border-radius: 12px; background: #fffdf7; color: var(--ink); font: 13px/1.35 var(--f-en); white-space: pre-line; box-shadow: 0 4px 14px rgba(40, 20, 10, 0.25); opacity: 0; transition: opacity 0.2s; }
 .w-bubble.on { opacity: 1; }
-.w-float { position: absolute; left: 0; top: 0; font: 800 22px/1 var(--f-en); color: #fff; text-shadow: 0 2px 0 #7e2019, 0 0 6px rgba(0, 0, 0, 0.4); white-space: nowrap; will-change: transform; }
-.w-float.dmg { font-size: 24px; }
-.w-float.crit { font-size: 28px; color: #ffe066; text-shadow: 0 2px 0 #a3271c, 0 0 12px rgba(255, 180, 0, 0.9); }
-.w-float.heal { color: #b9ffcf; text-shadow: 0 2px 0 #1d6b45; }
-.w-float.miss { font: 600 14px/1 var(--f-body); color: #eee; text-shadow: 0 1px 2px #000; }
+/* Hit numbers: lining figures with a thick eight-way outline and a hard drop, like stamped lacquer */
+.w-float { --o: #6e1a12; --o2: #3c0d08; --glow: rgba(0, 0, 0, 0.4); position: absolute; left: 0; top: 0; font: 800 26px/1 var(--f-en); font-variant-numeric: lining-nums; letter-spacing: -0.01em; color: #fff8ea;
+  text-shadow: 2px 0 var(--o), -2px 0 var(--o), 0 2px var(--o), 0 -2px var(--o), 1.4px 1.4px var(--o), -1.4px 1.4px var(--o), 1.4px -1.4px var(--o), -1.4px -1.4px var(--o), 0 4px var(--o2), 0 5px 12px var(--glow);
+  white-space: nowrap; will-change: transform; }
+.w-float.dmg { font-size: 31px; }
+.w-float.crit { --o: #8c1c0e; --o2: #4a0f06; --glow: rgba(255, 170, 30, 0.95); font-size: 42px; color: #ffe27a; }
+.w-float.heal { --o: #145a38; --o2: #0b3321; --glow: rgba(120, 255, 180, 0.45); font-size: 29px; color: #dcffe6; }
+.w-float.miss { --o: #3a2f2a; font: 700 16px/1 var(--f-body); letter-spacing: 0.04em; color: #f6f1e8;
+  text-shadow: 1.4px 0 var(--o), -1.4px 0 var(--o), 0 1.4px var(--o), 0 -1.4px var(--o), 1px 1px var(--o), -1px 1px var(--o), 1px -1px var(--o), -1px -1px var(--o), 0 3px 6px rgba(0, 0, 0, 0.3); }
 .w-float.skill { font: 600 13px/1 var(--f-body); padding: 3px 8px; border-radius: 8px; background: rgba(42, 26, 23, 0.78); color: var(--gold2); text-shadow: none; }
 .w-float.skill.crit { background: var(--red); color: #fff3c4; }
 .b-bars { display: flex; flex-direction: column; gap: 2px; width: 70px; margin-top: 2px; }
@@ -209,7 +213,7 @@ button:disabled { cursor: default; }
 .k-stem { font: 600 22px/1.4 var(--f-en); color: var(--ink); }
 .k-stem.small { font: 15px/1.5 var(--f-body); color: var(--ink2); }
 .k-sub { font-size: 13px; color: var(--ink2); }
-.k-stamp { position: absolute; right: 18px; top: 34px; padding: 6px 14px; border: 3px solid var(--red); border-radius: 8px; color: var(--red); font: 26px var(--f-brush); transform: rotate(-12deg); background: rgba(255, 245, 230, 0.85); animation: stamp 0.25s ease-out; }
+.k-stamp { position: absolute; right: 18px; top: 6px; padding: 6px 14px; border: 3px solid var(--red); border-radius: 8px; color: var(--red); font: 26px var(--f-brush); transform: rotate(-12deg); background: none; mix-blend-mode: multiply; opacity: 0.9; pointer-events: none; animation: stamp 0.25s ease-out; } /* ink seal: the sentence under it stays readable */
 .k-accuse { padding: 8px 10px; border-radius: 8px; background: #fbe3dc; border-left: 4px solid var(--red); display: flex; flex-direction: column; gap: 3px; }
 .k-accuse b { font: 600 17px/1.4 var(--f-en); }
 .k-accuse small { color: var(--ink2); font-size: 13px; }

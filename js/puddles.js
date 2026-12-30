@@ -36,12 +36,17 @@ export function puddleMaterial(T, nm, o = {}) {
       .replace('#include <common>', '#include <common>\nuniform sampler2D tReflect;\nuniform float uReflK;\nvarying float vEdge;\nvarying vec2 vWXZ;\nvarying vec4 vRefl;\n' + NOISE)
       .replace('#include <opaque_fragment>', `{
         float rag = pdN(vWXZ * 3.1) * 0.6 + pdN(vWXZ * 9.7) * 0.4;
-        float edge = smoothstep(1.0, 0.68, vEdge + (rag - 0.5) * 0.5);
+        float ex = vEdge + (rag - 0.5) * 0.46;
+        float edge = smoothstep(0.97, 0.88, ex); // a crisp, ragged waterline (soft edges read as shadows)
+        float line = smoothstep(0.8, 0.9, ex) * (1.0 - smoothstep(0.9, 0.97, ex));
         if (uReflK > 0.0) {
           vec2 rq = vRefl.xy / vRefl.w + normal.xy * 0.035;
           vec3 refl = texture2D(tReflect, rq).rgb;
-          float fr = 0.6 + 0.4 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
-          outgoingLight = mix(outgoingLight, refl * 0.9, uReflK * fr);
+          float rl = dot(refl, vec3(0.3, 0.59, 0.11));
+          refl = mix(refl, vec3(rl), 0.4) * (0.62 + 0.38 * smoothstep(0.55, 1.1, rl)); // sky muted a little; bright things (lanterns, white stone) stay bright
+          float fr = 0.46 + 0.54 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 5.0);
+          outgoingLight = mix(outgoingLight, refl, uReflK * fr);
+          outgoingLight += refl * line * 0.22 * uReflK; // the thin bright meniscus at the waterline
           diffuseColor.a = mix(diffuseColor.a, 0.95, uReflK);
         }
         diffuseColor.a *= edge;
