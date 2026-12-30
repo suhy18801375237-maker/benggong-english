@@ -6,7 +6,7 @@
 // 通用的搭建工具（贴图、合并、寻路形状、屋顶、树……）抄自 scenery.js 的一个早期版本，这里独立维护，不 import 它。
 import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners } from './foliage.js';
-import { paintGrass } from './groundfx.js';
+import { paintGrass, scatterTufts, GRASS_MS } from './groundfx.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成、并通过站位检查的地图（只会列 yuanming）
@@ -446,7 +446,7 @@ const MS = {
   fwall: { r: 0.88, map: 'fwall', gen: 'fwall', uvs: 2.0, at: 0.32, ds: 1, ao: 1 },
   xwin: { r: 0.34, map: 'xwin', gen: 'xwin', emap: 'xwinE', own: 1, at: 0.5, glow: '#ffbb73', dayI: 0, nightI: 1.7 },
 };
-Object.assign(MS, FOLIAGE_MS);
+Object.assign(MS, FOLIAGE_MS, GRASS_MS);
 
 // 每张图可以覆盖材质的发光强度：B.dayGlow / B.nightGlow = { lamp: 1.1, ... }
 const glowDay = (B, k) => (B.dayGlow && B.dayGlow[k] != null ? B.dayGlow[k] : (MS[k] && MS[k].dayI) || 0);
@@ -1911,6 +1911,7 @@ function groundPainter(B, o = {}) {
     },
     // 收尾：地面网格 + 台座（分层土石 + 倒悬的岩基）
     finish(fo = {}) {
+      scatterTufts(B, G, cv, fo.base || 0);
       const tex = new T.CanvasTexture(cv);
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = B.low ? 4 : (B.ctx.maxAniso || 8);

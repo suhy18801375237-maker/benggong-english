@@ -12,7 +12,9 @@ import { createCAT, SELF, rankFor, CSE_DESC } from './placement.js';
 import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, newProfileTheta, order } from './bank.js';
 import { newCard, review as srsReview, dueList } from './srs.js';
 import { portrait } from './art.js';
-import { hasPor } from './portraits.js';
+import { hasPor, warmPor } from './portraits.js';
+import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
+import { CG } from './cg_data.js';
 import { speak, sfx, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
 import { h, toast, modal, pickOne, shuffle } from './ui.js';
 import { joinRoom, newCode } from './net.js';
@@ -331,7 +333,7 @@ function spawnMe(x, z, face) {
 }
 function spawnCast(id, o = {}) {
   const c = castOf(id) || { n: id, kind: 'maid', col: '#888' };
-  W.spawn(id, { kind: c.kind || 'maid', col: c.col, name: nameOf(id), old: !!c.old, model: modelFor(id), ...(c.rank != null ? { rank: c.rank } : {}), ...o });
+  W.spawn(id, { kind: c.kind || 'maid', col: c.col, name: nameOf(id), old: !!c.old, mods: c.mods || '', model: modelFor(id), ...(c.rank != null ? { rank: c.rank } : {}), ...o });
   W.show(id, true);
   spawned.add(id);
 }
@@ -346,8 +348,13 @@ function unlockMap(id, quiet) {
   if (!quiet && !AUTO.on) { sfx('unlock'); toast(`舆图新开：${MAPS[id].n}`, 'gold'); }
 }
 // 黑场转场：换图（或在同一张图里换个地方）
-async function fadeOut(label) {
-  const el = h('div', { class: 'k-fade' }, label ? h('div', { class: 'k-fade-t' }, label) : null);
+// 换地图的过场：暗底上铺这座宫殿的虚化实景（舆图那套小图），慢慢推近；正中金字地名 + 英文名
+async function fadeOut(label, mapId = '') {
+  const m = mapId && MAPS[mapId];
+  const el = h('div', { class: `k-fade${m ? ' map' : ''}` },
+    m ? h('img', { class: 'k-fade-img', src: `assets/maps/${mapId}.webp`, alt: '', decoding: 'async', onerror: e => e.currentTarget.remove() }) : null,
+    label ? h('div', { class: 'k-fade-t' }, label) : null,
+    m && m.en ? h('div', { class: 'k-fade-en' }, m.en) : null);
   app.append(el);
   await sleep(20);
   el.classList.add('on');
@@ -364,7 +371,7 @@ async function travel(mapId, at = null, face = null, { instant = false } = {}) {
   if (!MAPS[mapId]) mapId = 'hougong';
   const xz = spotXZ(mapId, at ?? MAPS[mapId].start) || spotXZ(mapId, MAPS[mapId].start) || [0, 0];
   const changing = !W.mapId || W.mapId !== mapId || S.map !== mapId;
-  const fade = instant || AUTO.on ? null : await fadeOut(changing ? MAPS[mapId].n : '');
+  const fade = instant || AUTO.on ? null : await fadeOut(changing ? MAPS[mapId].n : '', changing ? mapId : '');
   closeDlg();
   W.stop('me');
   W.look(null);
@@ -746,6 +753,7 @@ const porEl = (art, e) => {
   if (!art) { lastPor = ''; return null; }
   const img = hasPor(art, S.rank), same = img && lastPor === art;
   lastPor = art;
+  if (img) warmPor(art, S.rank);
   return h('div', { class: `k-por${img ? ' img' : ''}${same ? ' same' : ''}`, html: portrait(art, e || 'calm', { rank: S.rank }) });
 };
 function say(st) {
@@ -777,10 +785,11 @@ function narrate(text) {
 async function titleCard(a, b) {
   closeDlg();
   if (AUTO.on) return;
-  const el = h('div', { class: 'k-chapter' }, h('div', { class: 'k-ch-a' }, fmt(a)), b ? h('div', { class: 'k-ch-b' }, fmt(b)) : null);
+  const art = /^(序章|第.章|终章)/.test(String(a)) && CG['ch_' + S.ch]; // 章节开场：封面插画慢慢推近
+  const el = h('div', { class: `k-chapter${art ? ' has-art' : ''}` }, art ? h('img', { class: 'k-chart', src: art.src, alt: '', decoding: 'async' }) : null, h('div', { class: 'k-ch-a' }, fmt(a)), b ? h('div', { class: 'k-ch-b' }, fmt(b)) : null);
   app.append(el);
   sfx('gong');
-  await Promise.race([sleep(2600), waitTap(el, 600)]);
+  await Promise.race([sleep(art ? 3600 : 2600), waitTap(el, 600)]);
   el.classList.add('out');
   await sleep(400);
   el.remove();
@@ -1309,7 +1318,9 @@ function endingCard({ id, def, rows, rank, aff }) {
   const g = gallery();
   const cold = id === 'cold';
   const ppl = ['tang', 'ying', 'qh', 'dow', 'emp', 'ash', 'tao', 'ai'].filter(k => S.met.includes(k));
-  const el = h('div', { class: `k-end k-endc${cold ? ' cold' : ''}` },
+  const art = CG['end_' + id];
+  const el = h('div', { class: `k-end k-endc${cold ? ' cold' : ''}${art ? ' has-art' : ''}` },
+    art ? h('div', { class: 'k-endart' }, h('img', { src: art.src, alt: '', width: art.w, height: art.h, decoding: 'async' })) : null,
     h('div', { class: 'k-ch-a' }, cold ? '结局 · 冷宫' : '结　局'),
     h('div', { class: 'k-ch-b' }, title),
     en ? h('div', { class: 'k-rank-c' }, en) : null,
@@ -1377,7 +1388,12 @@ function galleryView() {
   const g = gallery();
   modal({ title: `结局图鉴 ${g.length}/${ENDINGS.length}`, cls: 'wide', body: h('div', { class: 'k-gal' }, ENDINGS.map(({ id }) => {
     const got = g.includes(id), def = CH.fin && CH.fin.endings && CH.fin.endings[id];
-    return h('div', { class: got ? '' : 'lock' }, h('b', {}, got ? ((def && def.title) || ENDING_NAMES[id]) : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', {}, got ? ENDING_HINT[id] : '多走几条路，会遇见的。'));
+    const art = CG['end_' + id], title = (def && def.title) || ENDING_NAMES[id] || '';
+    // 每张卡上面一块图：有插画用插画（没达成的蒙灰、糊掉、加锁，只给个影子），还没插画的用朱红底印一个大字
+    const pic = h('span', { class: `k-galpic${art ? '' : ' ph'}` },
+      art ? h('img', { src: art.src, alt: '', loading: 'lazy', decoding: 'async' }) : h('em', {}, got ? title.slice(0, 1) : '？'),
+      got ? null : h('i', { class: 'k-wlock', html: LOCK_SVG }));
+    return h('div', { class: got ? '' : 'lock' }, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', {}, got ? ENDING_HINT[id] : '多走几条路，会遇见的。'));
   })), actions: [{ label: '收起', kind: 'primary' }] });
 }
 // 终局大考（通关后可选，CSE 9）
@@ -1705,13 +1721,13 @@ function cmdMenu(B, me) {
         h('div', { class: 'k-skills' }, sk),
         h('div', { class: 'k-cmdrow' },
           h('button', { class: 'k-mini', type: 'button', onclick: () => done({ t: 'guard' }) }, '端庄自持', h('small', {}, '不答题 · 回才气 · 少受伤')),
-          items.length ? h('button', { class: 'k-mini', type: 'button', onclick: itemsView }, '行囊', h('small', {}, items.map(k => `${GOODS[k].n}${S.bag[k]}`).join(' '))) : null,
+          items.length ? h('button', { class: 'k-mini', type: 'button', onclick: itemsView, 'aria-label': `行囊：${items.map(k => `${GOODS[k].n}${S.bag[k]}`).join('、')}` }, '行囊', h('small', { class: 'k-minico', html: items.map(k => `${itemIcon(k, 'xs')}×${S.bag[k]}`).join(' ') })) : null,
           B.flee ? h('button', { class: 'k-mini', type: 'button', onclick: () => done({ t: 'flee' }) }, '撤', h('small', {}, '今天先到这儿')) : null));
     }
     function itemsView() {
       box.innerHTML = '';
       box.append(h('div', { class: 'k-cmdh' }, '用哪样？', h('button', { class: 'k-back', type: 'button', onclick: main }, '返回')),
-        h('div', { class: 'k-tgts' }, ['soup', 'incense'].filter(k => (S.bag[k] || 0) > 0).map(k => h('button', { class: 'k-tgt', type: 'button', onclick: () => target(allies, `${GOODS[k].n}给谁？`, id => done({ t: 'item', item: k, target: id })) }, h('b', {}, `${GOODS[k].n} ×${S.bag[k]}`), h('small', {}, GOODS[k].tip)))));
+        h('div', { class: 'k-tgts' }, ['soup', 'incense'].filter(k => (S.bag[k] || 0) > 0).map(k => h('button', { class: 'k-tgt k-itm', type: 'button', onclick: () => target(allies, `${GOODS[k].n}给谁？`, id => done({ t: 'item', item: k, target: id })) }, h('span', { class: 'k-icw', html: itemIcon(k) }), h('span', {}, h('b', {}, `${GOODS[k].n} ×${S.bag[k]}`), h('small', {}, GOODS[k].tip))))));
     }
     main();
   });
@@ -1860,25 +1876,55 @@ async function autoGo() {
 }
 function bagView() {
   sfx('tap');
-  const close = modal({ title: `行囊 · 银两 ${S.silver}`, body: h('div', { class: 'k-bag' },
-    Object.entries(GOODS).map(([k, g]) => h('div', { class: 'k-brow' }, h('b', {}, `${g.n} ×${S.bag[k] || 0}`), h('small', {}, g.tip))),
+  const close = modal({ title: h('span', {}, '行囊', h('em', { class: 'k-tsilver', html: `${itemIcon('silver', 'sm')}${S.silver}` })), body: h('div', { class: 'k-bag' },
+    Object.entries(GOODS).map(([k, g]) => h('div', { class: `k-brow${S.bag[k] ? '' : ' none'}` }, h('span', { class: 'k-icw', html: itemIcon(k) }), h('b', {}, g.n, h('i', { class: 'k-cnt' }, `×${S.bag[k] || 0}`)), h('small', {}, g.tip))),
     h('button', { class: 'k-btn ghost', type: 'button', disabled: busy || null, onclick: () => { close(); if (!busy) { busy = true; shop().finally(() => { closeDlg(); busy = false; }); } } }, '差人去御膳房（商铺）')),
   actions: [{ label: '收起' }] });
+}
+// 六维图：六类题各自估出的水平（CSE 1–9 级）；虚线六边形是下一场晋封考核的难度
+function radarSvg(vals, goal) {
+  const n = vals.length, cx = 150, cy = 146, R = 98;
+  const ang = i => -Math.PI / 2 + (i * 2 * Math.PI) / n;
+  const at = (i, v) => { const r = (R * Math.max(0.15, Math.min(9, v))) / 9; return [cx + r * Math.cos(ang(i)), cy + r * Math.sin(ang(i))]; };
+  const f = x => x.toFixed(1);
+  const poly = vs => vs.map((v, i) => at(i, v).map(f).join(',')).join(' ');
+  const ring = v => `<polygon points="${poly(vals.map(() => v))}" class="k-rd-ring"/>`;
+  const spokes = vals.map((_, i) => { const [x, y] = at(i, 9); return `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" class="k-rd-spoke"/>`; }).join('');
+  const dots = vals.map((v, i) => { const [x, y] = at(i, v); return `<circle cx="${f(x)}" cy="${f(y)}" r="4.6" fill="${DOMAINS[DOMAIN_ORDER[i]].color}" class="k-rd-dot"/>`; }).join('');
+  const labs = DOMAIN_ORDER.map((d, i) => { const x = cx + (R + 27) * Math.cos(ang(i)), y = cy + (R + 22) * Math.sin(ang(i)); return `<text x="${f(x)}" y="${f(y - 2)}" class="k-rd-n">${DOMAINS[d].n}</text><text x="${f(x)}" y="${f(y + 14)}" class="k-rd-v">${lvTxt(vals[i])}</text>`; }).join('');
+  const ticks = [3, 6, 9].map(v => { const [x, y] = at(0, v); return `<text x="${f(x + 5)}" y="${f(y + 4)}" class="k-rd-tick">${v}</text>`; }).join('');
+  return `<svg viewBox="0 0 300 292" class="k-radar" aria-hidden="true"><defs><radialGradient id="k-rd-fill" cx="50%" cy="50%" r="62%"><stop offset="0" stop-color="#e2553b" stop-opacity=".6"/><stop offset="1" stop-color="#a8261a" stop-opacity=".32"/></radialGradient></defs>${[3, 6, 9].map(ring).join('')}${spokes}${goal ? `<polygon points="${poly(vals.map(() => goal))}" class="k-rd-goal"/>` : ''}<g class="k-rd-me"><polygon points="${poly(vals)}" fill="url(#k-rd-fill)" class="k-rd-area"/>${dots}</g>${labs}${ticks}</svg>`;
 }
 function profile() {
   sfx('tap');
   const due = dueList(S.cards, Date.now()).length;
   const acc = S.stats.n ? Math.round((S.stats.ok / S.stats.n) * 100) : 0;
-  const ex = Object.entries(S.exams).filter(([, r]) => r.pass || r.tries).map(([to, r]) => `${RANK_N[to]}${r.pass ? ' ✓' : ` ✗（最好 ${r.best}/10）`}${r.tries > 1 ? ` · ${r.tries} 次` : ''}`);
-  const close = modal({ title: '洋文造诣', body: h('div', { class: 'k-prof' },
-    gauge(avgT(), null),
-    h('p', { class: 'k-hint' }, '每一类题按你答的情况单独估水平（CSE 1–9 级）。出题会挑你「八成能答对」的难度。'),
-    DOMAIN_ORDER.map(d => h('div', { class: 'k-prow' }, h('b', {}, DOMAINS[d].n), h('i', {}, h('b', { style: { width: pct(S.theta[d]), background: DOMAINS[d].color } })), h('small', {}, `约 ${lvTxt(S.theta[d])} 级`))),
-    h('div', { class: 'k-pstats' }, `答题 ${S.stats.n} · 答对 ${acc}% · 速答 ${S.stats.fast} · 学过 ${Object.keys(S.cards).length} 题 · 待温故 ${due} 题`),
-    ex.length ? h('div', { class: 'k-pstats' }, `晋封考核：${ex.join('　')}`) : null,
-    h('div', { class: 'k-acts' },
-      S.place ? h('button', { class: 'k-btn ghost sm', type: 'button', onclick: () => { close(); placementReport(); } }, '殿选评语') : null,
-      h('button', { class: 'k-btn gold sm', type: 'button', disabled: busy || null, onclick: () => { close(); practice(); } }, '温书一场'))),
+  const th = avgT(), lv = Math.max(1, Math.min(9, Math.round(th)));
+  const vals = DOMAIN_ORDER.map(d => S.theta[d] ?? th);
+  const next = S.flags.ending ? (S.exams[9] && S.exams[9].pass ? 0 : 9) : S.rank < 8 ? S.rank + 1 : 0; // 通关后剩终局大考（CSE 9）
+  const weak = DOMAIN_ORDER.reduce((a, d) => ((S.theta[d] ?? th) < (S.theta[a] ?? th) ? d : a), DOMAIN_ORDER[0]);
+  const spread = Math.max(...vals) - Math.min(...vals);
+  const track = [2, 3, 4, 5, 6, 7, 8].concat(S.flags.ending || S.exams[9] ? [9] : []).map(to => {
+    const r = S.exams[to];
+    const st = r && r.pass ? 'ok' : to === next ? 'next' : r && r.tries ? 'fail' : '';
+    return h('li', { class: st, title: r && !r.pass && r.tries ? `考过 ${r.tries} 次，最好 ${r.best}/10` : null }, h('i', {}, st === 'ok' ? '✓' : st === 'fail' ? '✗' : ''), h('span', {}, to === 9 ? '终局' : RANK_N[to]));
+  });
+  const tiles = [['答题', S.stats.n], ['答对', `${acc}%`], ['速答', S.stats.fast], ['学过', Object.keys(S.cards).length], ['待温故', due]];
+  const close = modal({ title: '洋文造诣', cls: 'wide', body: h('div', { class: 'k-prof2' },
+    h('div', { class: 'k-pleft' },
+      h('div', { class: 'k-radw', html: radarSvg(vals, next ? next : 0), role: 'img', 'aria-label': DOMAIN_ORDER.map((d, i) => `${DOMAINS[d].n}约 ${lvTxt(vals[i])} 级`).join('，') }),
+      h('div', { class: 'k-rleg' }, h('span', { class: 'me' }, '你现在'), next ? h('span', { class: 'goal' }, `下一场考核 · CSE ${next} 级`) : null)),
+    h('div', { class: 'k-pright' },
+      h('div', { class: 'k-phead' },
+        h('div', { class: 'k-pmed' }, h('small', {}, 'CSE'), h('b', {}, lvTxt(th)), h('small', {}, '级')),
+        h('div', { class: 'k-pdesc' }, h('b', {}, meName()), h('p', {}, CSE_DESC[lv]),
+          spread >= 0.3 ? h('p', { class: 'k-pweak' }, `短板：${DOMAINS[weak].n}（约 ${lvTxt(S.theta[weak])} 级）`) : null)),
+      h('div', { class: 'k-ptiles' }, tiles.map(([k, v]) => h('div', {}, h('b', {}, v), h('small', {}, k)))),
+      h('div', { class: 'k-rtw' }, h('small', {}, '晋封考核'), h('ol', { class: 'k-rtrack' }, track)),
+      h('p', { class: 'k-hint' }, '六类题各自估水平（CSE 1–9 级），出题挑你「八成能答对」的难度。'),
+      h('div', { class: 'k-acts' },
+        S.place ? h('button', { class: 'k-btn ghost sm', type: 'button', onclick: () => { close(); placementReport(); } }, '殿选评语') : null,
+        h('button', { class: 'k-btn gold sm', type: 'button', disabled: busy || null, onclick: () => { close(); practice(); } }, '温书一场')))),
   actions: [{ label: '收起' }] });
 }
 const PEOPLE = ['tang', 'tao', 'ai', 'ying', 'cui', 'qh', 'emp', 'dow', 'yi', 'qin', 'feng', 'mu', 'ash', 'env', 'lily', 'he', 'zhang', 'gong', 'fu', 'herald'];
@@ -1967,7 +2013,9 @@ function worldMap() {
         try { await travel(id); } finally { busy = false; }
         applyBeat();
       } },
-      h('b', {}, open ? m.n : '？？？'), h('small', {}, open ? m.en : `${m.unlock}开放`), open ? h('p', {}, m.blurb) : null,
+      h('span', { class: 'k-wth' }, h('img', { src: `assets/maps/${id}.webp`, alt: '', loading: 'lazy', decoding: 'async', onerror: e => e.currentTarget.remove() }),
+        open ? null : h('i', { class: 'k-wlock', html: LOCK_SVG })),
+      h('span', { class: 'k-wtx' }, h('b', {}, open ? m.n.split(' · ').map((t, i) => [i ? ' · ' : null, h('span', { class: 'k-nw' }, t)]) : '？？？'), h('small', {}, open ? m.en : `${m.unlock}开放`), open ? h('p', {}, m.blurb) : null),
       here ? h('i', { class: 'k-tagx' }, '你在这里') : quest ? h('i', { class: 'k-tagx q' }, '任务') : null);
     }))), actions: [{ label: '收起' }] });
 }
@@ -2030,7 +2078,7 @@ async function jumpTo(id) {
 async function shop() {
   await say({ s: 'fu', e: 'happy', zh: `{ADDR}来啦！御膳房的好东西，您瞧瞧。（你有银两 ${S.silver}）` });
   await new Promise(res => {
-    const body = h('div', { class: 'k-bag' }, Object.entries(GOODS).map(([k, g]) => h('div', { class: 'k-brow' }, h('b', {}, `${g.n}（有 ${S.bag[k] || 0}）`), h('small', {}, g.tip),
+    const body = h('div', { class: 'k-bag' }, Object.entries(GOODS).map(([k, g]) => h('div', { class: 'k-brow' }, h('span', { class: 'k-icw', html: itemIcon(k) }), h('b', {}, `${g.n}（有 ${S.bag[k] || 0}）`), h('small', {}, g.tip),
       h('button', { class: 'k-btn gold sm', type: 'button', onclick: e => {
         if (S.silver < g.price) { toast('银两不够'); return; }
         S.silver -= g.price; S.bag[k] = (S.bag[k] || 0) + 1; sfx('reward');
@@ -2048,6 +2096,10 @@ function teamView() {
   if (!room.r) {
     const inp = h('input', { class: 'k-code', inputmode: 'numeric', maxlength: 6, placeholder: '六位口令' });
     const close = modal({ title: '组队', body: h('div', {},
+      h('div', { class: 'k-pair' },
+        h('span', { class: 'k-pairme', html: portrait('me', 'happy', { crop: true, rank: S.rank }) }),
+        h('i', { class: 'k-pairknot', html: KNOT_SVG }),
+        h('span', { class: 'k-pairyou' }, '？')),
       h('p', { class: 'k-hint' }, '和朋友组队，一起「捉健忘鬼」：每人答自己水平的题，一起出招。建队后把口令发给朋友，对方在这里输入就能进来。'),
       h('div', { class: 'k-joinrow' }, inp, h('button', { class: 'k-btn gold', type: 'button', onclick: () => { const c = inp.value.trim(); if (!/^\d{6}$/.test(c)) { toast('口令是六位数字'); return; } close(); enterRoom(c, 'member'); } }, '加入'))),
     actions: [{ label: '先不了' }, { label: '建队', kind: 'primary', onClick: () => enterRoom(newCode(), 'lead') }] });

@@ -21,6 +21,9 @@ const MARK = {
   stern: '<svg viewBox="0 0 24 24"><path d="M4 6h16M6 11h12" stroke="#4a3a52" stroke-width="2" stroke-linecap="round" opacity=".55"/></svg>',
 };
 const EXPR = new Set(['calm', 'stern', 'happy', 'worried', 'smug', 'sad', 'angry', 'surprised']);
+// 有表情变体图时按这个顺序找（没有就用原图 + 漫画符号）
+const EX_FALL = { stern: ['stern', 'angry'], worried: ['worried', 'sad'], smug: ['smug'], happy: ['happy'], sad: ['sad', 'worried'], angry: ['angry', 'stern'], surprised: ['surprised'] };
+const exSrc = (p, ex) => (p.ex && (EX_FALL[ex] || []).map(k => p.ex[k]).find(Boolean)) || null;
 
 // 返回 HTML 字符串；没有图返回 null。o.crop：圆头像（脸居中）。
 export function porImg(who, expr = 'calm', o = {}) {
@@ -29,8 +32,18 @@ export function porImg(who, expr = 'calm', o = {}) {
   const p = POR[k], [fx, fy, fr] = p.face, ar = (p.w / p.h).toFixed(4);
   const vars = `--fx:${fx};--fy:${fy};--fr:${fr};--ar:${ar}`;
   if (o.crop) return `<span class="pcrop" style="${vars}"><img src="${p.src}" alt="" draggable="false" decoding="async"></span>`;
-  const ex = EXPR.has(expr) ? expr : 'calm';
-  return `<span class="pimg ex-${ex}" style="${vars}"><img src="${p.src}" alt="" draggable="false" decoding="async">${MARK[ex] ? `<i class="pmark">${MARK[ex]}</i>` : ''}</span>`;
+  const ex = EXPR.has(expr) ? expr : 'calm', v = exSrc(p, ex);
+  // 变体叠在原图上面：变体还没下载完时先看到原图，不会闪空
+  const top = v ? `<img class="pex" src="${v}" alt="" draggable="false" decoding="async">` : '';
+  return `<span class="pimg ex-${ex}${v ? ' has-ex' : ''}" style="${vars}"><img src="${p.src}" alt="" draggable="false" decoding="async">${top}${MARK[ex] ? `<i class="pmark">${MARK[ex]}</i>` : ''}</span>`;
+}
+// 某人开口时把他的表情变体预取一遍（每人只做一次）
+const warmed = new Set();
+export function warmPor(who, rank) {
+  const k = keyOf(who, rank);
+  if (!k || warmed.has(k) || typeof Image === 'undefined') return;
+  warmed.add(k);
+  for (const src of Object.values(POR[k].ex || {})) { const im = new Image(); im.decoding = 'async'; im.src = src; }
 }
 
 // 进游戏后空闲时把立绘都预取一遍（每张几十 KB），对话里换人不会先空一下

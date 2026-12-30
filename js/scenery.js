@@ -6,7 +6,7 @@
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）；殿的正面朝 +z。
 import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners } from './foliage.js';
-import { paintGrass } from './groundfx.js';
+import { paintGrass, scatterTufts, GRASS_MS } from './groundfx.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
@@ -450,7 +450,7 @@ const MS = {
   lamp: { r: 0.5, glow: '#ff7430', dayI: 0.22, nightI: 2.8 },
   snow: { r: 0.88 },
 };
-Object.assign(MS, FOLIAGE_MS);
+Object.assign(MS, FOLIAGE_MS, GRASS_MS);
 
 
 // ======================================================================
@@ -2507,6 +2507,7 @@ function groundPainter(B, o = {}) {
     },
     // 收尾：地面网格 + 台座（分层土石 + 倒悬的岩基）
     finish(fo = {}) {
+      scatterTufts(B, G, cv, fo.base || 0);
       const tex = new T.CanvasTexture(cv);
       tex.colorSpace = T.SRGBColorSpace;
       tex.anisotropy = B.low ? 4 : (B.ctx.maxAniso || 8);

@@ -48,7 +48,7 @@ export function modal({ title, body, actions = [], cls = '', dismiss = true, onC
     onClose && onClose();
   };
   const box = h('div', { class: `modal ${cls}`, role: 'dialog', 'aria-modal': 'true' },
-    title ? h('div', { class: 'modal-title' }, title) : null,
+    title ? h('div', { class: 'modal-title' }, typeof title === 'string' ? h('span', {}, title) : title) : null,
     body ? h('div', { class: 'modal-body' }, body) : null,
     actions.length ? h('div', { class: 'modal-actions' }, actions.map(a => h('button', {
       class: `btn ${a.kind || 'ghost'}`,

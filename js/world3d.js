@@ -378,21 +378,38 @@ void main() {
     }
   }
 
-  // ---------- 遮挡淡出：挡在镜头和人物之间的屋檐、廊子、树冠会变透明 ----------
+  // ---------- 遮挡透视：挡在镜头和人物之间的屋檐、廊子、树冠，在人物周围开一扇柔边圆窗 ----------
+  // 不再把整座房子打成网点：只在人物（主角、对话对象、镜头附近的人）身后的屏幕圆圈里镂空，圈心全透、圈边 4×4 抖动渐隐；
+  // 只挖比人更靠近镜头的那部分（人身后的墙、地面照常画），屋子照样投影。人走进屋里时圆窗放大。
   let fades = [];
-  // 挡住人的房子、树：按屏幕像素做 4×4 抖动镂空（只剩最前面一层、照写深度），比半透明叠出一团花影干净
+  const HOLES = 4;
+  const uHole = { value: Array.from({ length: HOLES }, () => new T.Vector4(0, 0, 0, 0)) };
   const DITHER = `uniform float uFade;
-float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }`;
+uniform vec4 uHole[${HOLES}];
+float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
+float chHole() {
+  float m = 0.0;
+  for (int i = 0; i < ${HOLES}; i++) {
+    vec4 h = uHole[i];
+    if (h.z > 0.0 && gl_FragCoord.z < h.w) {
+      vec2 d = (gl_FragCoord.xy - h.xy) / h.z;
+      d.y *= 0.82;
+      m = max(m, 1.0 - smoothstep(0.62, 1.0, length(d)));
+    }
+  }
+  return m;
+}`;
   function ditherize(m) {
     if (m.userData.fade) return m.userData.fade;
     const u = { value: 1 }, prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
     m.onBeforeCompile = function (sh, r) {
       if (prev) prev.call(this, sh, r);
       sh.uniforms.uFade = u;
+      sh.uniforms.uHole = uHole;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${DITHER}`)
-        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < 0.995 && chBayer2(0.5 * gl_FragCoord.xy) * 0.25 + chBayer2(gl_FragCoord.xy) >= uFade) discard;');
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif (uFade < 0.995) { float chKeep = 1.0 - chHole() * (1.0 - uFade); if (chBayer2(0.5 * gl_FragCoord.xy) * 0.25 + chBayer2(gl_FragCoord.xy) >= chKeep) discard; }');
     };
-    m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|fade'; };
+    m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : '') + '|hole'; };
     m.needsUpdate = true;
     m.userData.fade = u;
     return u;
@@ -410,18 +427,40 @@ float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75)
       });
       let box = f.box;
       if (!box) { box = new T.Box3().setFromObject(f.obj); }
-      fades.push({ us, box, k: 1, min: f.min ?? 0.32 }); // min：挡住人时留下多少像素（scenery 可按物件给）
+      // min：圆窗中心留下多少像素（0 = 全透；树冠之类可以留一点影子）
+      fades.push({ us, box, k: 1, min: Math.min(0.3, (f.min ?? 0) * 0.5) });
     }
   }
-  const _ray = new T.Ray(), _pt = new T.Vector3(), _hit = new T.Vector3();
+  const _ray = new T.Ray(), _pt = new T.Vector3(), _hit = new T.Vector3(), _hv = new T.Vector3(), _hb = new T.Vector2();
+  // 把一个人投到屏幕上，算圆窗：中心（缓冲区像素）、半径（约等于人在屏幕上的高度）、深度门槛（比人再靠近镜头 0.45）
+  function holeFor(h, p, big) {
+    const gy = groundY(p.x, p.z), ht = (p.top || 1.1) * (p.root ? p.root.scale.y : 1);
+    renderer.getDrawingBufferSize(_hb);
+    _hv.set(p.x, gy + ht * 0.5, p.z).project(camera);
+    if (_hv.z > 1 || _hv.z < -1) { h.set(0, 0, 0, 0); return; }
+    const cx = (_hv.x * 0.5 + 0.5) * _hb.x, cy = (_hv.y * 0.5 + 0.5) * _hb.y;
+    _hv.set(p.x, gy + ht, p.z).project(camera);
+    const ty = (_hv.y * 0.5 + 0.5) * _hb.y;
+    _hv.set(p.x, gy, p.z).project(camera);
+    const by = (_hv.y * 0.5 + 0.5) * _hb.y;
+    const hpx = Math.abs(ty - by);
+    const r = Math.min(_hb.y * 0.46, Math.max(_hb.y * 0.07, hpx * (big ? 2.2 : 1.15) + _hb.y * 0.03));
+    _pt.set(p.x, gy + ht * 0.5, p.z);
+    _hv.copy(camera.position).sub(_pt).normalize().multiplyScalar(0.45).add(_pt).project(camera);
+    h.set(cx, cy, r, _hv.z * 0.5 + 0.5);
+  }
   function updateFades(dt) {
     if (!fades.length) return;
     const pts = [];
     const me = ents.get('me');
-    if (me) pts.push(me);
+    if (me && !me.hidden) pts.push(me);
     if (lookAt) pts.push(lookAt);
-    for (const e of ents.values()) if (e !== me && !e.hidden && Math.hypot(e.x - cam.tx, e.z - cam.tz) < 3.5) pts.push(e);
+    const near = [];
+    for (const e of ents.values()) if (e !== me && !e.hidden && Math.hypot(e.x - cam.tx, e.z - cam.tz) < 3.5) near.push(e);
+    near.sort((a, b) => Math.hypot(a.x - cam.tx, a.z - cam.tz) - Math.hypot(b.x - cam.tx, b.z - cam.tz));
+    for (const e of near) pts.push(e);
     const kk = 1 - Math.exp(-dt * 8);
+    let any = false, inside = false;
     for (const f of fades) {
       let hit = false;
       for (const p of pts) {
@@ -430,12 +469,28 @@ float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75)
         _ray.direction.copy(_pt).sub(camera.position);
         const len = _ray.direction.length();
         _ray.direction.divideScalar(len);
-        if (_ray.intersectBox(f.box, _hit) && _hit.distanceTo(camera.position) < len - 0.15) { hit = true; break; }
+        if (_ray.intersectBox(f.box, _hit) && _hit.distanceTo(camera.position) < len - 0.15) {
+          hit = true;
+          if (p === me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
+          break;
+        }
       }
       const k0 = f.k;
       f.k += ((hit ? f.min : 1) - f.k) * kk;
+      if (f.k < 0.995) any = true;
       if (Math.abs(f.k - k0) > 0.002 || (hit && f.k > f.min + 0.02)) for (const u of f.us) u.value = f.k;
     }
+    if (!any) return;
+    // 圆窗：最多 4 个人（主角、对话对象/镜头焦点、镜头附近最近的人）
+    const hs = uHole.value;
+    let n = 0;
+    for (const p of pts) {
+      if (n >= HOLES) break;
+      if (p.x == null || p.z == null) continue;
+      holeFor(hs[n], p, p === me && inside);
+      n++;
+    }
+    for (; n < HOLES; n++) hs[n].set(0, 0, 0, 0);
   }
 
   // ---------- 水面涟漪（scenery 的 water）、园中蝴蝶（白天才有） ----------
@@ -1406,11 +1461,14 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
 
   // ---------- 拼一个人 ----------
   const geoCache = new Map();
-  function charBuild(kind, col, rank, old) {
-    const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}`;
+  // 个别人物的小改动（cast.js 的 mods，逗号分隔）：glasses 戴眼镜、gent 不戴三角帽的棕发洋人、apron 白围裙
+  const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 } };
+  function charBuild(kind, col, rank, old, mods = '') {
+    const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
     let K = KIND[kind] || KIND.lady;
     if (K.rk != null) { const rk = K.rk === 'rank' ? Math.max(0, Math.min(9, rank ?? 2)) : K.rk; K = { ...K, ...LADY[rk], rk }; }
+    if (mods) for (const m of mods.split(',')) if (MODS[m]) K = { ...K, ...MODS[m] };
     const B = [], H = []; // 身体零件、头部零件（头部坐标以脖子为原点）
     const child = !!K.child;
     const neck = child ? 0.665 : 0.806, R = child ? 0.262 : 0.255, hc = 0.215;
@@ -1543,6 +1601,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const emp = kind === 'emperor';
       B.push({ g: torG(0.212, 0.017, 6, 30), m: xf(0, 0.46, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: emp ? '#e6b03a' : '#3a2a20', pbr: emp ? PBR.satin : PBR.leather });
       for (const sd of emp ? [-1, 0, 1] : [0]) B.push({ g: sphG(10, 6), m: xf(sd * 0.07, 0.46, 0.19 - Math.abs(sd) * 0.015, 0, 0, 0, 0.028, 0.022, 0.01), col: emp ? '#cfe6d0' : '#c9a24a', pbr: emp ? PBR.jewel : PBR.gold, ol: false });
+    }
+    if (K.apron) { // 白围裙（御膳房）：贴着袍子的轮廓，下摆略往外张，腰上一道系带
+      const P = PROF[profName] || PROF.man;
+      const rAt = y => { for (let i = 1; i < P.length; i++) if (P[i][1] >= y) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0); } return P[P.length - 1][0]; };
+      const ya = 0.47, yb = 0.15;
+      B.push({ g: gridG(16, 8, (u, v) => { const y = ya + (yb - ya) * v, a = (u - 0.5) * (1.45 + 0.35 * v), r = rAt(y) + 0.014 + 0.012 * v; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), m: xf(0, 0, 0), col: '#f6f2ea', pbr: PBR.cotton, olc: '#8a8276' });
+      B.push({ g: torG(0.216, 0.011, 6, 30), m: xf(0, ya, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: '#f6f2ea', pbr: PBR.cotton, ol: false });
     }
     if (K.beads) { // 朝珠
       for (let k = 0; k < 34; k++) {
@@ -1791,8 +1856,9 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       HP(sphG(20, 14), xf(0, hc - 0.13, -0.12, 0.25, 0, 0, 0.23, 0.2, 0.12), hc0, PBR.hair, { uv: 'hair', olc: '#7a5a20' });
     }
     // 眼镜（嬷嬷）、白须（老臣）
-    if (K.glasses) {
-      const ey = hc + (FY + (0.47 - 0.5) * 2 * FH) * R * 0.96, ex = 0.19 * 2 * FW * R;
+    if (K.glasses) { // 嬷嬷用老位置；别的脸（冯通事）按那张脸的眼睛位置
+      const fp = face === 'elder' ? {} : FACE[face] || {};
+      const ey = hc + (FY + ((fp.ey ?? 0.47) - 0.5) * 2 * FH) * R * 0.96, ex = (fp.ew ?? 0.19) * 2 * FW * R;
       for (const sd of [-1, 1]) HP(torG(0.05, 0.0055, 6, 24), xf(sd * ex, ey, R * 0.95 * 0.93 + 0.02), '#8a6a3a', PBR.gold, { ol: false });
       HP(cylG(0.004, 0.004, ex * 2 - 0.1, 6), xf(0, ey + 0.012, R * 0.95 * 0.93 + 0.024, 0, 0, Math.PI / 2), '#8a6a3a', PBR.gold, { ol: false });
       for (const sd of [-1, 1]) HP(cylG(0.003, 0.003, 0.2, 6), xf(sd * (ex + 0.05), ey + 0.01, 0.12, Math.PI / 2, 0, 0), '#8a6a3a', PBR.gold, { ol: false });
@@ -1857,7 +1923,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const K = KIND[kind];
     const col = o.col || '#7fa8c9';
     const rank = kind === 'lady' ? Math.max(0, Math.min(9, o.rank ?? 2)) : null;
-    const r = charBuild(kind, col, rank, !!o.old);
+    const r = charBuild(kind, col, rank, !!o.old, o.mods || '');
     const U = { uArm: { value: new T.Vector4() }, uFeet: { value: new T.Vector2() }, uHem: { value: new T.Vector3() }, uTas: { value: new T.Vector3() }, uSh: { value: new T.Vector4(r.sh[0], r.sh[1], r.sh[2], OL_W) }, uFace: { value: new T.Vector2() } };
     const bodyMat = r.body ? charMat(U, r.tex, false) : null;
     const headMat = charMat(U, faceTex(r.faceStyle), true);
@@ -3131,12 +3197,12 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     get places() { return curPlaces; },
     // 哪些 HUD 面板在挡住名牌时要调淡（CSS 选择器）；传空串关掉
     shyHud(sel) { shySel = sel || ''; if (!shySel) for (const el of document.querySelectorAll('.w-shy')) { el.classList.remove('w-shy'); el._shy = false; } },
-    // o：kind、col、name、x、z、face、mark、cls、speed、wander、rank（lady 的位分 0–9，换头饰与袍面）、old（老者白须）、scale
+    // o：kind、col、name、x、z、face、mark、cls、speed、wander、rank（lady 的位分 0–9，换头饰与袍面）、old（老者白须）、mods（个别人物的小改动）、scale
     spawn(id, o) {
       const old = ents.get(id);
       const kind = KIND[o.kind] ? o.kind : 'lady';
       const rk = kind === 'lady' ? Math.max(0, Math.min(9, o.rank ?? 2)) : null;
-      if (old && old.q === quality && old.kind === kind && old.colKey === o.col && old.rank === rk && old.oldKey === !!o.old && old.s === (o.scale || 1) && (old.modelKey || null) === (o.model || null)) {
+      if (old && old.q === quality && old.kind === kind && old.colKey === o.col && old.rank === rk && old.oldKey === !!o.old && old.modsKey === (o.mods || '') && old.s === (o.scale || 1) && (old.modelKey || null) === (o.model || null)) {
         if (o.name != null && old.nm.textContent !== o.name) { old.nm.textContent = o.name; old.tagW = 0; }
         if (o.x != null) { old.x = old.px = o.x; old.z = old.pz = o.z; old.path = []; old.gy = null; }
         if (o.face != null) old.face = old.want = o.face;
@@ -3152,6 +3218,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const e = makeEnt(id, { ...o, x: o.x ?? (keep && keep.x), z: o.z ?? (keep && keep.z), face: o.face ?? (keep && keep.face), name: o.name ?? (keep && keep.name) }, entRoot, false);
       e.colKey = o.col;
       e.oldKey = !!o.old;
+      e.modsKey = o.mods || '';
       if (keep && !('mark' in o)) setMark(e, keep.mark);
       ents.set(id, e);
       if (keep && keep.rank != null && rk != null && rk > keep.rank) promoteFx(e);

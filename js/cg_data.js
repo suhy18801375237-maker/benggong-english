@@ -1,0 +1,13 @@
+// 由 tools/gen/scenes.mjs 生成，别手改。结局插画、章节封面：src、w、h
+export const CG = {
+ "end_cold": {
+  "src": "assets/cg/end_cold.webp",
+  "w": 1344,
+  "h": 768
+ },
+ "end_sisters": {
+  "src": "assets/cg/end_sisters.webp",
+  "w": 1344,
+  "h": 768
+ }
+};
