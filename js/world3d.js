@@ -3061,6 +3061,9 @@ void main() {
   // ---------- 每帧：人物 ----------
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const TALK = [1, 2, 1, 0, 2, 1, 0, 1, 2, 0];
+  // Greeting in passing, per kind: [body pitch, knee dip, head nod]. Maids dip in a curtsy, eunuchs bow from the waist,
+  // everyone else nods. Guards are left out: a patrol does not stop for anyone.
+  const GREET = { maid: [0.07, 0.045, 0.3], eunuch: [0.2, 0.012, 0.22], lady: [0.02, 0, 0.18], other: [0.03, 0, 0.24] };
   function faceFrame(e, now) {
     let eyes = 0, mouth = 0;
     if (e.blinkEnd) { if (now > e.blinkEnd) e.blinkEnd = 0; else eyes = 1; }
@@ -3099,6 +3102,21 @@ void main() {
         go(e, p[0], p[1]);
       }
     }
+    // Ambient walkers (route or wander) greet the player in passing: stop, turn to her, then bow; once every 25-35 s each
+    if ((e.route || e.wander) && !e.inBattle && e.kind !== 'guard' && e.kind !== 'ghost' && now > (e.greetNext || 0)) {
+      const me = ents.get('me');
+      if (me && !me.hidden && me !== e) {
+        const dx = me.x - e.x, dz = me.z - e.z;
+        if (dx * dx + dz * dz < 2.6) {
+          e.greetNext = now + 25000 + Math.random() * 10000;
+          if (e.path.length) { e.path = []; e.moving = false; if (e.done) { const r = e.done; e.done = null; r(false); } }
+          e.idleAt = Math.max(e.idleAt, now + 2400);
+          e.want = Math.atan2(dx, dz);
+          e.peekUntil = 0;
+          e.greetT0 = now + 280; // bow once roughly turned
+        }
+      }
+    }
     let da = e.want - e.face;
     da = Math.atan2(Math.sin(da), Math.cos(da));
     e.face += da * Math.min(1, dt * 10);
@@ -3123,6 +3141,10 @@ void main() {
     e.walkK += ((e.moving ? 1 : 0) - e.walkK) * Math.min(1, dt * 7);
     if (e.moving) e.walkPh += dt * (6.5 + e.speed * 1.4);
     const U = e.U, t = now / 1000 + e.seed, b = e.body, still = motionOff();
+    // greeting bow: 0 -> 1 -> 0 over 1.15 s, holding a moment at the bottom
+    const gk = e.greetT0 ? (now - e.greetT0) / 1150 : -1;
+    if (gk >= 1) e.greetT0 = 0;
+    const bw = gk > 0 && gk < 1 && !still ? Math.pow(Math.sin(Math.PI * gk), 0.6) : 0, GB = GREET[e.kind] || GREET.other;
     const wk = still ? 0 : e.walkK, sw = Math.sin(e.walkPh), br = still ? 0 : Math.sin(t * 2.2);
     // 手臂：站姿 + 走路摆臂 + 呼吸；出招、挨打、胜利时由 armOver 接管
     const P = e.pose, ps = e.K.pose, amp = ps === 'fold' ? 0.09 : ps === 'back' ? 0.06 : 0.4;
@@ -3162,8 +3184,9 @@ void main() {
       } else {
         b.position.y = 0;
         b.rotation.z = 0;
-        b.rotation.x = e.lean;
-        b.scale.set(1, e.kind === 'dummy' ? 1 : 1 + br * 0.01, 1);
+        b.rotation.x = e.lean + bw * GB[0];
+        const dip = bw * GB[1]; // knees bend: shorter and a touch wider, feet stay on the ground
+        b.scale.set(1 + dip * 0.4, e.kind === 'dummy' ? 1 : 1 + br * 0.01 - dip, 1 + dip * 0.4);
       }
     }
     if (e.id === 'me' && e.moving && !still) { // 自己走路时脚下扬一点点尘
@@ -3171,7 +3194,7 @@ void main() {
       if (stp !== e.stepN) { e.stepN = stp; spark(e.x - Math.sin(e.face) * 0.12, e.gy + 0.03, e.z - Math.cos(e.face) * 0.12, { n: 2, col: '#e9dcc2', spread: 0.18, rise: 0.04, dur: 420 }); }
     }
     // 头：呼吸、说话点头、表情（歪头、低头、摇头）
-    let hx = br * 0.014, hy = 0, hz = 0;
+    let hx = br * 0.014 + bw * GB[2], hy = 0, hz = 0;
     if (now < e.talkUntil && !still) { const k = (now - e.talkT0) / 1000; hx += 0.03 + Math.sin(k * 9) * 0.045; hz += Math.sin(k * 4.3) * 0.03; }
     const em = e.emo && now < e.emo.until ? EMO[e.emo.icon] : null;
     if (em && !still) {
