@@ -3,6 +3,7 @@
 // 另有一座「对决台」：进战斗时宫城隐去，镜头切到对决台，双方 Q 版小人隔台相对。
 // 只管画面与操作，剧情、战斗规则都在别处。
 import { MAPS, spotXZ } from './maps.js';
+import { createKoi } from './koi.js';
 
 // three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
 const THREE_URL = 'three';
@@ -503,6 +504,9 @@ float chHole() {
     return { m, t0: 0, dur: 1 };
   });
   let rippleAt = 0;
+  // 池塘锦鲤（koi.js）：水面图算好后才撒鱼
+  const koi = createKoi(T, scene);
+  let koiSet = false;
   function waterPoint(w) {
     if (w.kind === 'rect') return [w.x0 + Math.random() * (w.x1 - w.x0), w.z0 + Math.random() * (w.z1 - w.z0)];
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.75;
@@ -2944,6 +2948,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (!o.keep) { for (const [k, e] of ents) if (k !== 'me') { killEnt(e); ents.delete(k); } sceneStates = {}; }
     while (fxRoot.children.length) fxRoot.remove(fxRoot.children[0]);
     mb = nb; mapId = id;
+    koi.setMap(null); koiSet = false;
     mapRoot.add(mb.root);
     findPlaques(mb.root);
     let b = mb.bounds;
@@ -3029,6 +3034,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const list = mode === 'battle' ? bents : ents;
     if (!frozen) for (const e of list.values()) stepEnt(e, dt, now);
     if (mb && mb.update && mode === 'world') { try { mb.update(now / 1000, dt); } catch (err) { console.warn(err); mb.update = null; } }
+    if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); koiSet = true; } }
+    koi.update(dt, now, nightK, motionOff(), mode === 'world');
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
     if (mode === 'world') {

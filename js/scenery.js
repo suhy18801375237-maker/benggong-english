@@ -63,6 +63,7 @@ function finish(T, id, info, o) {
     margin: 0.28,
     fadeables: o.fadeables || [],
     water: o.water || [],
+    waterMap: o.waterMap || (() => null),
     lanterns: o.lanterns || [],
     places: o.places && o.places.length ? o.places : undefined, // [{ n, name, x, y, z }]；没有就不给
     sun: light.sun, sky: light.sky, hemi: light.hemi, exposure: light.exposure, night: LIGHTS.night,
@@ -803,6 +804,7 @@ function assemble(B, extra = {}) {
   let night = false;
   return finish(T, B.id, B.info, {
     root, blocked, heightAt, fadeables, water: B.water, lanterns: B.lanterns, places: B.places,
+    waterMap: () => B.waterMap || null, // 水面图（waterfx.js 第一帧才算好），锦鲤用
     update(t, dt) { B.uTime.value = t; for (const f of B.updaters) f(t, dt, night); },
     setNight(on) {
       night = !!on;

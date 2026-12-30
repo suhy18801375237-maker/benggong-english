@@ -138,6 +138,8 @@ function buildMask(B, U) {
     data[k * 4 + 1] = Math.round(Math.min(1, dF[k] / ppu / DMAX) * 255);
     data[k * 4 + 2] = shore[k] ? 0 : 255; data[k * 4 + 3] = 255;
   }
+  // 留一份给锦鲤（koi.js）：哪片水、离岸多远、离插在水里的东西多远
+  B.waterMap = { data, body, ys: bodies.map(s => s.y), W, H, X0, Z0, ppu, RMAX, DMAX };
   const tex = new T.DataTexture(data, W, H, T.RGBAFormat);
   tex.magFilter = T.LinearFilter; tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
   U.uMask.value = tex;
