@@ -614,7 +614,7 @@ async function step(st) {
   if (st.map) { if ('night' in st) S.night = !!st.night; await travel(st.map, st.at ?? null, st.face ?? null); setBgmMood(baseMood()); return; }
   if ('night' in st) { S.night = !!st.night; closeDlg(); setBgmMood(baseMood()); await W.setNight(S.night, AUTO.on); spawnGhosts(); return; }
   if (st.unlock) return unlockMap(st.unlock);
-  if (st.meet) return meet(st.meet);
+  if (st.meet) { const big = needIntro(st.meet); if (big) await meetCard(st.meet); return meet(st.meet, big); }
   if (st.scene) { const fn = W.sceneState || W.setSceneState || W.setState; for (const [k, v] of Object.entries(st.scene)) if (fn) fn.call(W, k, v); return; }
   if (st.npc) return npcCmd(st);
   if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) await walkTo(st.walk, p, 0, st.speed); return; }
@@ -759,7 +759,33 @@ const porEl = (art, e) => {
   if (img) queueMicrotask(() => livePor(el.querySelector('.pimg'))); // 活立绘：呼吸、眨眼、说话张嘴
   return el;
 };
+// 人物登场：重要人物第一次露面时亮一张登场卡（身份、名字、英文称呼、一句话介绍、立绘），约 3 秒或点一下就过
+const needIntro = id => { const b = String(id).split('#')[0], c = CAST[b]; return !!c && !c.extra && !c.minor && !S.met.includes(b) && !AUTO.on; };
+async function meetCard(id) {
+  const c = CAST[String(id).split('#')[0]];
+  if (!c) return;
+  closeDlg();
+  const p = porInfo(c.art, c.rank);
+  const el = h('div', { class: `k-intro${p ? ' has-por' : ''}`, 'aria-live': 'polite' },
+    h('div', { class: 'k-intro-band', 'aria-hidden': 'true' }),
+    h('div', { class: 'k-intro-art', 'aria-hidden': 'true', html: p ? `<img src="${p.src}" alt="" decoding="async">` : portrait(c.art, 'calm', { svg: true, rank: c.rank }) }),
+    h('div', { class: 'k-intro-tx' },
+      c.title ? h('div', { class: 'k-intro-title' }, c.title) : null,
+      h('div', { class: 'k-intro-name' }, c.n),
+      c.en ? h('div', { class: 'k-intro-en' }, c.en) : null,
+      c.bio ? h('div', { class: 'k-intro-bio' }, c.bio) : null));
+  app.append(el);
+  sfx('whoosh');
+  await Promise.race([sleep(3200), waitTap(el, 450)]);
+  el.classList.add('out');
+  await sleep(340);
+  el.remove();
+}
 function say(st) {
+  if (!st.me && needIntro(st.s) && (T(st.en) || T(st.zh))) return meetCard(st.s).then(() => sayLine(st));
+  return sayLine(st);
+}
+function sayLine(st) {
   const who = st.me ? 'me' : st.s;
   const c = st.me ? { n: meName(), art: 'me', voice: 'me' } : (castOf(who) || { n: who });
   if (!st.me) meet(who, true);

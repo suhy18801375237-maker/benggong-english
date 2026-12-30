@@ -835,3 +835,40 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 .k-fade.map .k-fade-t { padding: 0 0.6em 8px 0.9em; border-bottom: 1px solid rgba(226, 176, 74, 0.55); text-shadow: 0 2px 0 rgba(40, 10, 4, 0.8), 0 0 28px rgba(226, 176, 74, 0.45); }
 .k-fade-en { font: italic 17px var(--f-en); letter-spacing: 0.1em; color: rgba(243, 213, 138, 0.82); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 @media (prefers-reduced-motion: reduce) { .k-fade-img { transition: none; transform: none; } }
+/* ---------- 人物登场卡（重要人物第一次露面）---------- */
+.k-intro { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; gap: 2vw; overflow: hidden; cursor: pointer;
+  background: radial-gradient(90% 70% at 38% 55%, rgba(60, 18, 12, 0.72), rgba(14, 5, 3, 0.94)); animation: kIntroIn 0.3s ease-out both; }
+.k-intro.out { animation: kIntroOut 0.34s ease-in both; }
+.k-intro-band { position: absolute; left: -12%; right: -12%; top: 50%; height: 236px; transform: translateY(-50%) rotate(-4deg);
+  background: linear-gradient(90deg, rgba(138, 26, 20, 0) 0%, rgba(150, 30, 22, 0.94) 16%, rgba(128, 22, 18, 0.94) 84%, rgba(138, 26, 20, 0) 100%);
+  box-shadow: inset 0 3px 0 rgba(226, 184, 92, 0.9), inset 0 -3px 0 rgba(226, 184, 92, 0.9), 0 18px 40px rgba(0, 0, 0, 0.35);
+  animation: kBand 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.k-intro-band::before { content: ''; position: absolute; inset: 9px 0; border-top: 1px solid rgba(255, 226, 150, 0.35); border-bottom: 1px solid rgba(255, 226, 150, 0.35); }
+.k-intro-art { position: relative; z-index: 1; flex: 0 0 auto; height: min(78vh, 600px); aspect-ratio: 0.66; display: flex; align-items: flex-end; justify-content: center;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.5)); animation: kPorIn 0.6s 0.05s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.k-intro-art img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.k-intro-art svg { width: 100%; height: auto; max-height: 72%; }
+.k-intro-tx { position: relative; z-index: 1; max-width: 30em; color: #fff3d6; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); animation: kTxIn 0.5s 0.2s ease-out both; }
+.k-intro-title { font: 16px var(--f-body); letter-spacing: 0.32em; color: var(--gold2, #f3d58a); }
+.k-intro-name { font: 78px/1.08 var(--f-brush); color: #fff6df; text-shadow: 0 0 26px rgba(226, 176, 74, 0.6), 0 3px 10px rgba(0, 0, 0, 0.6); }
+.k-intro-en { font: italic 22px var(--f-en); color: #f3d58a; margin-top: 2px; }
+.k-intro-bio { margin-top: 10px; max-width: 24em; font: 16px/1.7 var(--f-body); color: rgba(255, 243, 214, 0.95); }
+.k-intro-bio::before { content: ''; display: block; width: 56px; height: 2px; margin-bottom: 9px; background: linear-gradient(90deg, #e2b85c, rgba(226, 184, 92, 0)); }
+@keyframes kIntroIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kIntroOut { to { opacity: 0; transform: scale(1.02); } }
+@keyframes kBand { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes kPorIn { from { opacity: 0; transform: translateX(-40px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes kTxIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@media (max-width: 640px) {
+  .k-intro { flex-direction: column; justify-content: flex-end; gap: 0; padding-bottom: 9vh; }
+  .k-intro-band { top: auto; bottom: 10vh; height: 250px; transform: rotate(-4deg); }
+  .k-intro-art { height: 48vh; }
+  .k-intro-tx { max-width: 88vw; text-align: center; margin-top: -2vh; }
+  .k-intro-name { font-size: 60px; }
+  .k-intro-en { font-size: 19px; }
+  .k-intro-bio { font-size: 15px; margin-left: auto; margin-right: auto; }
+  .k-intro-bio::before { margin-left: auto; margin-right: auto; background: linear-gradient(90deg, rgba(226, 184, 92, 0), #e2b85c, rgba(226, 184, 92, 0)); }
+}
+@media (prefers-reduced-motion: reduce) { .k-intro, .k-intro.out, .k-intro-band, .k-intro-art, .k-intro-tx { animation: none; } }
+#app:has(.k-intro) .k-menu { visibility: hidden; }
+body:has(.k-intro) .w-labels { opacity: 0; }
