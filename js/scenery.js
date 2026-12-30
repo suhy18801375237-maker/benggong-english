@@ -8,7 +8,7 @@ import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, willowArc, alphaDepth } from './foliage.js';
 import { paintGrass, scatterTufts, GRASS_MS, tuftGeos } from './groundfx.js';
 import { puddleMaterial, puddleEdge } from './puddles.js';
-import { bannerKit, BANNER_MS, bannerCell, bannerUV } from './banners.js';
+import { bannerKit, BANNER_MS, bannerCell, bannerUV, WAVE_GLSL } from './banners.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
@@ -2871,6 +2871,126 @@ function cart(B, x, z, ry = 0) {
   });
   for (const lz of [0.15, -0.55]) B.circ(x + lz * Math.sin(ry), z + lz * Math.cos(ry), 0.34);
 }
+// Drying silks: two forked posts on stone feet carry a bamboo pole; each sheet hangs over the pole
+// (a longer front fall and a shorter back fall) and stirs in the wind from the hem up
+function dryLine(B, x, z, L = 2.4, ry = 0, cols = ['#f3d9df', '#cfe3dc', '#f4ead2', '#d6dff0']) {
+  const K = B.K, r = rng(Math.round(x * 11 + z * 5) + 7), H = 1.42;
+  B.at(x, 0, z, ry, () => {
+    for (const sx of [-1, 1]) {
+      B.p('stone', K.cyl(0.85, 1, 8), '#9a9488', sx * L / 2, 0.06, 0, 0.1, 0.12, 0.1);
+      B.p('wood', K.cyl(0.85, 1, 7), '#6a4e3a', sx * L / 2, H / 2 + 0.06, 0, 0.032, H, 0.032);
+      for (const sz of [-1, 1]) B.beam('wood', [sx * L / 2, H - 0.02, 0], [sx * L / 2, H + 0.16, sz * 0.07], 0.022, '#5c4331');
+      B.circ(sx * L / 2, 0, 0.06);
+    }
+    B.p('wood', K.cyl(1, 1, 8), '#b89a5c', 0, H + 0.1, 0, 0.02, L + 0.2, 0.02, 0, 0, Math.PI / 2);
+    if (!B.low) for (let i = -2; i <= 2; i++) B.p('wood', K.cyl(1, 1, 8), '#9c7f48', i * L / 5.3, H + 0.1, 0, 0.023, 0.014, 0.023, 0, 0, Math.PI / 2);
+    const n = cols.length, w = (L - 0.36) / n;
+    for (let i = 0; i < n; i++) {
+      const cx = -L / 2 + 0.18 + w * (i + 0.5), hw = w * (0.84 + r() * 0.08), h1 = 0.8 + r() * 0.16, h2 = h1 * (0.5 + r() * 0.2), c = cols[i];
+      B.p('drape', K.cyl(1, 1, 10), c, cx, H + 0.1, 0, 0.03, hw, 0.03, 0, 0, Math.PI / 2, { cs: false });
+      B.p('drape', K.CLOTH, c, cx, H + 0.1 - h1 / 2, 0.026, hw, h1, 1, 0, 0, 0, { w: 0.9, wy: -1, vy: [0.8, 1] });
+      B.p('drape', K.CLOTH, c, cx + 0.01, H + 0.1 - h2 / 2, -0.026, hw * 0.98, h2, 1, 0, Math.PI, 0, { w: 0.7, wy: -1, vy: [0.72, 0.95] });
+      if (!B.low) B.p('drape', K.BOX, `#${new B.T.Color(c).multiplyScalar(0.55).getHexString()}`, cx, H + 0.1 - h1 + 0.05, 0.03, hw * 0.98, 0.04, 0.004, 0, 0, 0, { w: 0.9 });
+    }
+  });
+}
+// Wash corner: a hooped wooden tub of water with a washboard leaning in it, a bucket and a low stool
+// (plain matte wood: the grain texture reads as tree bark at this size; hollow turned bodies so the water shows)
+const TUB = [[0, 0], [0.88, 0], [0.92, 0.04], [1, 0.97], [1, 1], [0.93, 1], [0.9, 0.82], [0, 0.82]];
+function washTub(B, x, z, ry = 0) {
+  const K = B.K, wd = '#a8835a', tub = K.lathe('washTub', TUB, 22);
+  B.at(x, 0, z, ry, () => {
+    B.p('matte', tub, wd, 0, 0, 0, 0.29, 0.2, 0.29);
+    for (const y of [0.04, 0.15]) B.p('bronze', K.cyl(1, 1, 20), '#3d3a35', 0, y, 0, 0.262 + y * 0.18, 0.018, 0.262 + y * 0.18);
+    B.p('matte', K.CIRC, '#8fb0b4', 0, 0.168, 0, 0.262, 1, 0.262, 0, 0, 0, { ao: false });
+    if (!B.low) for (let i = 0; i < 4; i++) B.p('matte', K.SPH, '#f6f7f3', -0.1 + i * 0.065, 0.172, 0.06 - (i % 2) * 0.09, 0.045, 0.012, 0.035);
+    B.p('matte', K.BOX, '#c9a878', 0.05, 0.22, -0.15, 0.18, 0.28, 0.02, -0.3, 0, 0);
+    if (!B.low) for (let k = 0; k < 5; k++) B.p('matte', K.BOX, '#ae8d60', 0.05, 0.13 + k * 0.04, -0.15 + 0.012 + k * 0.012, 0.15, 0.01, 0.01, -0.3, 0, 0);
+    B.p('matte', tub, wd, 0.45, 0, 0.12, 0.11, 0.27, 0.11);
+    for (const y of [0.06, 0.2]) B.p('bronze', K.cyl(1, 1, 14), '#3b3833', 0.45, y, 0.12, 0.1 + y * 0.05, 0.016, 0.1 + y * 0.05);
+    B.p('matte', K.CIRC, '#8fb0b4', 0.45, 0.224, 0.12, 0.099, 1, 0.099, 0, 0, 0, { ao: false });
+    B.p('matte', K.BOX, wd, -0.44, 0.15, 0.12, 0.26, 0.035, 0.15);
+    for (const sx of [-1, 1]) B.p('matte', K.BOX, '#8f6c48', -0.44 + sx * 0.1, 0.067, 0.12, 0.03, 0.134, 0.13);
+    B.circ(0, 0, 0.29); B.circ(0.45, 0.12, 0.11); B.circ(-0.44, 0.12, 0.14);
+  });
+}
+// Kitchen prep table: a plank top on splayed legs; a stack of bamboo steamers letting off steam,
+// a round chopping block with a cleaver, two napa cabbages and a stack of blue-and-white bowls
+function prepTable(B, x, z, ry = 0) {
+  const K = B.K, low = B.low, TY = 0.52, SX = 0.25;
+  B.at(x, 0, z, ry, () => {
+    B.p('wood', K.BOX, '#8a6446', 0, TY - 0.025, 0, 1.02, 0.05, 0.52);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('wood', K.BOX, '#6a4a34', sx * 0.42, (TY - 0.05) / 2, sz * 0.18, 0.05, TY - 0.04, 0.05, sz * 0.07, 0, -sx * 0.07);
+    for (const sz of [-1, 1]) B.p('wood', K.BOX, '#6a4a34', 0, 0.12, sz * 0.19, 0.86, 0.035, 0.03);
+    for (let i = 0; i < 3; i++) {
+      const y = TY + 0.036 + i * 0.072;
+      B.p('wood', K.cyl(1, 1, 18), '#cfae70', SX, y, 0, 0.16, 0.07, 0.16);
+      if (!low) B.p('wood', K.cyl(1, 1, 18), '#a8864c', SX, y + 0.03, 0, 0.164, 0.012, 0.164);
+    }
+    B.p('wood', K.SPH, '#c9a868', SX, TY + 0.214, 0, 0.158, 0.06, 0.158);
+    B.p('wood', K.cyl(1, 1, 8), '#8a6a3a', SX, TY + 0.275, 0, 0.03, 0.02, 0.03);
+    B.p('wood', K.cyl(1, 1, 16), '#b98f5e', -0.17, TY + 0.028, 0.05, 0.14, 0.056, 0.14);
+    if (!low) B.p('wood', K.CIRC, '#cfa878', -0.17, TY + 0.0565, 0.05, 0.13, 1, 0.13, 0, 0, 0, { ao: false });
+    B.p('bronze', K.BOX, '#a3a7ad', -0.16, TY + 0.062, 0.06, 0.13, 0.006, 0.075, 0, 0.5, 0);
+    B.beam('wood', [-0.1, TY + 0.062, 0.025], [0.0, TY + 0.062, -0.03], 0.022, '#3a2a20');
+    for (const [cx, cz, a] of [[-0.4, -0.13, 0.35], [-0.27, -0.17, -0.45]]) B.at(cx, TY + 0.065, cz, a, () => {
+      B.p('matte', K.SPH, '#eef0d6', 0, 0, -0.035, 0.065, 0.062, 0.1);
+      B.p('matte', K.SPH, '#9cc46c', 0, 0.006, 0.05, 0.07, 0.064, 0.07);
+      if (!low) B.p('matte', K.SPH, '#7aa84e', 0, 0.02, 0.085, 0.05, 0.05, 0.04);
+    });
+    for (let i = 0; i < 3; i++) {
+      B.p('matte', K.cyl(1, 0.62, 14), '#f4f1ea', -0.02, TY + 0.02 + i * 0.022, -0.15, 0.075, 0.034, 0.075);
+      if (!low) B.p('matte', K.cyl(1, 1, 14), '#3d5f9a', -0.02, TY + 0.034 + i * 0.022, -0.15, 0.076, 0.006, 0.076);
+    }
+    B.block(-0.51, -0.26, 0.51, 0.26);
+    if (!low) { const [wx, wz] = B.w(SX, 0); incense(B, wx, TY + 0.3, wz, { n: 12, life: 2.2, color: '#ffffff', night: '#2f3450', rise: 0.42, drift: 0.03, s0: 0.1, s1: 0.5, alpha: 0.38 }); }
+  });
+}
+// Firewood stack (split logs in three courses, cut ends showing) for kitchens and outbuildings
+function woodpile(B, x, z, L = 1.3, ry = 0) {
+  const K = B.K, r = rng(Math.round(x * 7 + z * 13) + 3);
+  B.at(x, 0, z, ry, () => {
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 4 - k; i++) {
+      const xx = (i - (3 - k) / 2) * 0.15, yy = 0.07 + k * 0.125, len = L * (0.9 + r() * 0.12), oz = (r() - 0.5) * 0.08;
+      B.p('bark', K.cyl(1, 1, 7), r() < 0.5 ? '#5a4636' : '#6a5242', xx, yy, oz, 0.07, len, 0.07, Math.PI / 2, 0, 0);
+      B.p('wood', K.CIRC, r() < 0.5 ? '#b8986c' : '#a88a60', xx, yy, oz + len / 2 + 0.002, 0.062, 1, 0.062, Math.PI / 2, 0, 0, { ao: false });
+    }
+    B.block(-0.32, -L / 2, 0.32, L / 2, 0.12);
+  });
+}
+// Chopping stump with an axe bitten into its top
+function stump(B, x, z) {
+  const K = B.K;
+  B.p('bark', K.cyl(1, 1.1, 10), '#5e4a3a', x, 0.15, z, 0.17, 0.3, 0.17);
+  B.p('wood', K.CIRC, '#b39268', x, 0.302, z, 0.158, 1, 0.158, 0, 0, 0, { ao: false });
+  B.p('bronze', K.BOX, '#6a6c70', x + 0.02, 0.325, z + 0.01, 0.11, 0.07, 0.014, 0, 0.35, -0.35);
+  B.beam('wood', [x + 0.06, 0.34, z - 0.01], [x + 0.36, 0.5, z - 0.12], 0.024, '#7a5a3a');
+  B.circ(x, z, 0.18);
+}
+// Bonsai stand: a low red-lacquered bench with three blue-and-white trays, each holding a gnarled little pine
+// (two or three flat foliage pads) and a scholar's stone
+function bonsaiStand(B, x, z, ry = 0) {
+  const K = B.K, r = rng(Math.round(x * 3 + z * 17) + 11);
+  B.at(x, 0, z, ry, () => {
+    B.p('lacquer', K.BOX, '#7a2a20', 0, 0.34, 0, 1.34, 0.05, 0.36);
+    for (const sx of [-1, 1]) {
+      B.p('lacquer', K.BOX, '#6a2219', sx * 0.6, 0.165, 0, 0.06, 0.31, 0.3);
+      B.p('lacquer', K.BOX, '#6a2219', sx * 0.6, 0.02, 0, 0.1, 0.04, 0.34);
+    }
+    for (let i = 0; i < 3; i++) {
+      const px = (i - 1) * 0.43, lean = (r() - 0.5) * 0.5;
+      B.p('matte', K.BOX, '#f1ede4', px, 0.4, 0, 0.3, 0.07, 0.19);
+      B.p('matte', K.BOX, '#3d5f9a', px, 0.398, 0, 0.304, 0.022, 0.194);
+      B.p('matte', K.BOX, '#4e4034', px, 0.437, 0, 0.27, 0.01, 0.16);
+      const tx = px + lean * 0.12, ty = 0.62 + r() * 0.06;
+      B.beam('bark', [px - 0.04, 0.44, 0], [px + lean * 0.06, 0.53, 0.01], 0.026, '#5a4636');
+      B.beam('bark', [px + lean * 0.06, 0.53, 0.01], [tx, ty, -0.01], 0.02, '#5a4636');
+      for (const [dx, dy, sc] of [[0, 0.02, 1], [-0.08, -0.05, 0.75], [0.09, -0.07, 0.7]]) B.p('leaf', K.ICO1, '#4f7a3e', tx + dx, ty + dy, (r() - 0.5) * 0.04, 0.09 * sc, 0.035 * sc, 0.07 * sc, 0, r() * 3, 0, { w: 0 });
+      B.p('stone', K.ICO1, '#8f8b80', px + 0.09, 0.47, 0.03, 0.035, 0.05, 0.03, r(), r() * 3, r());
+    }
+    B.block(-0.68, -0.18, 0.68, 0.18);
+  });
+}
 // 水面
 function waterMesh(B, shape, o = {}) {
   const T = B.T, K = B.K;
@@ -3063,6 +3183,12 @@ function buildHougong(B) {
   for (let z = -5.3; z < 12; z += 1.4) { G.g.strokeStyle = 'rgba(160,130,90,0.35)'; G.g.lineWidth = G.U(0.03); G.g.strokeRect(G.X(-0.26), G.Z(z), G.U(0.52), G.U(1.0)); }
   G.steps([[-4.8, -3.9], [-7.6, -4.6], [-10.6, -4.3], [-13.2, -4.0]], 0.55);
   G.bed({ ell: [POND.x, POND.z, POND.a + 0.25, POND.b + 0.25] });
+  G.dirt({ rect: [4.3, -3.45, 7.9, -2.55] }, '#6f5a42'); // soil of the peony terrace (east court)
+  for (let i = 0; i < (low ? 34 : 90); i++) { // wear: faint darker and lighter patches so the paving is not one flat colour
+    const x = G.X0 + G.r() * (G.X1 - G.X0), z = G.Z0 + G.r() * (G.Z1 - G.Z0);
+    softSpot(G, x, z, 0.6 + G.r() * 2.0, G.r() < 0.55 ? 'rgba(84,70,52,0.08)' : 'rgba(255,248,232,0.07)');
+  }
+  for (const [x, z, R] of [[7.2, -6.4, 1.1], [11.8, -6.4, 1.1], [6.4, 8.8, 1.2], [11.6, 8.8, 1.2], [-6.4, 8.8, 1.2], [-11.6, 8.8, 1.2], [-5.4, -7.3, 1.0]]) litter(G, x + 0.3, z + 0.2, R, low ? 22 : 60, ['#f4a9bd', '#f7c4d2', '#fbe0e8', '#ee9ab0']);
   G.ao([[-3.6, -10.3, 3.6, -5.8], [7.5, -9.2, 11.5, -6.8], [7.1, 5.5, 10.9, 7.7], [-10.9, 5.5, -7.1, 7.7], [12.2, -3.0, 14.4, 0.0], [-16.6, -13.6, 16.6, -12.2], [-16.6, 12.2, 16.6, 13.6], [-16.6, -13.6, -15.2, 13.6], [15.2, -13.6, 16.6, 13.6]], 0.6, 0.42);
   G.finish({ edge: '#a8946e' });
   // ---- 宫墙、角楼、宫门 ----
@@ -3089,11 +3215,21 @@ function buildHougong(B) {
   B.at(-9, 0, 6.6, Math.PI, () => hall(B, { n: 3, bw: 0.95, d: 1.4, hc: 1.05, base: 0.14, porch: 0.28, wall: '#a33a2f', roof: { type: 'xieshan', color: Y.teal }, plaque: '习英斋', plaqueBg: '#23463e', name: 'school', fadeBody: true }));
   // ---- 御膳房：门朝西 ----
   B.at(13.3, 0, -1.5, -Math.PI / 2, () => hall(B, { n: 3, bw: 0.75, d: 1.3, hc: 1.0, base: 0.1, wall: '#9b4a2e', roof: { type: 'xuanshan', color: Y.grey, H: 0.55 }, plaque: '御膳房', name: 'kitchen' }));
-  B.p('wood', K.BOX, '#6e4330', 12.0, 0.3, -3.25, 0.9, 0.6, 0.5);
-  B.p('matte', K.SPH, '#f4e1b8', 11.8, 0.66, -3.25, 0.14, 0.08, 0.14);
-  B.p('matte', K.SPH, '#e8b04a', 12.15, 0.67, -3.2, 0.12, 0.09, 0.12);
-  B.p('stone', K.cyl(1, 0.8, 12), '#6a5a4a', 12.3, 0.68, -3.3, 0.09, 0.1, 0.09);
-  B.block(11.5, -3.5, 12.5, -3.0);
+  // kitchen yard: prep table with steaming steamers by the north end, firewood and a chopping stump at the south end,
+  // water and pickle jars along the back, a brick chimney behind the roof with a thin plume of smoke
+  prepTable(B, 12.0, -3.3, 0);
+  woodpile(B, 14.0, 0.5, 1.3, Math.PI / 2);
+  stump(B, 13.05, 1.0);
+  for (const [x, z, sc, c] of [[14.95, -2.55, 1.3, '#5a3b2a'], [14.98, -1.95, 1.15, '#6e4a34'], [14.9, 0.05, 1.1, '#4a3a30']]) { jar(B, x, z, sc, c); B.circ(x, z, 0.2 * sc); }
+  { // chimney on the back slope of the roof; built into the roof's own group so it fades with the roof
+    const rg = B.groups.find(g => g.name === 'kitchen:roof'), prev = B.cur;
+    if (rg) B.cur = rg;
+    B.p('brick', K.BOX, '#8a6f5a', 13.78, 1.82, -0.9, 0.24, 0.9, 0.24);
+    B.p('stone', K.BOX, '#6f6458', 13.78, 2.29, -0.9, 0.31, 0.05, 0.31);
+    if (!low) B.p('stone', K.BOX, '#6f6458', 13.78, 2.355, -0.9, 0.2, 0.08, 0.2);
+    B.cur = prev;
+  }
+  incense(B, 13.78, 2.42, -0.9, { n: low ? 12 : 22, life: 6, color: '#c9c4bb', night: '#353a55', rise: 0.3, drift: 0.12, s0: 0.22, s1: 1.25, alpha: 0.4 });
   // ---- 御花园：荷花池、六角亭、假山、花树、垂柳 ----
   for (let i = 0; i < (low ? 16 : 30); i++) {
     const a = (i / (low ? 16 : 30)) * Math.PI * 2;
@@ -3122,6 +3258,16 @@ function buildHougong(B) {
     for (const x of [6.6, 11.4]) vat(B, sx * x, 6.0, 0.8);
     for (const [x, z, f] of [[3.5, 0.95, '#f4a9bd'], [9.5, 0.95, '#f6d36b'], [5.4, 3.65, '#f6d36b'], [11.2, 3.65, '#f4a9bd']]) pot(B, sx * x, z, f, 1.25);
   }
+  // ---- lived-in corners (kept clear of every scripted standing spot and the walkers' routes) ----
+  curb(B, 4.3, -3.45, 7.9, -2.55, 0.24, 0.12);
+  for (const [dx, dz, c] of [[0.45, 0.3, '#e8558a'], [1.15, 0.62, '#f2f0ea'], [1.85, 0.3, '#c9407a'], [2.55, 0.62, '#f6d36b'], [3.2, 0.32, '#e8558a'], [0.8, 0.66, '#f4c6d6'], [2.2, 0.66, '#e8558a']]) peony(B, 4.3 + dx, -3.45 + dz, 0.95, c);
+  rock(B, 6.0, 0.18, -3.0, 0.2, '#a9a497', 0.6, 3);
+  dryLine(B, 13.55, 7.35, 2.5, 0, ['#e7a1b2', '#93c4b0', '#f0cd8c', '#a3b9e0']);
+  washTub(B, 12.85, 8.25, 0.2);
+  stoneTable(B, -11.2, -1.35, 1);
+  bamboo(B, -14.7, -2.2, 6, 1.0);
+  bamboo(B, -14.75, -0.5, 5, 0.9);
+  bonsaiStand(B, -12.9, -2.75, 0);
   // ---- 长街牌坊 ----
   B.at(-12.8, 0, 2.3, Math.PI / 2, () => {
     for (const sx of [-1, 1]) {
@@ -3866,7 +4012,8 @@ function buildProps(B) {
 // Art-D：太和殿广场（taihe）、冷宫（lenggong）
 // ======================================================================
 MS.banner = BANNER_MS; // painted pennant cloth, swallowtail cut out by its texture, ripple runs down it
-MS.flag = { r: 0.8, wind: 1 };                        // 幡、华盖垂幔：随风轻摆（下沿动，上沿不动）
+MS.flag = { r: 0.8, wind: 1 };
+MS.drape = { r: 0.72, ds: 1, wind: 1, glsl: WAVE_GLSL };   // drying silks: double-sided, the ripple runs down the cloth                        // 幡、华盖垂幔：随风轻摆（下沿动，上沿不动）
 MS.peel = { r: 0.95, map: 'peel', uvs: 2.2, ao: 1 };   // 冷宫：起皮、剥落的旧墙（贴图 K.peel 在 buildLenggong 里按需生成）
 
 // 把「不投影」的 ~ 桶并回同材质的桶：同一材质只出一个网格（小件也投一点影，无妨）
