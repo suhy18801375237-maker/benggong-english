@@ -449,7 +449,7 @@ function spawnCrowd() {
     const route = c.route ? c.route.map(p => spotXZ(S.map, p)).filter(Boolean) : null;
     const w = c.wander ? spotXZ(S.map, c.wander) : null;
     const id = `_cw${i}`;
-    W.spawn(id, { kind: base.kind || 'maid', col: c.col || base.col, name: base.n || '', cls: 'crowd', x: at[0], z: at[1], face: c.face ?? 0, mark: null, speed: c.speed || 1.8, ...(route ? { route } : {}), ...(w ? { wander: { x: w[0], z: w[1], r: c.r || 1.2 } } : {}) });
+    W.spawn(id, { kind: base.kind || 'maid', col: c.col || base.col, name: base.n || '', cls: 'crowd', x: at[0], z: at[1], face: c.face ?? 0, mark: null, speed: c.speed || 1.8, ...(c.mods ? { mods: c.mods } : {}), ...(route ? { route } : {}), ...(w ? { wander: { x: w[0], z: w[1], r: c.r || 1.2 } } : {}) });
     spawned.add(id);
     crowdN = i + 1;
   });

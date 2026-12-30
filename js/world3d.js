@@ -1678,6 +1678,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   const MODS = { glasses: { glasses: 1 }, gent: { head: null, hairCol: '#5e4230' }, apron: { apron: 1 }, doctor: { face: 'doctor', robe: 'plain', sleeve: 'wide', head: 'scholar', trim: '#eef0ea', belt: 1, pouch: 1, beads: 0, beard: '#9a9aa2' },
     headmaid: { board: 1, lvl: 2, flw: '#4f86d0', scarf: 1 }, lord: { face: 'lord', beads: 'pearl', pi: '#6e1f2a', mst: '#1d1a1e' }, herald: { head: 'nuan', plume: 0 },
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
+    tray: { carry: 'tray' }, basket: { carry: 'basket' },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
@@ -1876,6 +1877,30 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       RH(coneG(0.04, 0.24, 12), xf(0, -0.04, 0.1, 0.5 + Math.PI, 0, 0), '#f4f1ea', PBR.cotton, { ol: false });
     }
     if (K.nails) for (const dx of [-0.012, 0.012]) RH(coneG(0.007, 0.075, 8), xf(dx, -0.045, 0.03, Math.PI - 0.5, 0, 0), C.gold, PBR.gold, { ol: false });
+    // Carried things for palace walkers (mods tray / basket). Both rest where the folded hands meet in front of the
+    // body (fold pose: hands at about x ±0.09, y 0.49, z 0.24), so they hang on the body, not on one swinging arm
+    if (K.carry === 'tray') { // round red-lacquer tray: a blue-and-white teapot and two cups
+      const ty = 0.528, tz = 0.25;
+      B.push({ g: cylG(1, 0.92, 1, 28), m: xf(0, ty, tz, 0, 0, 0, 0.135, 0.022, 0.135), col: '#9e2a22', pbr: PBR.enamel });
+      B.push({ g: torG(1, 0.08, 6, 28), m: xf(0, ty + 0.012, tz, Math.PI / 2, 0, 0, 0.13, 0.13, 0.13), col: '#7e1d17', pbr: PBR.enamel, ol: false });
+      B.push({ g: sphG(14, 10), m: xf(-0.04, ty + 0.045, tz, 0, 0, 0, 0.044, 0.038, 0.044), col: '#f4f1ea', pbr: PBR.enamel, ol: false });
+      B.push({ g: cylG(1, 1, 1, 14), m: xf(-0.04, ty + 0.048, tz, 0, 0, 0, 0.0455, 0.012, 0.0455), col: '#3d5f9a', pbr: PBR.enamel, ol: false });
+      B.push({ g: sphG(8, 6), m: xf(-0.04, ty + 0.087, tz, 0, 0, 0, 0.012, 0.01, 0.012), col: '#3d5f9a', pbr: PBR.enamel, ol: false });
+      B.push({ g: coneG(1, 1, 8), m: xf(-0.09, ty + 0.055, tz + 0.012, 0, 0, 0.95, 0.01, 0.045, 0.01), col: '#f4f1ea', pbr: PBR.enamel, ol: false });
+      for (const dz of [-0.035, 0.035]) {
+        B.push({ g: cylG(1, 0.7, 1, 12), m: xf(0.055, ty + 0.023, tz + dz, 0, 0, 0, 0.02, 0.024, 0.02), col: '#f4f1ea', pbr: PBR.enamel, ol: false });
+        B.push({ g: cylG(1, 1, 1, 12), m: xf(0.055, ty + 0.03, tz + dz, 0, 0, 0, 0.0205, 0.005, 0.0205), col: '#3d5f9a', pbr: PBR.enamel, ol: false });
+      }
+    }
+    if (K.carry === 'basket') { // bamboo basket on a bail handle, heaped with cut flowers
+      const by = 0.385, bz = 0.25;
+      B.push({ g: cylG(1, 0.78, 1, 20), m: xf(0, by, bz, 0, 0, 0, 0.1, 0.075, 0.1), col: '#c9a25e', pbr: PBR.straw });
+      B.push({ g: torG(1, 0.07, 6, 22), m: xf(0, by + 0.036, bz, Math.PI / 2, 0, 0, 0.1, 0.1, 0.1), col: '#a8803e', pbr: PBR.straw, ol: false });
+      B.push({ g: torG(1, 0.05, 5, 20, Math.PI), m: xf(0, by + 0.035, bz, 0, 0, 0, 0.1, 0.115, 0.1), col: '#a8803e', pbr: PBR.straw, ol: false });
+      const FL = [[-0.04, 0.02, '#f4a9bd'], [0.035, 0.03, '#f6d36b'], [0.0, -0.04, '#ffffff'], [0.05, -0.03, '#e8558a'], [-0.05, -0.03, '#f7c4d2']];
+      B.push({ g: sphG(10, 8), m: xf(0, by + 0.04, bz, 0, 0, 0, 0.085, 0.03, 0.085), col: '#5f8f4a', pbr: PBR.silk, ol: false });
+      for (const [dx, dz, c] of FL) B.push({ g: sphG(10, 8), m: xf(dx, by + 0.06, bz + dz, 0, 0, 0, 0.03, 0.022, 0.03), col: c, pbr: PBR.silk, ol: false });
+    }
 
     // ===== 头 =====
     H.push({ g: headG(), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: skin, pbr: PBR.skin, uv: 'face' });
