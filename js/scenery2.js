@@ -2393,6 +2393,24 @@ function maple(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.12 * s);
 }
 // 修剪成圆锥 / 圆球的紫杉（西洋花园）
+// clipped box hedge along a circle arc from angle a0 to a1 (world angle: x = cos, z = sin), rounded ends
+function hedgeArc(B, cx, cz, R, a0, a1, col = '#3f6b3a', w = 0.22, h = 0.27) {
+  const T = B.T, K = B.K, seg = Math.max(6, Math.round((a1 - a0) * R * (B.low ? 6 : 12)));
+  const g = new T.TorusGeometry(R, w / 2, B.low ? 5 : 8, seg, a1 - a0);
+  g.rotateX(-Math.PI / 2);
+  B.p('leaf', g, col, cx, h / 2, cz, 1, h / w, 1, 0, -a1, 0, { w: 0.03, vy: [0.72, 1.06] });
+  for (const a of [a0, a1]) B.p('leaf', K.SPH, col, cx + Math.cos(a) * R, h / 2, cz + Math.sin(a) * R, w / 2, h / 2, w / 2, 0, 0, 0, { w: 0.03, vy: [0.72, 1.06] });
+}
+// flower cushions planted in a ring sector, two loose rows
+function ringFlowers(B, cx, cz, r0, r1, a0, a1, n, cols, seed) {
+  const r = rng(seed), K = B.K, T = B.T;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + ((i + 0.5) / n) * (a1 - a0) + (r() - 0.5) * 0.08, d = (i % 2 ? r0 + 0.08 : r1 - 0.08) + (r() - 0.5) * 0.1;
+    const x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, s = 0.95 + r() * 0.45, col = cols[(i >> 1) % cols.length];
+    blob(B, x, 0.075 * s, z, 0.14 * s, 0.085 * s, 0.14 * s, vary(T, i % 3 ? '#5b8f45' : '#4f8240', r, 0.1), 0.12, r() * 6, K.ICO0);
+    if (K.CARDS) B.p('flowercard', K.CARDS[i % K.CARDS.length], vary(T, col, r, 0.05), x, 0.155 * s, z, 0.115 * s, 0.06 * s, 0.115 * s, 0, r() * 6, 0, { w: 0.2, wy: 1, vy: [0.92, 1.12] });
+  }
+}
 function topiary(B, x, z, s = 1, ball = false) {
   const K = B.K;
   B.p('marble', K.cyl(1, 0.8, 8), '#e2dccf', x, 0.14 * s, z, 0.24 * s, 0.28 * s, 0.24 * s);
@@ -2550,6 +2568,7 @@ function buildYuanming(B) {
   const shellPts = []; { const n = low ? 40 : 72; for (let i = 0; i <= n; i++) { const th = (i / n) * Math.PI, r = shellR(th); shellPts.push([SHELL.x + Math.cos(th) * r, SHELL.z + Math.sin(th) * r]); } }
   const LAKE = { x: -8.6, z: 9.95, a: 5.8, b: 1.55 };
   const PAR = { x0: -1.85, x1: 0.8, z0: -6.2, z1: 1.7 };
+  const PT = { x: 9.7, z: 8.7, r: 1.85, hw: 0.19 }; // round parterre on the south-east lawn (hw: half width of its walks)
 
   // ================= 地面 =================
   const G = groundPainter(B, { pad: 1.6, seed: 5150, base: '#8ea35d' });
@@ -2558,6 +2577,19 @@ function buildYuanming(B) {
   // 东南草坪：修剪过的条纹
   G.grass({ rect: [3.4, 4.7, G.X1, G.Z1] }, { col: '#98b367', flowers: 0.12, n: 0.6 });
   G.clip({ rect: [3.4, 4.7, G.X1, G.Z1] }, () => { for (let k = -12; k < 24; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,215,0.075)' : 'rgba(40,70,25,0.06)'; g.beginPath(); g.moveTo(G.X(3.4 + k * 0.9), G.Z(4.7)); g.lineTo(G.X(4.3 + k * 0.9), G.Z(4.7)); g.lineTo(G.X(4.3 + k * 0.9 + 4), G.Z(G.Z1)); g.lineTo(G.X(3.4 + k * 0.9 + 4), G.Z(G.Z1)); g.fill(); } });
+  // round parterre on the lawn: a gravel disc, soil for its four quarter beds
+  {
+    const { x: px, z: pz, r: pr } = PT, s = { ell: [px, pz, pr + 0.45, pr + 0.45] };
+    G.clip(s, () => {
+      G.fill(s, '#d9ccae');
+      for (let i = 0; i < (low ? 900 : 2400); i++) { const a = G.r() * Math.PI * 2, d = Math.sqrt(G.r()) * (pr + 0.45); g.fillStyle = i % 2 ? 'rgba(120,100,70,0.22)' : 'rgba(255,248,230,0.35)'; g.beginPath(); g.arc(G.X(px + Math.cos(a) * d), G.Z(pz + Math.sin(a) * d), G.U(0.012 + G.r() * 0.02), 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#5d4a35'; g.beginPath(); g.arc(G.X(px), G.Z(pz), G.U(pr - 0.05), 0, Math.PI * 2); g.arc(G.X(px), G.Z(pz), G.U(0.66), Math.PI * 2, 0, true); g.fill();
+      for (let i = 0; i < (low ? 300 : 800); i++) { const a = G.r() * Math.PI * 2, d = 0.66 + G.r() * (pr - 0.71); g.fillStyle = i % 2 ? 'rgba(70,110,52,0.85)' : 'rgba(40,30,20,0.35)'; g.beginPath(); g.arc(G.X(px + Math.cos(a) * d), G.Z(pz + Math.sin(a) * d), G.U(0.03 + G.r() * 0.05), 0, Math.PI * 2); g.fill(); }
+      // the four walks across the beds, gravel again
+      g.fillStyle = '#d9ccae'; g.fillRect(G.X(px - PT.hw), G.Z(pz - pr), G.U(PT.hw * 2), G.U(pr * 2)); g.fillRect(G.X(px - pr), G.Z(pz - PT.hw), G.U(pr * 2), G.U(PT.hw * 2));
+    });
+    g.strokeStyle = 'rgba(60,80,40,0.28)'; g.lineWidth = G.U(0.05); g.beginPath(); g.arc(G.X(px), G.Z(pz), G.U(pr + 0.45), 0, Math.PI * 2); g.stroke();
+  }
   // 东半：楼前石板广场（水法、机房前）
   G.bricks({ rect: [0.9, -8.4, 13.0, -1.35] }, { size: 0.72, col: '#ddd5c3', v: 0.05, stagger: false });
   g.strokeStyle = 'rgba(150,120,80,0.35)'; g.lineWidth = G.U(0.08); g.strokeRect(G.X(1.0), G.Z(-8.3), G.U(11.9), G.U(6.85));
@@ -2661,13 +2693,40 @@ function buildYuanming(B) {
   banquetTerrace(B);
 
   // ================= 草坪、花木、湖 =================
+  // marble garden benches: seat with a rounded lip, scroll-console legs, a railed back with small balusters
   for (const [x, z, ry] of [[5.6, 8.8, 0], [12.6, 8.4, -0.3]]) {
     B.at(x, 0, z, ry, () => {
-      B.p('marble', K.BOX, '#ece6da', 0, 0.36, 0, 1.2, 0.06, 0.38);
-      for (const sx of [-0.45, 0.45]) B.p('marble', K.BOX, '#ddd5c6', sx, 0.17, 0, 0.14, 0.34, 0.3);
-      B.p('marble', K.BOX, '#e8e2d6', 0, 0.62, -0.17, 1.2, 0.36, 0.06);
+      B.p('marble', K.BOX, '#ece6da', 0, 0.37, 0.0, 1.2, 0.06, 0.38);
+      B.p('marble', K.cyl(1, 1, 10), '#f1ebe1', 0, 0.37, 0.19, 0.034, 1.2, 0.034, 0, 0, Math.PI / 2);
+      for (const sx of [-0.46, 0.46]) {
+        B.p('marble', K.BOX, '#d8d0c1', sx, 0.025, 0.0, 0.17, 0.05, 0.36);
+        B.p('marble', K.BOX, '#ddd5c6', sx, 0.19, -0.04, 0.11, 0.3, 0.2);
+        B.p('marble', K.cyl(1, 1, 10), '#e6dfd2', sx, 0.27, 0.09, 0.065, 0.13, 0.065, 0, 0, Math.PI / 2);
+        B.p('marble', K.cyl(1, 1, 10), '#e6dfd2', sx, 0.1, 0.1, 0.048, 0.13, 0.048, 0, 0, Math.PI / 2);
+      }
+      B.p('marble', K.BOX, '#e8e2d6', 0, 0.44, -0.16, 1.2, 0.05, 0.07);
+      B.p('marble', K.BOX, '#efe9de', 0, 0.8, -0.165, 1.28, 0.07, 0.1);
+      for (const sx of [-0.6, 0.6]) B.p('marble', K.BOX, '#e4ddd0', sx, 0.6, -0.165, 0.08, 0.42, 0.08);
+      const balu = kgeo(B, 'BALU');
+      for (let i = 0; i < 6; i++) B.p('marble', balu, '#ece6da', -0.45 + i * 0.18, 0.465, -0.165, 0.075, 0.3, 0.075);
       B.block(-0.62, -0.22, 0.62, 0.2);
     });
+  }
+  // round parterre: arcs of low clipped box hedge round four flower beds, an urn on a plinth in the middle
+  {
+    const { x: px, z: pz, r: pr, hw } = PT, R1 = pr - 0.12, R0 = 0.74;
+    B.nocast = true;
+    for (let k = 0; k < 4; k++) {
+      const q0 = k * Math.PI / 2, q1 = q0 + Math.PI / 2;
+      hedgeArc(B, px, pz, R1, q0 + (hw + 0.13) / R1, q1 - (hw + 0.13) / R1);
+      hedgeArc(B, px, pz, R0, q0 + (hw + 0.13) / R0, q1 - (hw + 0.13) / R0);
+      ringFlowers(B, px, pz, R0 + 0.22, R1 - 0.22, q0 + (hw + 0.16) / 1.15, q1 - (hw + 0.16) / 1.15, low ? 6 : 11, k % 2 ? ['#f6efe0', '#c66fb0', '#f3e070'] : ['#f2c43c', '#e88a3a', '#f6efe0'], 6100 + k * 7);
+    }
+    B.p('marble', K.cyl(1, 1.06, low ? 10 : 16), '#e7e1d5', px, 0.07, pz, 0.36, 0.14, 0.36);
+    urn(B, px, pz, 1.05, 0.14, '#d9473a');
+    B.nocast = false;
+    B.bloom(px, pz, pr, 0.2);
+    B.circ(px, pz, pr + 0.05);
   }
   for (const [x, z] of [[5.0, 7.6], [12.4, 7.0]]) lampPole(B, x, z, 0, 2.0, Math.PI);
   for (const [x, z, b] of [[4.2, 6.2, 1], [13.6, 6.4, 1], [6.4, 10.2, 0], [11.2, 10.6, 0]]) topiary(B, x, z, 0.95, !!b);
@@ -2679,8 +2738,8 @@ function buildYuanming(B) {
   });
   for (const [x, z, s] of [[-0.6, -11.1, 1.15], [11.0, -11.3, 1.0], [13.8, -10.7, 1.15], [-11.4, -11.3, 1.05], [-6.4, -11.2, 1.1]]) pine(B, x, z, s);
   for (const [x, z, s] of [[15.0, -8.0, 1.0], [14.4, 2.4, 1.05], [13.9, 10.4, 1.0]]) ginkgo(B, x, z, s);
-  for (const [x, z, s] of [[14.0, -5.0, 1.0], [15.1, 5.6, 0.95], [8.0, 11.2, 1.05], [-0.7, 8.6, 0.95], [1.8, 11.0, 0.9]]) maple(B, x, z, s);
-  for (const [x, z, s] of [[14.7, -1.4, 0.95], [4.6, 10.9, 1.0], [10.9, 11.4, 0.95], [1.9, 7.6, 0.85], [-15.3, 8.0, 0.9]]) osmanthus(B, x, z, s);
+  for (const [x, z, s] of [[14.0, -5.0, 1.0], [15.1, 5.6, 0.95], [6.9, 11.3, 1.05], [-0.7, 8.6, 0.95], [1.8, 11.0, 0.9]]) maple(B, x, z, s);
+  for (const [x, z, s] of [[14.7, -1.4, 0.95], [4.6, 10.9, 1.0], [12.2, 11.4, 0.95], [1.9, 7.6, 0.85], [-15.3, 8.0, 0.9]]) osmanthus(B, x, z, s);
   // 湖：岸石、残荷、垂柳
   waterMesh(B, { kind: 'ellipse', x: LAKE.x, z: LAKE.z, a: LAKE.a + 0.05, b: LAKE.b + 0.05 });
   B.ell(LAKE.x, LAKE.z, LAKE.a, LAKE.b, MARGIN, B.hard);
