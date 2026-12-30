@@ -722,6 +722,10 @@ float chGold = 0.0;
 #ifdef CH_FACE
 varying vec3 vHT;
 float chHair = 0.0, chHu = 0.0, chHv = 0.0; // 头发：u 绕头一圈 0–1，v 从头顶往下
+// Hair locks: L counts locks from the front parting (0) to the back (13 per side, mirrored), with a gentle S-wave;
+// chLD is the slope of each lock's rounded cross-section, used to bend the normal (see normal_fragment_maps)
+float chLD = 0.0, chLx = 0.0, chLy = 0.0;
+float chLock(vec2 hu) { float c = abs(hu.x - 2.5) * 2.0; return c * 13.0 - 5.0 * hu.y + 0.3 * sin(3.1416 * c) * sin(9.0 * c + 7.0 * hu.y); } // -5v: locks sweep back from the parting
 #else
 // 衣褶：袍身（u 0–0.75）和袖子（右上角）上按 u 绕一圈起伏的竖褶，越近下摆、袖口越深；用表面梯度扰动法线，不加顶点
 float chDss(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (e1 - e0); } // smoothstep 的导数
@@ -761,9 +765,14 @@ if (vOl > 0.5) {
     vec4 chT = texture2D(map, (clamp(vMapUv, 0.004, 0.996) + vec2(uFace.x, 3.0 - uFace.y)) * vec2(0.2, 0.25)); // 一格脸图：眼睛列 × 嘴行
     chT.a *= step(vMapUv.x, 1.5);
     diffuseColor.rgb *= mix(vec3(vColor), chT.rgb, chT.a);
+    float chL = chLock(vMapUv); chLx = dFdx(chL); chLy = dFdy(chL); // derivatives taken outside the branch
     if (vMapUv.x > 1.5 && vMapUv.x < 3.5) { // 头发（uv 记在 2–3）：一丝一丝的明暗，远了自动淡掉免得闪
       chHair = 1.0; chHu = vMapUv.x - 2.0; chHv = vMapUv.y;
       float hk = smoothstep(0.03, 0.2, chHv);
+      { float f = fract(chL), pk = 4.0 * f * (1.0 - f);
+        float lk = smoothstep(0.07, 0.22, chHv) * (1.0 - smoothstep(0.2, 0.5, fwidth(chL))) * smoothstep(0.02, 0.09, abs(chHu - 0.5) * 2.0); // none at the crown or on the parting; fade when tiny on screen
+        diffuseColor.rgb *= 1.0 - lk * 0.22 * pow(1.0 - pk, 4.0); // dark groove between locks
+        chLD = lk * 0.032 * (1.0 - 2.0 * f) * sin(3.1416 * chHv); }
       float ha = chHu * 34.0 + 0.3 * sin(chHu * 31.416) + chHv * 0.8, hb = chHu * 91.0 + 0.6 * sin(chHu * 81.68 + 1.3);
       float fa = 1.0 - smoothstep(0.18, 0.42, fwidth(ha)), fb = 1.0 - smoothstep(0.18, 0.42, fwidth(hb));
       diffuseColor.rgb *= 1.0 - hk * (0.12 * fa * (0.5 - 0.5 * sin(ha * 6.2832)) + 0.06 * fb * (0.5 - 0.5 * sin(hb * 6.2832)));
@@ -801,6 +810,14 @@ if (vOl > 0.5) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #if defined(USE_MAP) && !defined(CH_FACE)
 normal = chFold(normal, vMapUv);
+#endif
+#if defined(USE_MAP) && defined(CH_FACE)
+{ vec3 p = -vViewPosition, dpx = dFdx(p), dpy = dFdy(p); // bend the normal across each hair lock (surface gradient)
+  if (chLD != 0.0 && abs(chLx) < 2.0 && abs(chLy) < 2.0) {
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx);
+    float det = dot(dpx, r1);
+    if (abs(det) > 1e-12) normal = normalize(normal - (chLD * chLx * r1 + chLD * chLy * r2) / det);
+  } }
 #endif`)
       .replace('#include <opaque_fragment>', `{ float chNv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   outgoingLight += uRim * pow(1.0 - chNv, 3.0) * (1.0 - 0.5 * chGold);
@@ -1573,10 +1590,12 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const thrAt = Array.isArray(H[0])
         ? ph => { let k = 1; while (k < H.length - 1 && H[k][0] < ph) k++; const [p0, t0] = H[k - 1], [p1, t1] = H[k]; return t0 + (t1 - t0) * sm(p0, p1, ph); }
         : ph => (ph < 0.5 ? H[0] + (H[1] - H[0]) * sm(0, 0.5, ph) : ph < 0.75 ? H[1] + (H[2] - H[1]) * sm(0.5, 0.75, ph) : H[2] + (H[3] - H[2]) * sm(0.75, 1, ph));
-      const nu = seg(style === 'bang' ? 96 : 40, style === 'bang' ? 40 : 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
+      // Lock tips: the hairline rises a little at each groove between the locks the shader draws (chLock, same formula), so the edge reads as pointed locks
+      const tips = style === 'qing', nu = tips ? (quality === 'high' ? 156 : 78) : seg(style === 'bang' ? 96 : 40, style === 'bang' ? 40 : 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
+      const tipCut = ph => { const v = Math.acos(Math.max(-1, Math.min(1, thrAt(ph)))) / Math.PI, L = ph * 13 - 5 * v + 0.3 * Math.sin(Math.PI * ph) * Math.sin(9 * ph + 7 * v), f = L - Math.floor(L); return 0.07 * sm(0.3, 0.55, ph) * (1 - 4 * f * (1 - f)) ** 2; }; // smooth combed hairline in front, tips from the ears back
       for (let j = 0; j <= nv + 1; j++) for (let i = 0; i <= nu; i++) { // 多出的最后一圈：沿发际线直直插进头皮，交线干净
         const a = -Math.PI + (i / nu) * Math.PI * 2, ph = Math.abs(a) / Math.PI; // 接缝在脑后；ph 0 前额 → 1 后颈
-        const cut = style === 'bang' && ph < 0.26 ? 0.07 * (0.5 + 0.5 * Math.cos(a * 11)) ** 3 * (1 - ph / 0.26) : 0; // 刘海分成几束，束间往上收
+        const cut = style === 'bang' && ph < 0.26 ? 0.07 * (0.5 + 0.5 * Math.cos(a * 11)) ** 3 * (1 - ph / 0.26) : tips ? tipCut(ph) : 0; // 刘海分成几束，束间往上收
         const v = Math.min(1, j / nv), th = Math.acos(Math.max(-0.97, Math.min(0.97, thrAt(ph) + cut))) * v; // 头顶 → 发际线
         const r = (j > nv ? 0.95 : 1.06 - 0.025 * sm(0.75, 1, v)) * R;
         const dx = Math.sin(th) * Math.sin(a), dy = Math.cos(th), dz = Math.sin(th) * Math.cos(a);
@@ -1860,7 +1879,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
 
     // ===== 头 =====
     H.push({ g: headG(), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: skin, pbr: PBR.skin, uv: 'face' });
-    if (K.hair !== 'girl' && K.hair !== 'curls') for (const sd of [-1, 1]) H.push({ g: sphG(10, 8), m: xf(sd * R * 0.97, hc - 0.012, -0.012, 0, 0, 0, 0.026, 0.044, 0.028), col: skin, pbr: PBR.skin, ol: false });
+    if (K.hair !== 'girl' && K.hair !== 'curls') for (const sd of [-1, 1]) { // ears: a thin outlined disc turned a little forward, with a darker hollow, so they read from the front
+      const em = xf(sd * (R * 0.97 + 0.006), hc - 0.02, -0.01, 0, -sd * 0.55, sd * 0.12);
+      H.push({ g: sphG(12, 10), m: em.clone().multiply(xf(0, 0, 0, 0, 0, 0, 0.016, 0.05, 0.036)), col: skin, pbr: PBR.skin, olc: mixHex(skin, '#7a3a2a', 0.55) });
+      H.push({ g: sphG(10, 8), m: em.clone().multiply(xf(sd * 0.009, -0.004, 0.002, 0, 0, 0, 0.007, 0.032, 0.021)), col: mixHex(skin, '#c0705a', 0.35), pbr: PBR.skin, ol: false });
+    }
     const hc0 = hairCol(hair);
     if (K.hair !== 'none') H.push({ g: hairG(K.hair || 'qing', 1), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: hc0, pbr: PBR.hair, uv: 'hair', olc: hslHex(hsl(hair).h, 0.3, 0.06) });
     const TOP = hc + R * 0.95;
