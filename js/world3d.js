@@ -4,7 +4,8 @@
 // 只管画面与操作，剧情、战斗规则都在别处。
 import { MAPS, spotXZ } from './maps.js';
 
-const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.187.0/+esm';
+// three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
+const THREE_URL = 'three';
 let THREE = null;
 export function loadThree() {
   if (!THREE) THREE = import(THREE_URL).then(m => (THREE = m));
@@ -277,6 +278,9 @@ void main() {
   const poolMat = new T.MeshBasicMaterial({ map: haloTex, color: '#ff9a4a', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
   glowMat.visible = poolMat.visible = false;
   const poolGeo = new T.PlaneGeometry(1.8, 1.8).rotateX(-Math.PI / 2);
+  // 健忘鬼身边绕着飞的三点鬼火、脚下一圈青光（所有鬼共用材质）
+  const wispMat = new T.SpriteMaterial({ map: haloTex, color: '#6fc8ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 1, fog: false });
+  const ghostPoolMat = new T.MeshBasicMaterial({ map: haloTex, color: '#6fb4ff', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.3 });
   function addGlows(parent, list, gy = groundY) {
     for (const g of list) {
       const [x, y, z] = Array.isArray(g) ? g : [g.x, g.y, g.z];
@@ -530,7 +534,28 @@ float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75)
   for (let i = 0; i < PN; i++) { petalPos.set([(Math.random() - 0.5) * 34, Math.random() * 10, (Math.random() - 0.5) * 28], i * 3); petalSeed[i] = Math.random() * 10; }
   const petalGeo = new T.BufferGeometry();
   petalGeo.setAttribute('position', new T.BufferAttribute(petalPos, 3));
+  petalGeo.setAttribute('seed', new T.BufferAttribute(petalSeed, 1));
   const petalMat = new T.PointsMaterial({ map: flake('petal'), color: '#ffb7c8', size: 0.2, transparent: true, depthWrite: false, opacity: 0.9 });
+  // 花瓣、落叶在空中打旋：每片自己的转速，转着转着翻面（压扁 + 背光那面暗一点），大小也不一；雪和萤火不翻
+  const petalU = { uT: { value: 0 }, uTumble: { value: 1 } };
+  petalMat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, petalU);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float seed; uniform float uT; varying float vRot, vTum;')
+      .replace('#include <logdepthbuf_vertex>', `gl_PointSize *= 0.7 + 0.6 * fract(seed * 13.17);
+  float sp = (0.7 + fract(seed * 3.71) * 1.4) * (fract(seed * 5.3) > 0.5 ? 1.0 : -1.0);
+  vRot = seed * 6.283 + uT * sp; vTum = cos(uT * (1.2 + fract(seed * 7.13) * 1.8) + seed * 4.0);
+  #include <logdepthbuf_vertex>`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTumble; varying float vRot, vTum;')
+      .replace('#include <map_particle_fragment>', `vec2 pc = gl_PointCoord - 0.5; float cr = cos(vRot), sr = sin(vRot);
+  pc = vec2(cr * pc.x - sr * pc.y, sr * pc.x + cr * pc.y);
+  pc.x /= mix(1.0, max(abs(vTum), 0.14), uTumble); pc += 0.5;
+  if (pc.x < 0.0 || pc.x > 1.0 || pc.y < 0.0 || pc.y > 1.0) discard;
+  diffuseColor *= texture2D(map, vec2(pc.x, 1.0 - pc.y));
+  diffuseColor.rgb *= mix(1.0, 0.8 + 0.28 * vTum, uTumble);`);
+  };
+  petalMat.customProgramCacheKey = () => 'petal-tumble';
   petalGeo.setDrawRange(0, quality === 'high' ? PN : 70);
   const petals = new T.Points(petalGeo, petalMat);
   petals.frustumCulled = false;
@@ -562,7 +587,8 @@ float chBayer2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75)
   // 动作：手臂、脚、下摆、流苏在顶点着色器里按每人一组 uniform 摆动；头单独一块网格，点头、歪头靠它。
   // =====================================================================
   const seg = (n, min = 6) => Math.max(min, Math.round(n * (quality === 'high' ? 0.8 : 0.5))); // 人物细分随档位（平滑法线兜底，轮廓靠描边壳）
-  const G_U = { uGold: { value: new T.Color('#f0c25a') }, uRim: { value: new T.Color(0.2, 0.17, 0.15) }, uOlK: { value: 1 }, uGlowK: { value: 1 } };
+  // uHairL / uHairC：太阳在镜头空间里的方向和光色（头发高光用，每帧更新一次，所有人共用）
+  const G_U = { uGold: { value: new T.Color('#f0c25a') }, uRim: { value: new T.Color(0.2, 0.17, 0.15) }, uOlK: { value: 1 }, uGlowK: { value: 1 }, uHairL: { value: new T.Vector3(0, 1, 0) }, uHairC: { value: new T.Color(0, 0, 0) } };
   const CH_V_DECL = `
 attribute vec3 c2;
 attribute vec4 pbr;
@@ -578,6 +604,9 @@ uniform vec2 uFace; // 脸图帧：眼睛列、嘴行
 varying vec3 vC2;
 varying vec4 vPbr;
 varying float vOl;
+#ifdef CH_FACE
+varying vec3 vHT; // 发丝走向（从头顶往下），镜头空间
+#endif
 #endif
 vec3 chRot(vec3 q, float sd, vec2 a) {
   float cb = cos(a.x), sb = sin(a.x);
@@ -592,6 +621,9 @@ vec3 chRot(vec3 q, float sd, vec2 a) {
 #ifndef CH_DEPTH
 if (rig.w > 0.5) { vec4 chMv = modelViewMatrix * vec4(position, 1.0); transformed += normalize(sn) * uSh.w * clamp(-chMv.z / 11.0, 0.6, 2.2); }
 vC2 = c2; vPbr = pbr; vOl = rig.w;
+#ifdef CH_FACE
+vHT = normalMatrix * (vec3(0.0, 1.0, 0.0) - objectNormal * objectNormal.y);
+#endif
 #else
 if (rig.w > 0.5) transformed = vec3(0.0); // 投影里不要描边壳
 #endif
@@ -605,10 +637,39 @@ transformed += uTas * rig.z;`;
 varying vec3 vC2;
 varying vec4 vPbr;
 varying float vOl;
-uniform vec3 uGold, uRim;
+uniform vec3 uGold, uRim, uHairL, uHairC;
 uniform float uOlK, uGlowK;
 uniform vec2 uFace;
-float chGold = 0.0;`;
+float chGold = 0.0;
+#ifdef CH_FACE
+varying vec3 vHT;
+float chHair = 0.0, chHu = 0.0, chHv = 0.0; // 头发：u 绕头一圈 0–1，v 从头顶往下
+#else
+// 衣褶：袍身（u 0–0.75）和袖子（右上角）上按 u 绕一圈起伏的竖褶，越近下摆、袖口越深；用表面梯度扰动法线，不加顶点
+float chDss(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (e1 - e0); } // smoothstep 的导数
+vec3 chFold(vec3 n, vec2 cu) {
+  vec2 gx = dFdx(cu), gy = dFdy(cu); // 导数放在分支前面取（分支里取导数不可靠）
+  vec3 p = -vViewPosition, dpx = dFdx(p), dpy = dFdy(p);
+  float fu, fv, nF, A, a, b, da, db;
+  if (cu.x < 0.75) {
+    fu = cu.x / 0.75; fv = cu.y; nF = 11.0; A = 0.0068; gx.x /= 0.75; gy.x /= 0.75;
+    a = smoothstep(0.22, 0.29, fv); da = chDss(0.22, 0.29, fv);
+    b = 1.0 - smoothstep(0.36, 0.7, fv); db = -chDss(0.36, 0.7, fv);
+  } else if (cu.y > 0.5) {
+    fu = (cu.x - 0.75) * 4.0; fv = (cu.y - 0.5) * 2.0; nF = 5.0; A = 0.0035; gx *= vec2(4.0, 2.0); gy *= vec2(4.0, 2.0);
+    a = smoothstep(0.18, 0.26, fv); da = chDss(0.18, 0.26, fv);
+    b = 1.0 - smoothstep(0.4, 0.85, fv); db = -chDss(0.4, 0.85, fv);
+  } else return n;
+  if (abs(gx.x) > 0.5 || abs(gy.x) > 0.5) return n; // 跨过接缝的那一圈像素不扰动
+  float w = a * b, dw = da * b + a * db;
+  float t = 6.2832 * 3.0 * fu, ph = 6.2832 * (nF * fu + 0.35 * sin(t));
+  float dhdu = A * w * cos(ph) * 6.2832 * (nF + 0.35 * 6.2832 * 3.0 * cos(t)), dhdv = A * sin(ph) * dw;
+  float dhx = dhdu * gx.x + dhdv * gx.y, dhy = dhdu * gy.x + dhdv * gy.y;
+  vec3 r1 = cross(dpy, n), r2 = cross(n, dpx);
+  float det = dot(dpx, r1);
+  return abs(det) > 1e-12 ? normalize(n - (dhx * r1 + dhy * r2) / det) : n;
+}
+#endif`;
   const CH_F_OUTLINE = `#include <clipping_planes_fragment>
 if (vOl > 0.5) {
   gl_FragColor = vec4(vec3(vColor) * uOlK, 1.0);
@@ -622,6 +683,13 @@ if (vOl > 0.5) {
     vec4 chT = texture2D(map, (clamp(vMapUv, 0.004, 0.996) + vec2(uFace.x, 3.0 - uFace.y)) * vec2(0.2, 0.25)); // 一格脸图：眼睛列 × 嘴行
     chT.a *= step(vMapUv.x, 1.5);
     diffuseColor.rgb *= mix(vec3(vColor), chT.rgb, chT.a);
+    if (vMapUv.x > 1.5 && vMapUv.x < 3.5) { // 头发（uv 记在 2–3）：一丝一丝的明暗，远了自动淡掉免得闪
+      chHair = 1.0; chHu = vMapUv.x - 2.0; chHv = vMapUv.y;
+      float hk = smoothstep(0.03, 0.2, chHv);
+      float ha = chHu * 34.0 + 0.3 * sin(chHu * 31.416) + chHv * 0.8, hb = chHu * 91.0 + 0.6 * sin(chHu * 81.68 + 1.3);
+      float fa = 1.0 - smoothstep(0.18, 0.42, fwidth(ha)), fb = 1.0 - smoothstep(0.18, 0.42, fwidth(hb));
+      diffuseColor.rgb *= 1.0 - hk * (0.12 * fa * (0.5 - 0.5 * sin(ha * 6.2832)) + 0.06 * fb * (0.5 - 0.5 * sin(hb * 6.2832)));
+    }
   #else
     vec4 chT = texture2D(map, vMapUv);
     vec3 chC = vec3(vColor) * (0.6 + 0.5 * chT.b);
@@ -647,9 +715,29 @@ if (vOl > 0.5) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(vPbr.x, 0.3, chGold);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = mix(vPbr.y, 0.85, chGold);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_SHEEN\nmaterial.sheenColor *= vPbr.z * (1.0 - chGold) * mix(vec3(1.0), diffuseColor.rgb, 0.6);\n#endif')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+#if defined(USE_MAP) && !defined(CH_FACE)
+normal = chFold(normal, vMapUv);
+#endif`)
       .replace('#include <opaque_fragment>', `{ float chNv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   outgoingLight += uRim * pow(1.0 - chNv, 3.0) * (1.0 - 0.5 * chGold);
-  outgoingLight += diffuseColor.rgb * vPbr.w * uGlowK; }
+  outgoingLight += diffuseColor.rgb * vPbr.w * uGlowK;
+  if (vPbr.w > 0.4) outgoingLight += vec3(0.4, 0.72, 1.0) * pow(1.0 - chNv, 2.0) * 1.25 * uGlowK; } // 鬼：边缘一圈青光
+#ifdef CH_FACE
+if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kajiya-Kay），是一圈随光和视角移动、边缘带一排小齿的「天使环」
+  vec3 chV = normalize(vViewPosition), chTn = vHT - normal * dot(vHT, normal);
+  float chTl = length(chTn);
+  if (chTl > 1e-4) {
+    vec3 chHh = normalize(uHairL + chV);
+    float jag = 0.035 * abs(fract(chHu * 23.0) * 2.0 - 1.0) + 0.012 * sin(chHu * 383.3 + 2.0); // 边缘的小齿
+    float d = abs(dot(chTn / chTl, chHh) - 0.04 + jag);
+    float band = 1.0 - smoothstep(0.045, 0.075, d), soft = 1.0 - smoothstep(0.0, 0.3, d);
+    float lit = smoothstep(-0.1, 0.45, dot(normal, uHairL)) * smoothstep(0.06, 0.2, chHv);
+    vec3 ringC = mix(diffuseColor.rgb * 3.0 + 0.12, vec3(0.86, 0.9, 1.0), 0.5);
+    outgoingLight += ringC * uHairC * lit * (band * 0.075 + soft * 0.012);
+  }
+}
+#endif
 #include <opaque_fragment>`);
   }
   function charMat(U, tex, face) {
@@ -670,9 +758,9 @@ if (vOl > 0.5) {
   // 每个零件：{ g 几何, m 矩阵, col 颜色（或按顶点算颜色的函数）, c2 镶边色, pbr, arm（±1 左右臂 / ±2 左右脚）,
   //             hem [不摆的高度, 摆满的高度], tas [挂点高度, 长度]（流苏权重）, uv 'body'|'slv'|'face'|'raw'|空, ol 描边, olc 描边色 }
   const PBR = {
-    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.6, 0, 0.1, 0.14], hair: [0.36, 0, 0.35, 0],
+    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.6, 0, 0.1, 0.14], hair: [0.52, 0, 0.3, 0],
     gold: [0.28, 0.92, 0, 0], silver: [0.26, 0.9, 0, 0], pearl: [0.2, 0.06, 0.6, 0.06], jewel: [0.12, 0.1, 0, 0.08], enamel: [0.24, 0.2, 0, 0.03],
-    leather: [0.5, 0, 0.2, 0], felt: [0.9, 0, 0.55, 0], fur: [0.95, 0, 1, 0], straw: [0.82, 0, 0.2, 0], wood: [0.72, 0, 0, 0], ghost: [0.42, 0, 0.4, 0.55], lace: [0.7, 0, 0.5, 0.04],
+    leather: [0.5, 0, 0.2, 0], felt: [0.9, 0, 0.55, 0], fur: [0.95, 0, 1, 0], straw: [0.82, 0, 0.2, 0], wood: [0.72, 0, 0, 0], ghost: [0.42, 0, 0.4, 0.42], lace: [0.7, 0, 0.5, 0.04],
   };
   const PLAIN_UV = [0.875, 0.25];
   const ID4 = new T.Matrix4();
@@ -717,6 +805,9 @@ if (vOl > 0.5) {
           const l = Math.hypot(lx, ly, lz) || 1, dx = lx / l, dy = ly / l, dz = lz / l;
           u0 = 0.5 + (dx * 0.5) / FW; v0 = 0.5 + ((dy - FY) * 0.5) / FH;
           if (dz <= 0.05) u0 += 4; // 背面：片元里 u > 1.5 一律不贴脸
+        } else if (p.uv === 'hair') { // 头发：u 用网格自己的一圈（2–3，脸图不贴），v 是离头顶的角度
+          const l = Math.hypot(lx, ly, lz) || 1;
+          u0 = 2 + uva.getX(i); v0 = Math.acos(Math.max(-1, Math.min(1, ly / l))) / Math.PI;
         } else if (p.uv === 'none') { u0 = 0.02; v0 = 0.02; }
         UV[k * 2] = u0; UV[k * 2 + 1] = v0;
         const cv = cf ? cf(lx, ly, lz, v) : cc;
@@ -787,6 +878,21 @@ if (vOl > 0.5) {
       return new T.LatheGeometry(sp, seg(segs, 12), Math.PI, Math.PI * 2);
     });
   }
+  // 袍身：车削体的下摆加一圈竖褶，和着色器里画的衣褶同一相位（只有高档起伏轮廓，低档只靠着色）
+  function robeG(prof, n) {
+    if (quality !== 'high') return latheG(prof, 32, n);
+    return cached(`r${n}|${prof.join(';')}`, () => {
+      const g = latheG(prof, 64, n).clone(), p = g.attributes.position, uv = g.attributes.uv;
+      const ss = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+      for (let i = 0; i < p.count; i++) {
+        const u = uv.getX(i), v = uv.getY(i), w = ss(0.22, 0.29, v) * (1 - ss(0.36, 0.7, v)), x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z);
+        if (w <= 0 || r < 1e-3) continue;
+        const k = 1 + (0.0075 * w * Math.sin(2 * Math.PI * (11 * u + 0.35 * Math.sin(2 * Math.PI * 3 * u)))) / r;
+        p.setX(i, x * k); p.setZ(i, z * k);
+      }
+      return g;
+    });
+  }
   // 按函数生成网格面（u、v ∈ [0,1]），two：正反两面都要
   function gridG(nu, nv, fn, two = false) {
     nu = seg(nu, 4); nv = Math.max(2, nv);
@@ -804,6 +910,13 @@ if (vOl > 0.5) {
     g.computeVertexNormals();
     if (two) { const g2 = g.toNonIndexed(); g2.computeVertexNormals(); return g2; }
     return g;
+  }
+  // 同一位置的顶点（车削体的接缝）法线取平均，免得接缝处一道折线
+  function weldNormals(g) {
+    const p = g.attributes.position, n = g.attributes.normal, acc = new Map();
+    const key = i => `${Math.round(p.getX(i) * 1e4)},${Math.round(p.getY(i) * 1e4)},${Math.round(p.getZ(i) * 1e4)}`;
+    for (let i = 0; i < p.count; i++) { const k = key(i); const a = acc.get(k) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); acc.set(k, a); }
+    for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
   }
   // 粗细渐变的管子（凤尾、辫梢）
   function taperG(pts, r0, r1, ts = 10, rs = 6) {
@@ -1034,7 +1147,7 @@ if (vOl > 0.5) {
     west_w: { ew: 0.176, eh: 0.262, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
     west_m: { ew: 0.136, eh: 0.188, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 0.85, flick: 0, brow: '#8a7a68', bw: 1.4, blush: 0.16, mouth: '#9a5048' },
     child: { ew: 0.19, eh: 0.282, iris: ['#13243c', '#3d76b8', '#a6d4f4'], lash: '#3a2818', lw: 0.85, flick: 0.5, brow: '#c89a50', bw: 0.8, blush: 0.62, mouth: '#c0505a', freckles: 1 },
-    ghost: { ghost: 1, ew: 0.13, eh: 0.2, blush: 0.75, mouth: '#4a3a5a' },
+    ghost: { ghost: 1, ew: 0.23, eh: 0.36, ex: 0.2, ey: 0.56, by: 0.41, bx: 0.31, my: 0.36, blush: 0.85, mouth: '#4a3a5a' },
     dummy: { dummy: 1, ew: 0.1, eh: 0.1, blush: 0, mouth: '#3a2416' },
   };
   const faceCache = new Map();
@@ -1044,7 +1157,7 @@ if (vOl > 0.5) {
     g.lineCap = g.lineJoin = 'round';
     // 腮红、雀斑、细纹、鼻尖
     if (P.blush > 0) for (const sx of [-1, 1]) {
-      const cx = U(0.5 + sx * 0.27), cy = V(0.335), gr = g.createRadialGradient(cx, cy, 1, cx, cy, 22);
+      const cx = U(0.5 + sx * (P.bx || 0.27)), cy = V(P.by || 0.335), gr = g.createRadialGradient(cx, cy, 1, cx, cy, 22);
       gr.addColorStop(0, `rgba(246,116,128,${P.blush})`); gr.addColorStop(1, 'rgba(246,116,128,0)');
       g.fillStyle = gr; g.fillRect(cx - 24, cy - 24, 48, 48);
       if (P.ghost) continue;
@@ -1056,7 +1169,7 @@ if (vOl > 0.5) {
     if (!P.ghost && !P.dummy) { g.fillStyle = 'rgba(200,118,104,0.4)'; g.beginPath(); g.ellipse(U(0.5), V(0.36), 2.2, 1.6, 0, 0, 7); g.fill(); }
     // 眼睛
     for (const sx of [-1, 1]) {
-      const cx = U(0.5 + sx * 0.19), cy = V(0.47), w = P.ew * 128, h = P.eh * 96;
+      const cx = U(0.5 + sx * (P.ex || 0.19)), cy = V(P.ey || 0.47), w = P.ew * 128, h = P.eh * 96;
       const ix = cx - sx * w, ox = cx + sx * w;
       // 眉毛：睁眼时自然弯，闭紧时皱眉，瞪圆时扬起
       if (!P.ghost) {
@@ -1082,9 +1195,14 @@ if (vOl > 0.5) {
         continue;
       }
       const wide = eyes === 4, hh = h * (wide ? 1.12 : 1);
-      if (P.ghost) { // 小鬼：黑豆眼 + 一点高光
-        g.fillStyle = '#2b2440'; g.beginPath(); g.ellipse(cx, cy, w * (wide ? 0.62 : 0.5), hh * 0.72, 0, 0, 7); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.ellipse(cx - w * 0.15, cy - hh * 0.3, w * 0.2, hh * 0.2, 0, 0, 7); g.fill();
+      if (P.ghost) { // 小鬼：又大又亮的黑眼睛，眼底一抹青光，两点高光
+        const rx = w * (wide ? 0.66 : 0.56), ry = hh * (wide ? 0.84 : 0.76);
+        const eg = g.createLinearGradient(0, cy - ry, 0, cy + ry);
+        eg.addColorStop(0, '#1b1630'); eg.addColorStop(0.6, '#2d2a56'); eg.addColorStop(1, '#5a8cc4');
+        g.fillStyle = eg; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, 7); g.fill();
+        g.fillStyle = '#fff';
+        g.beginPath(); g.ellipse(cx - rx * 0.28, cy - ry * 0.36, rx * 0.38, ry * 0.3, -0.3, 0, 7); g.fill();
+        g.beginPath(); g.arc(cx + rx * 0.34, cy + ry * 0.32, Math.max(1.2, rx * 0.15), 0, 7); g.fill();
         continue;
       }
       // 眼白
@@ -1125,7 +1243,7 @@ if (vOl > 0.5) {
       g.globalAlpha = 1;
     }
     // 嘴
-    const mx = U(0.5), my = V(0.255), mw = 9;
+    const mx = U(0.5), my = V(P.my || 0.255), mw = 9;
     g.strokeStyle = P.mouth; g.fillStyle = P.mouth;
     if (mouth === 0) {
       if (P.lip) { g.fillStyle = P.lip; g.beginPath(); g.ellipse(mx, my + 1, 5.5, 3.2, 0, 0, 7); g.fill(); g.strokeStyle = 'rgba(90,20,30,0.6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(mx - 5, my + 0.5); g.quadraticCurveTo(mx, my + 2.5, mx + 5, my + 0.5); g.stroke(); }
@@ -1170,7 +1288,7 @@ if (vOl > 0.5) {
       const l = Math.hypot(x, y, z) || 1, dy = y / l, dx = x / l, dz = z / l;
       const ring = Math.exp(-(((dy - 0.5) / 0.08) ** 2)) * (0.55 + 0.45 * Math.sin(Math.atan2(dx, dz) * 14));
       const pt = dz > 0.15 && Math.abs(dx) < 0.035 && dy > 0.3 ? 1 : 0;
-      return [0, 1, 2].map(i => (c0[i] + (hi[i] - c0[i]) * ring * 0.8) * (1 - pt) + part[i] * pt);
+      return [0, 1, 2].map(i => (c0[i] + (hi[i] - c0[i]) * ring * 0.35) * (1 - pt) + part[i] * pt);
     };
   }
   // 发片：从头顶一直铺到发际线为止（发际线是网格的真实边缘，不是把球面压进头里，所以边缘是一条顺滑的弧线）
@@ -1265,17 +1383,40 @@ if (vOl > 0.5) {
       geoCache.set(key, r);
       return r;
     }
-    if (kind === 'ghost') { // 健忘鬼：泪滴身子、波浪下摆、两只小手、捧一卷错题
+    if (kind === 'ghost') { // 健忘鬼：落第书生变的。发光的软身子（上白下青），尾巴往后飘；歪戴一顶小乌纱，手里提着一张打满红叉的考卷
+      const top = lin('#f3f5ff'), low = lin(mixHex(col, '#86c4ff', 0.7));
+      const tint = (x, y) => { const k = Math.max(0, Math.min(1, (0.06 - y) / 0.5)); return [0, 1, 2].map(i => top[i] + (low[i] - top[i]) * k); };
       const prof = [[0.001, 0.98], [0.15, 0.95], [0.27, 0.82], [0.31, 0.64], [0.29, 0.45], [0.27, 0.3], [0.28, 0.2]].reverse();
-      const g = latheG(prof, 28, 20).clone();
+      const g = latheG(prof, 32, 20).clone();
       const pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i); if (y < 0.26) pos.setY(i, y + 0.035 * Math.sin(Math.atan2(x, z) * 6)); }
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), z = pos.getZ(i), y = pos.getY(i), k = Math.max(0, (0.5 - y) / 0.3);
+        if (y < 0.26) pos.setY(i, y + 0.04 * Math.sin(Math.atan2(x, z) * 5)); // 五个飘尖
+        pos.setZ(i, z - 0.13 * k * k); pos.setX(i, x + 0.035 * k * k); // 下半身往后、往一边飘
+      }
       g.computeVertexNormals();
-      H.push({ g, m: xf(0, -0.55, 0), col, pbr: PBR.ghost, uv: 'none', ol: false, tasW: 0 });
-      H.push({ g: sphG(24, 18), m: xf(0, 0.12, 0.012, 0, 0, 0, 0.292, 0.27, 0.27), col, pbr: PBR.ghost, uv: 'face', ol: false });
-      for (const sd of [-1, 1]) H.push({ g: sphG(10, 8), m: xf(sd * 0.3, -0.12, 0.05, 0, 0, 0, 0.065), col, pbr: PBR.ghost, arm: sd, ol: false });
-      H.push({ g: cylG(0.035, 0.035, 0.2, 12), m: xf(0.27, -0.14, 0.16, 0, 0, Math.PI / 2 - 0.4), col: '#e8d6a8', pbr: PBR.cotton, ol: false });
-      const r = finish(B, H, 0.55, null, 'ghost', [0.3, -0.12, 0.05]);
+      weldNormals(g);
+      g.translate(0, -0.67, 0); // 原点挪到头的中心：脸图按方向直接贴在身子上（以前单独一个脸球整个埋在身子里，看不见脸）
+      H.push({ g, m: xf(0, 0.12, 0), col: tint, pbr: PBR.ghost, uv: 'face', olc: '#45578f', tasW: 0 });
+      for (const sd of [-1, 1]) H.push({ g: sphG(10, 8), m: xf(sd * 0.3, -0.12, 0.06, 0, 0, sd * 0.4, 0.06, 0.075, 0.055), col: '#eef2ff', pbr: PBR.ghost, arm: sd, ol: false });
+      // 小乌纱：圆顶 + 后山 + 两只椭圆帽翅（帽翅跟着晃）
+      const hm = xf(0.04, 0.355, -0.01, -0.1, 0, -0.3), hat = '#1d1b27';
+      const HT = (g2, m2, c, pbr, ex = {}) => H.push({ g: g2, m: hm.clone().multiply(m2), col: c, pbr, ...ex });
+      HT(latheG([[0.13, 0], [0.138, 0.03], [0.124, 0.062], [0.07, 0.082], [0.001, 0.088]], 24, 8), xf(0, 0, 0.012), hat, PBR.satin, { olc: '#05050a' });
+      HT(sphG(14, 10), xf(0, 0.07, -0.07, 0, 0, 0, 0.118, 0.088, 0.058), hat, PBR.satin, { olc: '#05050a' });
+      HT(torG(0.133, 0.007, 5, 24), xf(0, 0.012, 0.012, Math.PI / 2), '#b8913a', PBR.gold, { ol: false });
+      for (const sd of [-1, 1]) {
+        HT(cylG(0.005, 0.005, 0.1, 6), xf(sd * 0.15, 0.085, -0.085, 0, 0, Math.PI / 2), hat, PBR.satin, { ol: false });
+        HT(sphG(12, 8), xf(sd * 0.225, 0.088, -0.085, 0, 0, sd * 0.12, 0.068, 0.034, 0.007), hat, PBR.satin, { olc: '#05050a', tasW: 0.5 });
+      }
+      // 考卷：右手提着，一根轴、一张纸，纸上两道红叉、几行字（跟着手摆，纸角跟着甩）
+      const RP = (g2, x, y, z, rx, ry, rz, sx, sy, sz, c, pbr, ex = {}) => H.push({ g: g2, m: xf(x, y, z, rx, ry, rz, sx, sy, sz), col: c, pbr, arm: -1, ol: false, tas: [-0.16, 0.3], ...ex });
+      const BX = cached('ghbox', () => new T.BoxGeometry(1, 1, 1));
+      RP(cylG(0.014, 0.014, 0.19, 8), -0.31, -0.165, 0.12, 0, 0, Math.PI / 2, 1, 1, 1, '#8a5a36', PBR.wood);
+      RP(BX, -0.31, -0.28, 0.122, 0.12, 0, 0, 0.16, 0.22, 0.004, '#f6efdc', PBR.cotton);
+      for (const [dx, dy] of [[-0.035, -0.235], [0.03, -0.31]]) for (const sg of [-1, 1]) RP(BX, -0.31 + dx, dy, 0.126 + (dy + 0.28) * 0.12, 0.12, 0, sg * 0.75, 0.055, 0.011, 0.003, '#d0302c', PBR.cotton);
+      for (let k = 0; k < 3; k++) RP(BX, -0.315, -0.33 - k * 0.022, 0.1205 - k * 0.0027, 0.12, 0, 0, 0.11, 0.006, 0.003, '#8d8578', PBR.cotton);
+      const r = finish(B, H, 0.55, null, 'ghost', [0.22, -0.06, 0.04]);
       geoCache.set(key, r);
       return r;
     }
@@ -1284,10 +1425,10 @@ if (vOl > 0.5) {
     tex = maskTex(robeStyle, profName);
     if (K.robe === 'buzi') { // 官员：里面一件长袍（素色），外面补服
       B.push({ g: latheG(PROF.man, 30, 22), m: xf(0, 0, 0, 0, 0, 0, 1, 1, 0.9), col: inner, pbr: PBR.silk, hem: [hemTop, hemBot] });
-      B.push({ g: latheG(PROF.surcoat, 30, 18), m: xf(0, 0, 0, 0, 0, 0, 1, 1, 0.9), col, c2: trim, pbr: PBR.satin, uv: 'body', hem: [hemTop, 0.27] });
+      B.push({ g: robeG(PROF.surcoat, 18), m: xf(0, 0, 0, 0, 0, 0, 1, 1, 0.9), col, c2: trim, pbr: PBR.satin, uv: 'body', hem: [hemTop, 0.27] });
       B.push({ g: torG(0.227, 0.009, 6, 30), m: xf(0, 0.272, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: hslHex(o.h, o.s, o.l * 0.7), pbr: PBR.satin, ol: false, hem: [hemTop, 0.27] });
     } else {
-      B.push({ g: latheG(PROF[profName], 32, 24), m: xf(0, 0, 0, 0, 0, 0, 1, 1, K.robe === 'gown' || K.robe === 'frock' ? 0.94 : 0.88), col, c2: trim, pbr: robeStyle === 'plain' ? PBR.cotton : PBR.silk, uv: 'body', hem: [hemTop, hemBot] });
+      B.push({ g: robeG(PROF[profName], 24), m: xf(0, 0, 0, 0, 0, 0, 1, 1, K.robe === 'gown' || K.robe === 'frock' ? 0.94 : 0.88), col, c2: trim, pbr: robeStyle === 'plain' ? PBR.cotton : PBR.silk, uv: 'body', hem: [hemTop, hemBot] });
     }
     // 腿脚
     const foot = (g, x, y, z, sx, sy, sz, c, pbr, sd) => B.push({ g, m: xf(sd * x, y, z, 0, 0, 0, sx, sy, sz), col: c, pbr, arm: sd * 2, ol: false });
@@ -1365,7 +1506,9 @@ if (vOl > 0.5) {
         if (K.sleeve === 'coat') A(torG(0.05, 0.016, 6, 18), xf(0, -armLen - 0.005, 0, Math.PI / 2), '#fbf7f0', PBR.lace, { ol: false });
       }
       const hy = -armLen - 0.035;
-      A(sphG(14, 10), xf(0, hy, 0.012, 0, 0, 0, 0.046, 0.05, 0.044), K.sleeve === 'puff' && !child ? '#fbf8f2' : skin, K.sleeve === 'puff' && !child ? PBR.cotton : PBR.skin);
+      const gl = K.sleeve === 'puff' && !child, hcol = gl ? '#fbf8f2' : skin, hp = gl ? PBR.cotton : PBR.skin;
+      A(sphG(14, 10), xf(0, hy, 0.012, 0, 0, 0, 0.043, 0.05, 0.037), hcol, hp); // 手掌（扁一点的连指）+ 朝里朝前的一个小指头
+      A(sphG(10, 8), xf(-sd * 0.03, hy + 0.01, 0.03, 0.3, 0, -sd * 0.55, 0.015, 0.023, 0.015), hcol, hp, { ol: false });
       handAt.push([sd, am.clone().multiply(xf(0, hy, 0.012))]);
     }
     const right = handAt.find(h => h[0] === -1)[1];
@@ -1385,11 +1528,11 @@ if (vOl > 0.5) {
     H.push({ g: sphG(32, 24), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: skin, pbr: PBR.skin, uv: 'face' });
     if (K.hair !== 'girl' && K.hair !== 'curls') for (const sd of [-1, 1]) H.push({ g: sphG(10, 8), m: xf(sd * R * 0.97, hc - 0.012, -0.012, 0, 0, 0, 0.026, 0.044, 0.028), col: skin, pbr: PBR.skin, ol: false });
     const hc0 = hairCol(hair);
-    if (K.hair !== 'none') H.push({ g: hairG(K.hair || 'qing', 1), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: hc0, pbr: PBR.hair, olc: hslHex(hsl(hair).h, 0.3, 0.06) });
+    if (K.hair !== 'none') H.push({ g: hairG(K.hair || 'qing', 1), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: hc0, pbr: PBR.hair, uv: 'hair', olc: hslHex(hsl(hair).h, 0.3, 0.06) });
     const TOP = hc + R * 0.95;
     const HP = (g, m, c, pbr, extra = {}) => H.push({ g, m, col: c, pbr, ...extra });
     // 旗头的燕尾（脑后扁髻）
-    if (K.hair === 'qing' && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { olc: '#120e14' });
+    if (K.hair === 'qing' && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     // 男子辫子
     if (K.hair === 'queue') {
       for (let k = 0; k < 8; k++) HP(sphG(6, 4), xf(0, hc - 0.06 - k * 0.055, -R * 0.93 - k * 0.006, 0.15, 0, k % 2 ? 0.35 : -0.35, 0.032 - k * 0.002, 0.04, 0.026), hair, PBR.hair, { tas: [hc - 0.04, 0.45], ol: false });
@@ -1403,10 +1546,10 @@ if (vOl > 0.5) {
     }
     // 头饰
     const head = K.head, lvl = K.lvl ?? 0, muted = !!K.muted;
-    const hairBase = () => HP(sphG(16, 10), xf(0, TOP - 0.03, -0.03, 0, 0, 0, 0.17, 0.11, 0.16), hc0, PBR.hair, { olc: '#120e14' });
+    const hairBase = () => HP(sphG(16, 10), xf(0, TOP - 0.03, -0.03, 0, 0, 0, 0.17, 0.11, 0.16), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     if (head === 'bun') { // 小两把头：横髻；主角 0 档红头绳一朵花、1 档两朵花（青白玉簪）、2 档金簪、3 档三朵花加步摇
       const maid = kind === 'maid', bw = maid ? 0.16 : 0.2;
-      HP(sphG(18, 12), xf(0, TOP - 0.012, -0.05, -0.25, 0, 0, bw, 0.06, 0.075), hc0, PBR.hair, { olc: '#120e14' });
+      HP(sphG(18, 12), xf(0, TOP - 0.012, -0.05, -0.25, 0, 0, bw, 0.06, 0.075), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
       if (maid) {
         flower(H, xf(-bw * 0.62, TOP + 0.02, 0.0, -0.3, -0.4, 0), 0.72, '#f7c6d3', C.gold);
         HP(torG(0.045, 0.009, 5, 16), xf(bw * 0.55, TOP + 0.004, -0.03, 0, 0.5, 0), mixHex(col, '#ffffff', 0.45), PBR.silk, { ol: false });
@@ -1529,7 +1672,7 @@ if (vOl > 0.5) {
       HP(cylG(0.268, 0.268, 0.034, 28, true), xf(0, hc + R * 0.96 * Math.cos(Math.PI * 0.46) - 0.01, 0), '#2a2830', PBR.satin);
       HP(sphG(10, 8), xf(0, hc + R * 1.02 + 0.012, 0, 0, 0, 0, 0.024), '#c0262d', PBR.silk, { ol: false });
     } else if (head === 'knot') { // 嬷嬷圆髻 + 玉簪
-      HP(sphG(16, 12), xf(0, hc + 0.12, -0.19, 0, 0, 0, 0.1, 0.095, 0.095), hc0, PBR.hair, { olc: '#120e14' });
+      HP(sphG(16, 12), xf(0, hc + 0.12, -0.19, 0, 0, 0, 0.1, 0.095, 0.095), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
       HP(cylG(0.007, 0.007, 0.28, 8), xf(0, hc + 0.13, -0.19, 0, 0, Math.PI / 2 - 0.2), '#5fae8f', PBR.jewel, { ol: false });
       flower(H, xf(0.07, hc + 0.18, -0.13, -0.6, 0.5, 0), 0.6, '#e4e6ea', '#5fae8f');
     } else if (head === 'bonnet') { // 洋夫人软帽：后脑帽身、框脸的帽檐、缎带、下巴的蝴蝶结
@@ -1561,7 +1704,7 @@ if (vOl > 0.5) {
         for (let k = 0; k < 5; k++) HP(sphG(10, 8), xf(sd * (0.205 + (k % 2) * 0.012), hc - 0.06 - k * 0.058, 0.02 - k * 0.012, 0, 0, 0, 0.043 - k * 0.004), hc0, PBR.hair, { ol: k < 2, olc: '#7a5a20', tas: [hc - 0.03, 0.3] });
       }
       HP(sphG(12, 10), xf(0, TOP + 0.0, -0.06, 0, 0, 0, 0.032), bc, PBR.satin, { ol: false });
-      HP(sphG(20, 14), xf(0, hc - 0.13, -0.12, 0.25, 0, 0, 0.23, 0.2, 0.12), hc0, PBR.hair, { olc: '#7a5a20' });
+      HP(sphG(20, 14), xf(0, hc - 0.13, -0.12, 0.25, 0, 0, 0.23, 0.2, 0.12), hc0, PBR.hair, { uv: 'hair', olc: '#7a5a20' });
     }
     // 眼镜（嬷嬷）、白须（老臣）
     if (K.glasses) {
@@ -1645,6 +1788,14 @@ if (vOl > 0.5) {
     meshes.push(hm);
     const depth = charDepth(U);
     for (const m of meshes) { m.customDepthMaterial = depth; m.receiveShadow = !inBattle; m.castShadow = quality === 'high' && kind !== 'ghost'; }
+    let wisp = null;
+    if (kind === 'ghost') {
+      wisp = new T.Group();
+      for (let i = 0; i < 3; i++) { const sp = new T.Sprite(wispMat), a = (i / 3) * Math.PI * 2; sp.position.set(Math.cos(a) * 0.46, 0.5 + 0.14 * Math.sin(a * 2 + 1), Math.sin(a) * 0.46); sp.userData.y0 = sp.position.y; wisp.add(sp); }
+      const pool = new T.Mesh(poolGeo, ghostPoolMat);
+      pool.position.y = 0.02; pool.scale.setScalar(0.6); pool.renderOrder = 1;
+      root.add(wisp, pool);
+    }
     const s = o.scale || 1;
     root.scale.setScalar(s);
     parent.add(root);
@@ -1659,7 +1810,7 @@ if (vOl > 0.5) {
     labels.append(tag);
     const now = performance.now();
     const e = {
-      id, o, q: quality, root, body, headPivot, meshes, mats: [bodyMat, headMat].filter(Boolean), depth, U, top: r.top, neck: r.neck,
+      id, o, q: quality, root, body, headPivot, meshes, wisp, mats: [bodyMat, headMat].filter(Boolean), depth, U, top: r.top, neck: r.neck,
       tag, nm, mark, kind, K, pose: POSE[K.pose] || POSE.none, rank,
       x: o.x || 0, z: o.z || 0, y: 0, face: o.face || 0, want: o.face || 0, path: [], speed: o.speed || 3.4, moving: false, done: null,
       seed: Math.random() * 10, s, hidden: false, wander: o.wander || null, idleAt: 0, inBattle,
@@ -1667,10 +1818,13 @@ if (vOl > 0.5) {
       walkPh: 0, walkK: 0, armOver: null, hemP: [0, 0], hemV: [0, 0], tasP: new T.Vector3(), tasV: new T.Vector3(), pvx: 0, pvz: 0, px: o.x || 0, pz: o.z || 0, nod: 0,
     };
     setMark(e, o.mark);
+    if (o.model) { e.modelKey = o.model; loadGlb(o.model).then(g => g && glbLib.then(([, SU]) => attachGlb(e, g, SU))); }
     return e;
   }
   function setMark(e, m) { e.mark.textContent = m || ''; e.mark.className = `w-mark${m ? ' on' : ''}${m === '?' ? ' q' : ''}`; }
   function killEnt(e) {
+    e.dead = true;
+    if (e.glb) e.glb.mixer.stopAllAction();
     e.root.parent && e.root.parent.remove(e.root);
     e.tag.remove();
     if (e.bubble) e.bubble.remove();
@@ -1678,6 +1832,119 @@ if (vOl > 0.5) {
     if (e.done) e.done(false);
     for (const m of e.mats) m.dispose();
     e.depth.dispose();
+  }
+  // ---------- 3D 模型人物（GLB）：AI 生成后在 Blender 里绑好骨骼、做好动作（tools/blender/chibi_rig.py）----------
+  // 先按程序化小人生成，模型载好后换上（同一套根节点、身体组、名牌、气泡、战斗演出照用）；没登记模型的人物不变
+  let glbLib = null;
+  const glbCache = new Map();
+  function loadGlb(url) {
+    if (!glbCache.has(url)) {
+      glbLib = glbLib || Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')]);
+      glbCache.set(url, glbLib.then(([{ GLTFLoader }]) => new GLTFLoader().loadAsync(url)).catch(err => { console.warn('人物模型没载上', url, err); return null; }));
+    }
+    return glbCache.get(url);
+  }
+  const OUTLINE_W = 0.0065; // 描边宽（模型身高 = 1）
+  const outlineMat = new T.MeshBasicMaterial({ color: '#3a2521', side: T.BackSide });
+  outlineMat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+  transformed += normalize(objectNormal) * ${OUTLINE_W.toFixed(4)};`);
+  };
+  const EMO_CLIP = { '!': 'surprised', '♪': 'happy', '♥': 'happy', '💢': 'angry', '💧': 'sad', '…': 'sad' };
+  function attachGlb(e, gltf, SU) {
+    if (!gltf || e.dead) return;
+    const inst = SU.clone(gltf.scene);
+    const mats = [], meshes = [], skinned = [];
+    inst.traverse(m => {
+      if (!m.isMesh) return;
+      const mt = (m.material = m.material.clone());
+      mt.metalness = 0;
+      mt.roughness = Math.max(0.42, mt.roughness ?? 0.6);
+      mt.envMapIntensity = 0.9;
+      if (mt.map) { mt.map.colorSpace = T.SRGBColorSpace; mt.map.anisotropy = 4; }
+      m.castShadow = quality === 'high';
+      m.receiveShadow = !e.inBattle;
+      m.frustumCulled = false;
+      mats.push(mt); meshes.push(m);
+      if (m.isSkinnedMesh) skinned.push(m);
+    });
+    for (const m of skinned) { // 描边壳：同一份网格和骨骼，背面朝外撑开一点
+      const ol = new T.SkinnedMesh(m.geometry, outlineMat);
+      ol.bind(m.skeleton, m.bindMatrix);
+      ol.position.copy(m.position); ol.quaternion.copy(m.quaternion); ol.scale.copy(m.scale);
+      ol.frustumCulled = false;
+      m.parent.add(ol);
+    }
+    inst.scale.setScalar(e.top * 1.02);
+    for (const m of e.meshes) m.parent && m.parent.remove(m);
+    for (const m of e.mats) m.dispose();
+    e.body.add(inst);
+    const mixer = new T.AnimationMixer(inst), acts = {};
+    for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
+    for (const n of ['idle', 'walk', 'talk']) if (acts[n]) { acts[n].play(); acts[n].setEffectiveWeight(n === 'idle' ? 1 : 0); }
+    if (acts.idle) acts.idle.time = Math.random() * acts.idle.getClip().duration;
+    e.glb = { inst, mixer, acts, head: inst.getObjectByName('head'), armL: inst.getObjectByName('upper_armL'), armR: inst.getObjectByName('upper_armR'), one: null, oneHold: false, oneLoop: false, fading: false, emoT: 0, emoUntil: 0, talkW: 0, koOn: false, happyOn: false, rootQ: new T.Quaternion() };
+    e.mats = mats; e.meshes = meshes;
+  }
+  function glbOnce(e, name, { fade = 0.12, hold = false, loop = false } = {}) {
+    const G = e.glb, a = G && G.acts[name];
+    if (!a) return;
+    if (G.one && G.one !== a) G.one.fadeOut(fade);
+    a.reset();
+    a.setLoop(loop ? T.LoopRepeat : T.LoopOnce, loop ? Infinity : 1);
+    a.clampWhenFinished = hold;
+    a.setEffectiveWeight(1);
+    a.fadeIn(fade);
+    a.play();
+    Object.assign(G, { one: a, oneHold: hold, oneLoop: loop, fading: false });
+  }
+  const _gq = new T.Quaternion(), _grq = new T.Quaternion(), _giq = new T.Quaternion();
+  const AX = new T.Vector3(1, 0, 0), AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1);
+  // 绕模型自己的坐标轴（面朝 +Z、左手在 +X）转一根骨头，叠在动作之上
+  function rotBone(G, bone, ax, ang) {
+    if (!bone || !ang) return;
+    bone.parent.getWorldQuaternion(_gq);
+    _grq.setFromAxisAngle(ax, ang).premultiply(G.rootQ).multiply(_giq.copy(G.rootQ).invert());
+    _grq.premultiply(_giq.copy(_gq).invert()).multiply(_gq);
+    bone.quaternion.premultiply(_grq);
+  }
+  function glbStep(e, dt, now, wk, still) {
+    const G = e.glb, A = G.acts;
+    if (e.ko && !G.koOn) { G.koOn = true; glbOnce(e, 'ko', { hold: true, fade: 0.08 }); }
+    if (!e.ko && G.koOn) { G.koOn = false; if (G.one) { G.one.stop(); G.one = null; } }
+    if (e.happy && !G.happyOn && !e.ko) { G.happyOn = true; glbOnce(e, 'happy', { loop: true }); }
+    if (!e.happy && G.happyOn) { G.happyOn = false; if (G.one) { G.one.fadeOut(0.25); G.oneLoop = false; } }
+    if (e.emo && e.emo.t0 > G.emoT && !e.ko && !e.happy && !still) {
+      G.emoT = e.emo.t0;
+      const n = EMO_CLIP[e.emo.icon];
+      if (n) { glbOnce(e, n, { loop: n === 'sad' || n === 'angry' }); G.emoUntil = e.emo.until; }
+    }
+    if (G.one && G.oneLoop && !e.happy && G.emoUntil && now > G.emoUntil) { G.one.fadeOut(0.3); G.oneLoop = false; G.emoUntil = 0; G.fading = true; }
+    let ow = 0;
+    if (G.one) {
+      const a = G.one, dur = a.getClip().duration;
+      if (!a.isRunning() && !G.oneHold) { a.stop(); G.one = null; }
+      else {
+        if (!G.oneHold && !G.oneLoop && !G.fading && a.time > dur - 0.16) { a.fadeOut(0.16); G.fading = true; }
+        ow = a.getEffectiveWeight();
+      }
+    }
+    const talking = now < e.talkUntil && !e.moving;
+    G.talkW += ((talking ? 1 : 0) - G.talkW) * Math.min(1, dt * 6);
+    const base = Math.max(0, 1 - ow), walkW = still ? 0 : wk;
+    if (A.walk) { A.walk.setEffectiveWeight(base * walkW); A.walk.timeScale = 0.75 + e.speed * 0.13; }
+    if (A.talk) A.talk.setEffectiveWeight(base * (1 - walkW) * G.talkW);
+    if (A.idle) A.idle.setEffectiveWeight(base * (1 - walkW) * (1 - G.talkW));
+    G.mixer.update(dt);
+    G.inst.updateMatrixWorld(true);
+    G.inst.getWorldQuaternion(G.rootQ);
+    if (e.armOver && e.armOver.k > 0.001) {
+      const o = e.armOver.a, k = e.armOver.k;
+      rotBone(G, G.armL, AX, -o[0] * k); rotBone(G, G.armL, AZ, o[1] * k);
+      rotBone(G, G.armR, AX, -o[2] * k); rotBone(G, G.armR, AZ, -o[3] * k);
+    }
+    const hp = e.headPivot.rotation;
+    rotBone(G, G.head, AX, hp.x); rotBone(G, G.head, AZ, hp.z); rotBone(G, G.head, AY, hp.y);
   }
   // 眼睛：0 睁 / 1 眨 / 2 笑 / 3 闭紧 / 4 瞪圆；嘴：0 抿 / 1 小张 / 2 大张 / 3 撇
   // squint：挨打眯眼（眯得久一点）；表情泡、对决会临时盖住眼神
@@ -1943,7 +2210,7 @@ if (vOl > 0.5) {
   let hadMe = false, savedView = null;
   let mode = 'world', lookAt = null, zoom = 1;
   const fov = () => (camera.aspect < 1 ? 52 : 40);
-  const baseDist = () => (mode === 'battle' ? (camera.aspect < 0.8 ? 14.5 : 10.8) : (camera.aspect < 0.8 ? 13.5 : 11));
+  const baseDist = () => (mode === 'battle' ? (camera.aspect < 0.8 ? 15.2 : 10.8) : (camera.aspect < 0.8 ? 13.5 : 11));
 
   function slotPos(side, k, n) {
     const az = 0.62, r = [Math.cos(az), 0, -Math.sin(az)], d = [Math.sin(az), 0, Math.cos(az)];
@@ -2019,6 +2286,8 @@ if (vOl > 0.5) {
 
   // ---------- 对决台：汉白玉圆台、织金红毯、望柱栏杆、八盏宫灯、两面旗 ----------
   const BOX = new T.BoxGeometry(1, 1, 1);
+  // 对决镜头停稳后的方位角（和 slotPos 的阵型轴一样）；院子按它转，崇文殿正好在镜头正对面
+  const ARENA_AZ = 0.62, ARENA_GAP = Math.PI / 2 - ARENA_AZ;
   const arena = new T.Group();
   arena.visible = false;
   scene.add(arena);
@@ -2057,11 +2326,11 @@ if (vOl > 0.5) {
     part(gd, cyl(5.68, 5.68, 0.02, 72), C.gold, 0, -0.004, 0); // 金边：顶面低于地毯，只露出外圈一道
     for (let i = 0; i < 36; i++) { // 望柱、栏板（正南、正北各留一个口子）
       const a = (i / 36) * Math.PI * 2, x = Math.cos(a) * 6.95, z = Math.sin(a) * 6.95;
-      if (Math.abs(Math.cos(a)) < 0.06) continue;
+      if (Math.abs(Math.sin(a - ARENA_GAP)) < 0.06) continue; // 两个口子正对院子里南北两道踏跺
       part(st, BOX, '#f1ece2', x, 0.24, z, 0.13, 0.48, 0.13, 0, -a, 0);
       part(st, SPH, '#f6f2ea', x, 0.52, z, 0.075, 0.09, 0.075);
       const a2 = a + Math.PI / 36, x2 = Math.cos(a2) * 6.95, z2 = Math.sin(a2) * 6.95;
-      if (Math.abs(Math.cos(a2)) > 0.06 && Math.abs(Math.cos(a + Math.PI / 18)) > 0.06) part(st, BOX, '#e9e3d6', x2, 0.2, z2, 0.07, 0.3, 1.12, 0, -a2, 0);
+      if (Math.abs(Math.sin(a2 - ARENA_GAP)) > 0.06 && Math.abs(Math.sin(a + Math.PI / 18 - ARENA_GAP)) > 0.06) part(st, BOX, '#e9e3d6', x2, 0.2, z2, 0.07, 0.3, 1.12, 0, -a2, 0);
     }
     for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; lantern(mt, gd, lm, Math.cos(a) * 6.45, Math.sin(a) * 6.45, 0, glows); }
     for (const [x, z, ry] of [[-5.4, -3.9, 0.5], [3.6, -5.6, -0.3]]) {
@@ -2074,7 +2343,28 @@ if (vOl > 0.5) {
     arena.add(carpet, stone, wood, gold, lamp);
     addGlows(arena, glows, () => 0);
   }
-  const arenaBox = { cx: 0, cz: 0, hx: 7.4, hz: 7.4, hy: 3.2 };
+  const arenaBox = { cx: 0, cz: 0, hx: 11.5, hz: 11.5, hy: 4.5 };
+  // 对决台四周的院子（scenery.js 的 'arena'）：第一次对决时搭，换画质时拆掉下次重搭
+  let arenaSet = null, arenaBusy = null;
+  function ensureArenaSet() {
+    if (arenaSet || arenaBusy) return arenaBusy;
+    const q = quality;
+    arenaBusy = (async () => {
+      try {
+        if (sceneryMod === undefined) sceneryMod = await import('./scenery.js').catch(() => null);
+        if (!sceneryMod || !sceneryMod.buildMap) return;
+        const set = await sceneryMod.buildMap(T, 'arena', { quality, night: nightK > 0.5, reduceMotion: motionOff() });
+        if (q !== quality) { set.dispose(); return; }
+        set.root.position.y = -(sceneryMod.ARENA_PH || 0.52);
+        set.root.rotation.y = ARENA_AZ; // 院子的北（崇文殿）转到镜头正对面
+        arena.add(set.root);
+        arenaSet = set;
+      } catch (err) { console.warn('[对决] 院子没搭成，只用圆台', err); }
+      finally { arenaBusy = null; }
+    })();
+    return arenaBusy;
+  }
+  function dropArenaSet() { if (arenaSet) { try { arenaSet.dispose(); } catch { /* 已拆 */ } arenaSet = null; } }
   let mapBox = { cx: 0, cz: 0, hx: 16, hz: 13, hy: 7 };
 
   // ---------- 尺寸 ----------
@@ -2095,13 +2385,16 @@ if (vOl > 0.5) {
   // ---------- 光照：每张图按 maps.js 的 light 预设（scenery 给的太阳方向、天色、雾优先），夜里统一换月光 ----------
   scene.fog = new T.Fog('#efe6dc', 46, 128);
   const rawCol = hex => new T.Color().setHex(parseInt(String(hex).slice(1), 16), T.LinearSRGBColorSpace); // 调色用：不做色彩空间换算
+  // 白天：太阳更亮、天光和环境反射压低，阴影才有层次（原来环境光太满，整片发灰发平）
+  const DAY_SUN_K = 1.18, DAY_HEMI_K = 0.72, ENV_DAY = 0.55;
   function lightOf(P, mb) {
+    const dk = P === NIGHT ? 0 : 1;
     const sunD = mb && mb.sun && Array.isArray(mb.sun.dir) ? mb.sun.dir : P.sun[2];
     const sk = (mb && mb.sky) || {};
     const fogNF = Array.isArray(sk.fog) ? [Math.max(sk.fog[0], 30), Math.max(sk.fog[1], 80)] : [P.fog[1], P.fog[2]];
     return {
-      sunC: new T.Color((mb && mb.sun && mb.sun.color) || P.sun[0]), sunI: P.sun[1], dir: new T.Vector3(...sunD).normalize(),
-      hemiS: new T.Color((mb && mb.hemi && mb.hemi.sky) || P.hemi[0]), hemiG: new T.Color((mb && mb.hemi && mb.hemi.ground) || P.hemi[1]), hemiI: P.hemi[2],
+      sunC: new T.Color((mb && mb.sun && mb.sun.color) || P.sun[0]), sunI: P.sun[1] * (dk ? DAY_SUN_K : 1), dir: new T.Vector3(...sunD).normalize(),
+      hemiS: new T.Color((mb && mb.hemi && mb.hemi.sky) || P.hemi[0]), hemiG: new T.Color((mb && mb.hemi && mb.hemi.ground) || P.hemi[1]), hemiI: P.hemi[2] * (dk ? DAY_HEMI_K : 1),
       top: new T.Color(sk.top || P.sky[0]), hor: new T.Color(sk.bottom || P.sky[1]), sea: new T.Color(P.sky[2]),
       fogC: new T.Color(sk.fogColor || P.fog[0]), fogN: fogNF[0], fogF: fogNF[1],
       exp: P.exp, sat: P.sat, warm: rawCol(P.warm), teal: rawCol(P.teal).multiplyScalar(0.3),
@@ -2151,7 +2444,7 @@ if (vOl > 0.5) {
     puffMat.color.copy(_lc.set('#fff8f2')).lerp(_lc.set('#3a3f66'), k);
     puffMat.emissive.copy(_lc.set('#ffe9e0')).lerp(_lc.set('#1a1c38'), k);
     // 环境反射：昼夜两张，过渡时先压暗再换，避免跳
-    if (envDay) { scene.environment = k < 0.5 ? envDay.texture : envNight.texture; scene.environmentIntensity = k < 0.5 ? 1 - 1.7 * k : 0.15 + (k - 0.5) * 1.3; }
+    if (envDay) { scene.environment = k < 0.5 ? envDay.texture : envNight.texture; scene.environmentIntensity = k < 0.5 ? 0.15 + (ENV_DAY - 0.15) * (1 - 2 * k) : 0.15 + (k - 0.5) * 1.3; }
     glowMat.opacity = 0.9 * k;
     poolMat.opacity = 0.5 * k;
     glowMat.visible = poolMat.visible = k > 0.01;
@@ -2160,6 +2453,7 @@ if (vOl > 0.5) {
     petalMat.color.copy(dayPetal).lerp(fk === 'snow' ? dayPetal : nightPetal, k);
     if (petalMat.map !== flake(fly ? 'fly' : fk)) { petalMat.map = flake(fly ? 'fly' : fk); petalMat.needsUpdate = true; }
     petalMat.blending = fly ? T.AdditiveBlending : T.NormalBlending;
+    petalU.uTumble.value = fly || fk === 'snow' ? 0 : 1;
     G_U.uRim.value.setRGB(lerpN(0.2, 0.07, k), lerpN(0.17, 0.09, k), lerpN(0.15, 0.17, k));
     G_U.uGlowK.value = lerpN(1, 0.75, k);
     // 调色与曝光（高档在后期里做，低档只用渲染器曝光）
@@ -2176,6 +2470,7 @@ if (vOl > 0.5) {
     const [fk, col, size] = SEASON[season] || SEASON.spring;
     petalMat.map = flake(fk);
     petalMat.size = size;
+    petalU.uTumble.value = fk === 'snow' ? 0 : 1;
     petalMat.needsUpdate = true;
     dayPetal.set(col);
     for (let i = 0; i < PN; i++) petalPos.set([bounds.x0 + Math.random() * (bounds.x1 - bounds.x0), Math.random() * 10, bounds.z0 + Math.random() * (bounds.z1 - bounds.z0)], i * 3);
@@ -2265,7 +2560,14 @@ if (vOl > 0.5) {
     }
     U.uTas.value.copy(e.tasP);
     // 身体：走路颠、晃、前倾；站着呼吸。对决动作（anim）进行时不碰
-    if (e.kind === 'ghost') { b.position.y = 0.15 + (still ? 0 : Math.sin(t * 2.2) * 0.08); if (!e.anim && !e.ko) b.rotation.z = still ? 0 : Math.sin(t * 1.3) * 0.08; }
+    if (e.kind === 'ghost') {
+      b.position.y = 0.15 + (still ? 0 : Math.sin(t * 2.2) * 0.08); if (!e.anim && !e.ko) b.rotation.z = still ? 0 : Math.sin(t * 1.3) * 0.08;
+      if (e.wisp) {
+        e.wisp.rotation.y = still ? 0 : t * 1.3; e.wisp.position.y = b.position.y - 0.15; e.wisp.visible = !e.ko;
+        e.wisp.children.forEach((sp, i) => { sp.scale.setScalar((0.09 + i * 0.015) * (still ? 1 : 0.82 + 0.3 * Math.sin(t * 7 + i * 2.1) * Math.sin(t * 3.1 + i))); sp.position.y = sp.userData.y0 + (still ? 0 : 0.05 * Math.sin(t * 2.4 + i * 1.7)); });
+      }
+    }
+    else if (!e.anim && !e.ko && e.glb) { b.position.y = 0; b.rotation.z = 0; b.rotation.x = e.lean * 0.6; b.scale.set(1, 1, 1); }
     else if (!e.anim && !e.ko) {
       if (wk > 0.02) {
         b.position.y = Math.abs(sw) * 0.045 * wk;
@@ -2297,6 +2599,7 @@ if (vOl > 0.5) {
     if (e.ko) { hx = -0.25; hy = 0; hz = 0; }
     const hp = e.headPivot.rotation, hk = Math.min(1, dt * 12);
     hp.x += (hx - hp.x) * hk; hp.y += (hy - hp.y) * hk; hp.z += (hz - hp.z) * hk;
+    if (e.glb) glbStep(e, dt, now, wk, still);
   }
   // 名牌、说话气泡、表情泡跟着人走。先算每个人头顶在屏幕上的位置（tagPre），再按「自己 → 正说话的 → 头上有任务标记的 → 离镜头近的」
   // 依次摆（placeTag）：名牌压在匾额上就往上让；和前面已经摆好的名牌叠在一起就淡下去（人挤在一起时只留看得清的）
@@ -2570,6 +2873,7 @@ if (vOl > 0.5) {
     const list = mode === 'battle' ? bents : ents;
     if (!frozen) for (const e of list.values()) stepEnt(e, dt, now);
     if (mb && mb.update && mode === 'world') { try { mb.update(now / 1000, dt); } catch (err) { console.warn(err); mb.update = null; } }
+    if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
     if (mode === 'world') {
       const me = ents.get('me');
@@ -2582,7 +2886,8 @@ if (vOl > 0.5) {
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
       want.dist = me ? baseDist() * zoom * (lookAt && lookAt.close ? 0.74 : 1) : baseDist() * 2.3;
     } else {
-      want.tx = 0; want.tz = 0; want.ty = 0.3; want.az = 0.62; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
+      const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
+      want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
     }
     const kk = 1 - Math.exp(-dt * 5);
     for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] += (want[key] - cam[key]) * kk;
@@ -2601,6 +2906,7 @@ if (vOl > 0.5) {
     if (mode === 'world') { updateFades(dt); ambience(now); }
     // 飘落物：围着镜头落；夜里变萤火（冬天照样下雪）
     const PP = petalGeo.attributes.position, fk = (SEASON[season] || SEASON.spring)[0], hover = nightK > 0.5 && fk !== 'snow';
+    petalU.uT.value = now / 1000;
     const n = petalGeo.drawRange.count === Infinity ? PN : Math.min(PN, petalGeo.drawRange.count);
     for (let i = 0; i < n; i++) {
       const fall = hover ? Math.sin(now / 700 + petalSeed[i]) * 0.3 : -(fk === 'snow' ? 0.5 : 0.35) - (petalSeed[i] % 1) * 0.3;
@@ -2630,6 +2936,10 @@ if (vOl > 0.5) {
       const dyn = quality === 'high' && list.size > 0;
       if (shadowDirty || (dyn && (shadowTick++ & 1) === 0)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     }
+    // 头发高光用的太阳方向（镜头空间）和光色
+    camera.updateMatrixWorld();
+    G_U.uHairL.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
+    G_U.uHairC.value.copy(sun.color).multiplyScalar(sun.intensity);
     // 画
     if (quality === 'high' && post) {
       grade.time = now / 16;
@@ -2706,6 +3016,8 @@ if (vOl > 0.5) {
       if (hid) api.show(id, false);
     }
     if (mapId) loadMap(mapId, { keep: true, night: nightK > 0.5 });
+    dropArenaSet();
+    if (mode === 'battle') ensureArenaSet();
   }
   requestAnimationFrame(loop);
 
@@ -2740,7 +3052,7 @@ if (vOl > 0.5) {
       const old = ents.get(id);
       const kind = KIND[o.kind] ? o.kind : 'lady';
       const rk = kind === 'lady' ? Math.max(0, Math.min(9, o.rank ?? 2)) : null;
-      if (old && old.q === quality && old.kind === kind && old.colKey === o.col && old.rank === rk && old.oldKey === !!o.old && old.s === (o.scale || 1)) {
+      if (old && old.q === quality && old.kind === kind && old.colKey === o.col && old.rank === rk && old.oldKey === !!o.old && old.s === (o.scale || 1) && (old.modelKey || null) === (o.model || null)) {
         if (o.name != null && old.nm.textContent !== o.name) { old.nm.textContent = o.name; old.tagW = 0; }
         if (o.x != null) { old.x = old.px = o.x; old.z = old.pz = o.z; old.path = []; old.gy = null; }
         if (o.face != null) old.face = old.want = o.face;
@@ -2802,6 +3114,7 @@ if (vOl > 0.5) {
       const from = nightK, to = on ? 1 : 0;
       el.classList.toggle('night', !!on);
       try { if (mb && mb.setNight) mb.setNight(!!on); } catch (err) { console.warn(err); }
+      try { if (arenaSet && arenaSet.setNight) arenaSet.setNight(!!on); } catch (err) { console.warn(err); }
       if (instant) { applyNight(to); return Promise.resolve(); }
       return tween(1400, k => applyNight(from + (to - from) * k));
     },
@@ -2842,9 +3155,11 @@ if (vOl > 0.5) {
       mode = 'battle';
       worldRoot.visible = false;
       arena.visible = true;
+      ensureArenaSet();
+      if (arenaSet && arenaSet.setNight) try { arenaSet.setNight(nightK > 0.5); } catch { /* 无妨 */ }
       Object.assign(shadowBox, arenaBox);
       fitShadow();
-      Object.assign(cam, { tx: 0, ty: 0.3, tz: 0, az: 0.62 + 0.5, el: 0.9, dist: baseDist() * 1.4 });
+      Object.assign(cam, { tx: 0, ty: 0.3, tz: 0, az: ARENA_AZ + 0.5, el: 0.9, dist: baseDist() * 1.4 });
       void bo;
     },
     battleEnd() {
@@ -2894,7 +3209,8 @@ if (vOl > 0.5) {
     orb(id, tid, col, glyph) {
       const e = bents.get(id), t = bents.get(tid);
       if (!e || !t) return Promise.resolve();
-      armTo(e, [0.2, 0.2, 1.45, 0.25], 140).then(() => setTimeout(() => armBack(e, 320), 260));
+      if (e.glb) glbOnce(e, 'cast');
+      else armTo(e, [0.2, 0.2, 1.45, 0.25], 140).then(() => setTimeout(() => armBack(e, 320), 260));
       return orb(chest(e), chest(t), col, 430, glyph);
     },
     hit(tid, n, { crit = false, ko = false } = {}) {
@@ -2905,7 +3221,8 @@ if (vOl > 0.5) {
       feedback(crit ? 'large' : 'medium', e);
       const b = e.body, kb = crit ? 0.32 : 0.22;
       b.scale.set(1.16, 0.84, 1.16);
-      armTo(e, [-0.5, 0.75, -0.5, 0.75], 90).then(() => armBack(e, 300));
+      if (e.glb) glbOnce(e, 'hit', { fade: 0.05 });
+      else armTo(e, [-0.5, 0.75, -0.5, 0.75], 90).then(() => armBack(e, 300));
       animE(e, crit ? 380 : 300, k => {
         const sn = Math.sin(Math.PI * k), r = ease.back(Math.min(1, k * 1.25));
         b.position.z = -sn * kb;

@@ -5,12 +5,14 @@ import { createWorld } from './world3d.js';
 import { createBattle, bact, btick, SKILLS, SKILL_ORDER, GOODS, statsAt, expNeed, evMs, unitOf } from './rpg.js';
 import { isTiered, RANK_N, RANK_EN, SURNAMES, RANK_ROBE, addrOf, selfOf, meEn, tierOf, CH_PLAN, foeStats, clampLv, evalCond } from './core.js';
 import { CAST, castOf } from './cast.js';
+import { modelFor } from './models.js';
 import { MAPS, MAP_ORDER, spotXZ } from './maps.js';
 import { CH, CHAPTER_ORDER, loadChapters, nextChapter, chapterLabel, COMMON, GHOST_SPOTS, ENDINGS, ENDING_NAMES } from './chapters/index.js';
 import { createCAT, SELF, rankFor, CSE_DESC } from './placement.js';
 import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, newProfileTheta, order } from './bank.js';
 import { newCard, review as srsReview, dueList } from './srs.js';
 import { portrait } from './art.js';
+import { hasPor } from './portraits.js';
 import { speak, sfx, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
 import { h, toast, modal, pickOne, shuffle } from './ui.js';
 import { joinRoom, newCode } from './net.js';
@@ -213,14 +215,22 @@ function titleScreen() {
   const has = S.made;
   const gal = gallery();
   const el = h('div', { class: 'k-title' },
-    h('div', { class: 'k-logo' }, h('span', { class: 'k-logo-zh' }, '本宫说英语'), h('span', { class: 'k-logo-en' }, 'Her Majesty Speaks English')),
+    h('div', { class: 'k-logo' },
+      h('span', { class: 'k-logo-zh' }, '本宫说英语'),
+      h('span', { class: 'k-seal', 'aria-hidden': 'true' }, '洋文诏书'),
+      h('span', { class: 'k-logo-en' }, 'Her Majesty Speaks English'),
+      h('span', { class: 'k-cloud', 'aria-hidden': 'true' })),
     h('p', { class: 'k-tag' }, '一道「洋文诏」，英语成了宫里的晋升之路。殿选定级，步步晋封：在紫禁城里走动、说话、接任务，用一句句英语过招。'),
     h('div', { class: 'k-title-btns' },
       has ? h('button', { class: 'k-btn gold', onclick: () => enter(false) }, `继续 · ${meName()} Lv${S.lvl}`) : null,
       h('button', { class: `k-btn ${has ? 'ghost' : 'gold'}`, onclick: () => (has ? confirmNew() : create()) }, has ? '重新进宫' : '进宫'),
       gal.length ? h('button', { class: 'k-btn ghost', onclick: galleryView }, `结局图鉴 ${gal.length}/${ENDINGS.length}`) : null,
       has && S.set.review ? h('button', { class: 'k-btn ghost', onclick: () => whenReady(chapterSelect) }, '选章试玩（评审）') : null),
-    h('p', { class: 'k-load' }, '宫门正在打开……'));
+    h('p', { class: 'k-load' }, '宫门正在打开……'),
+    h('footer', { class: 'k-advice' },
+      h('b', {}, '健康游戏忠告'),
+      h('span', {}, '抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。'),
+      h('small', {}, '部分美术与英文配音由 AI 生成')));
   app.append(el);
   const t = setInterval(() => {
     if (!el.isConnected) { clearInterval(t); return; }
@@ -317,11 +327,11 @@ async function goNextChapter() {
 
 // ---------- 地图与人物 ----------
 function spawnMe(x, z, face) {
-  W.spawn('me', { kind: 'lady', col: RANK_ROBE[S.rank], name: meName(), cls: 'me', rank: S.rank, ...(x != null ? { x, z } : {}), ...(face != null ? { face } : {}) });
+  W.spawn('me', { kind: 'lady', col: RANK_ROBE[S.rank], name: meName(), cls: 'me', rank: S.rank, model: modelFor('me', S.rank), ...(x != null ? { x, z } : {}), ...(face != null ? { face } : {}) });
 }
 function spawnCast(id, o = {}) {
   const c = castOf(id) || { n: id, kind: 'maid', col: '#888' };
-  W.spawn(id, { kind: c.kind || 'maid', col: c.col, name: nameOf(id), old: !!c.old, ...(c.rank != null ? { rank: c.rank } : {}), ...o });
+  W.spawn(id, { kind: c.kind || 'maid', col: c.col, name: nameOf(id), old: !!c.old, model: modelFor(id), ...(c.rank != null ? { rank: c.rank } : {}), ...o });
   W.show(id, true);
   spawned.add(id);
 }
@@ -675,7 +685,7 @@ function dlgBox(cls = '') {
   for (const k of Object.keys(dlg.dataset)) delete dlg.dataset[k];
   return dlg;
 }
-function closeDlg() { if (dlg) { dlg.remove(); dlg = null; } }
+function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } }
 function waitTap(el, delay = 220) {
   if (AUTO.on) return sleep(AUTO.ms);
   return new Promise(res => {
@@ -731,7 +741,13 @@ function typewrite(box) {
   const timer = setTimeout(end, t + 200);
 }
 const speakBtn = (text, who) => h('button', { class: 'k-say', type: 'button', 'aria-label': '朗读', onclick: e => { e.stopPropagation(); speak(plain(text), who); } }, '🔊');
-const porEl = (art, e) => (art ? h('div', { class: 'k-por', html: portrait(art, e || 'calm', { rank: S.rank }) }) : null);
+let lastPor = ''; // 同一人连着说话时立绘不再滑入
+const porEl = (art, e) => {
+  if (!art) { lastPor = ''; return null; }
+  const img = hasPor(art, S.rank), same = img && lastPor === art;
+  lastPor = art;
+  return h('div', { class: `k-por${img ? ' img' : ''}${same ? ' same' : ''}`, html: portrait(art, e || 'calm', { rank: S.rank }) });
+};
 function say(st) {
   const who = st.me ? 'me' : st.s;
   const c = st.me ? { n: meName(), art: 'me', voice: 'me' } : (castOf(who) || { n: who });
@@ -1198,7 +1214,7 @@ async function promote(n, { first = false } = {}) {
     h('div', { class: 'k-rank-a' }, first ? '初　封' : '晋　位'),
     h('div', { class: 'k-rank-b' }, RANK_N[n]),
     h('div', { class: 'k-rank-c' }, `${RANK_EN[n]} · CSE ${n}`),
-    h('div', { class: 'k-por big', html: portrait('me', 'happy', { rank: n }) }),
+    h('div', { class: hasPor('me', n) ? 'k-por big img' : 'k-por big', html: portrait('me', 'happy', { rank: n }) }),
     h('p', {}, `从今日起，人称「${meName()}」`),
     notes.map(t => h('p', { class: 'k-hint' }, t)),
     h('button', { class: 'k-btn gold', type: 'button' }, '谢恩'));
@@ -1336,7 +1352,7 @@ function shareView(kind, onClose) {
   const c = f();
   const acc = S.stats.n ? Math.round((S.stats.ok / S.stats.n) * 100) : 0;
   const stats = S.stats.n >= 5 ? `${meName()}　·　答题 ${S.stats.n}　·　答对 ${acc}%` : `${meName()}　·　Lv ${S.lvl}`;
-  const card = { portrait: portrait('me', 'happy', { rank: S.rank }), stats, ...c };
+  const card = { portrait: portrait('me', 'happy', { rank: S.rank, svg: true }), stats, ...c };
   const imgBox = h('div', { class: 'k-share' }, h('p', { class: 'k-hint' }, '正在画……'));
   modal({ title: '分享卡', cls: 'share', onClose,
     body: h('div', {}, imgBox, h('p', { class: 'k-invite' }, c.invite), h('p', { class: 'k-hint' }, '手机上长按图片即可保存；发给姐妹，看谁封得更高。')),
@@ -1499,13 +1515,13 @@ const MATE_PRO = {
 };
 const skName = (B, e) => ((unitOf(B, e.u) || {}).skn || {})[e.skill] || SKILLS[e.skill].n;
 function makeUnits(def, { weaken = 0 } = {}) {
-  const units = [{ id: 'me', side: 'a', name: meName(), kind: 'lady', col: RANK_ROBE[S.rank], rank: S.rank, lv: S.lvl, ...statsAt(S.lvl), ctl: 'me' }];
+  const units = [{ id: 'me', side: 'a', name: meName(), kind: 'lady', col: RANK_ROBE[S.rank], rank: S.rank, model: modelFor('me', S.rank), lv: S.lvl, ...statsAt(S.lvl), ctl: 'me' }];
   const mates = def.solo ? [] : def.mates || activeParty().slice(0, 2);
   for (const m of mates) {
     const c = castOf(m) || { n: m, kind: 'lady' };
     const p = MATE_PRO[String(m).split('#')[0]] || {};
     const lv = Math.max(3, S.lvl + 1), st = statsAt(lv);
-    units.push({ id: m, side: 'a', name: nameOf(m), kind: c.kind, col: c.col, rank: c.rank, lv, ...st,
+    units.push({ id: m, side: 'a', name: nameOf(m), kind: c.kind, col: c.col, rank: c.rank, model: modelFor(m), lv, ...st,
       mhp: Math.round(st.mhp * (p.hp || 1)), atk: Math.round(st.atk * 0.85 * (p.atk || 1)), def: Math.round(st.def * (p.def || 1)), spd: Math.round(st.spd * (p.spd || 1)),
       ctl: 'ai', acc: 0.8, style: p.style, skn: p.skn });
   }
@@ -1521,7 +1537,7 @@ function makeUnits(def, { weaken = 0 } = {}) {
     if (role === 'boss' && weaken) st.mhp = Math.round(st.mhp * (1 - weaken));
     seq[k] = (seq[k] || 0) + 1;
     const nm = f.name || c.n || k;
-    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind: f.kind || c.kind || 'maid', col: f.col || c.col || '#888', rank: c.rank, cast: f.cast, voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale: role === 'boss' ? 1.25 : f.scale || 1, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
+    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind: f.kind || c.kind || 'maid', col: f.col || c.col || '#888', rank: c.rank, cast: f.cast, model: f.kind ? null : modelFor(f.cast || ''), voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale: role === 'boss' ? 1.25 : f.scale || 1, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
   });
   return units;
 }
@@ -1588,7 +1604,7 @@ async function fight(id, team = null, opt = {}) {
     src = { get B() { return B; }, uid: 'me', act: a => bact(B, 'me', a), tick: () => btick(B) };
   }
   let B = src.B;
-  W.battleStart(B.units.map(u => ({ id: u.id, side: u.side, kind: u.kind, col: u.col, name: u.name, scale: u.scale || 1, rank: u.rank, isMe: u.id === src.uid })), { map: S.map });
+  W.battleStart(B.units.map(u => ({ id: u.id, side: u.side, kind: u.kind, col: u.col, name: u.name, scale: u.scale || 1, rank: u.rank, model: u.model || null, isMe: u.id === src.uid })), { map: S.map });
   const disp = new Map(B.units.map(u => [u.id, { hp: u.hp, mp: u.mp }]));
   const bars = () => { for (const u of src.B.units) { const d = disp.get(u.id) || u; W.bars(u.id, d.hp, u.mhp, d.mp, u.mmp); } };
   const sync = () => { for (const u of src.B.units) disp.set(u.id, { hp: u.hp, mp: u.mp }); bars(); };
@@ -1955,6 +1971,8 @@ function worldMap() {
       here ? h('i', { class: 'k-tagx' }, '你在这里') : quest ? h('i', { class: 'k-tagx q' }, '任务') : null);
     }))), actions: [{ label: '收起' }] });
 }
+// 致谢（按《人工智能生成合成内容标识办法》注明 AI 生成的美术和配音）
+const CREDITS = '致谢：部分美术由 AI 生成（Z-Image-Turbo、BiRefNet 等开源模型）；英文配音由 AI 合成（Kokoro-82M，Apache-2.0）。字体 Ma Shan Zheng、Noto Serif SC、EB Garamond（SIL OFL 1.1）；3D 引擎 three.js（MIT）。人物与剧情均为原创。';
 function settings() {
   sfx('tap');
   const row = (k, label, sub, after) => h('label', { class: 'k-set' }, h('span', {}, h('b', {}, label), sub ? h('small', {}, sub) : null), h('input', { type: 'checkbox', checked: S.set[k] || null, onchange: e => { S.set[k] = e.target.checked; if (k === 'bgm') (S.set.bgm ? startBgm() : stopBgm()); if (after) after(); save(); } }));
@@ -1964,7 +1982,8 @@ function settings() {
     h('label', { class: 'k-set' }, h('span', {}, h('b', {}, '朗读语速')), h('select', { onchange: e => { S.set.rate = +e.target.value; save(); } }, [[0.8, '慢'], [1, '正常'], [1.15, '快']].map(([v, n]) => h('option', { value: v, selected: S.set.rate === v || null }, n)))),
     h('label', { class: 'k-set' }, h('span', {}, h('b', {}, '台词难度'), h('small', {}, '默认跟着位分和水平走')), h('select', { onchange: e => { S.set.tier = e.target.value; save(); } }, [['auto', '自动'], ['1', '基础'], ['2', '提高'], ['3', '熟练']].map(([v, n]) => h('option', { value: v, selected: String(S.set.tier) === v || null }, n)))),
     row('review', '评审试玩', '考核自动通过，可以直接选章看剧情（给审稿、试玩用）', () => { close(); settings(); }),
-    S.set.review ? h('button', { class: 'k-btn ghost', type: 'button', disabled: busy || null, onclick: () => { close(); chapterSelect(); } }, '选章试玩') : null),
+    S.set.review ? h('button', { class: 'k-btn ghost', type: 'button', disabled: busy || null, onclick: () => { close(); chapterSelect(); } }, '选章试玩') : null,
+    h('p', { class: 'k-hint k-credits' }, CREDITS)),
   actions: [{ label: '重新进宫', onClick: confirmNew }, { label: '好', kind: 'primary' }] });
 }
 // 评审：直接跳到某一章（前面各章算作已过，位分、等级补到该章的起点）

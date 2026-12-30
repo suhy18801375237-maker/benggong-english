@@ -554,3 +554,96 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 /* 表情泡的小尾巴（泡本身的样式由 world3d.js 内联给出） */
 .w-emote::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 9px; height: 9px; margin-left: -5px; background: #f7ead2; border-right: 2px solid #b98a4a; border-bottom: 2px solid #b98a4a; transform: rotate(45deg); }
 .night .w-emote { filter: brightness(0.92); }
+
+/* ---------- AI 立绘（portraits.js）：脸心永远在框的水平中线、离框顶 --Y，脸半径 --R ---------- */
+.k-mepor, .k-pp, .k-rn .k-rp { position: relative; }
+.pimg, .pcrop { position: absolute; inset: 0; display: block; pointer-events: none; }
+.pimg img, .pcrop img { position: absolute; max-width: none; user-select: none; -webkit-user-drag: none; }
+.pcrop { overflow: hidden; border-radius: inherit; }
+.pcrop img { height: calc(34% / var(--fr)); top: calc(54% - var(--fy) * 34% / var(--fr)); left: calc(50% - var(--fx) * var(--ar) * 34% / var(--fr)); }
+.k-rn.unmet .k-rp .pcrop { filter: brightness(0) opacity(0.28); }
+.pimg img { height: calc(var(--R) / var(--fr)); top: calc(var(--Y) - var(--fy) * var(--R) / var(--fr)); left: calc(50% - var(--fx) * var(--ar) * var(--R) / var(--fr)); transform-origin: 50% 85%; }
+.k-por.img { --R: 50px; --Y: 134px; position: relative; width: 214px; height: 330px; margin-top: -212px; margin-left: -6px; background: none !important; overflow: hidden; filter: drop-shadow(0 6px 9px rgba(60, 20, 10, 0.3)); -webkit-mask-image: linear-gradient(#000 78%, transparent); mask-image: linear-gradient(#000 78%, transparent); }
+.k-por.big.img { --R: 42px; --Y: 104px; width: 172px; height: 250px; margin: 0; }
+.k-por.img:not(.same) .pimg { animation: por-in 0.24s ease-out both; }
+.pmark { position: absolute; display: block; width: calc(var(--R) * 0.8); height: calc(var(--R) * 0.8); left: calc(50% + var(--R) * 0.85); top: calc(var(--Y) - var(--R) * 1.35); animation: pop 0.35s 0.12s both; filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.9)); }
+.pmark svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.ex-worried .pmark { left: calc(50% + var(--R) * 0.78); top: calc(var(--Y) - var(--R) * 0.55); width: calc(var(--R) * 0.5); height: calc(var(--R) * 0.5); }
+.ex-sad .pmark { left: calc(50% - var(--R) * 0.45); top: calc(var(--Y) - var(--R) * 0.98); width: calc(var(--R) * 0.9); height: calc(var(--R) * 0.6); }
+.ex-surprised .pmark { left: calc(50% - var(--R) * 0.4); top: calc(var(--Y) - var(--R) * 2.05); }
+.ex-stern .pmark { left: calc(50% - var(--R) * 0.42); top: calc(var(--Y) - var(--R) * 0.7); width: calc(var(--R) * 0.84); height: calc(var(--R) * 0.5); }
+.ex-happy img { animation: por-hop 0.5s 0.08s ease-out; }
+.ex-angry img { animation: por-shake 0.36s 0.05s linear; }
+.ex-surprised img { animation: por-jump 0.38s 0.04s ease-out; }
+.ex-worried img { animation: por-tremble 0.5s 0.05s ease-in-out; }
+.ex-sad img { filter: saturate(0.85) brightness(0.96); animation: por-droop 0.6s ease-out forwards; }
+@keyframes por-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes por-hop { 0%, 100% { transform: none; } 35% { transform: translateY(-8px); } 62% { transform: translateY(0) scaleY(0.97); } }
+@keyframes por-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-3px); } 40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+@keyframes por-jump { 0%, 100% { transform: none; } 30% { transform: translateY(-10px) scale(1.02); } }
+@keyframes por-droop { to { transform: translateY(3px); } }
+@keyframes por-tremble { 0%, 100% { transform: none; } 25% { transform: rotate(-1deg); } 75% { transform: rotate(1deg); } }
+@media (max-width: 560px) {
+  .k-por.img { --R: 32px; --Y: 86px; width: 136px; height: 214px; margin-top: -134px; margin-left: -4px; }
+  .k-dlg.wide > .k-por.img { --R: 17px; --Y: 46px; top: -84px; width: 70px; height: 104px; }
+}
+@media (prefers-reduced-motion: reduce) { .pimg, .pimg img, .pmark { animation: none !important; } }
+
+.k-credits { margin: 12px 0 0; font-size: 12px; line-height: 1.6; opacity: 0.78; }
+
+/* ---------- 标题页精修：描金朱字、朱印、祥云线、卷轴说明、雕花按钮、健康游戏忠告 ---------- */
+.k-title { gap: 14px; background:
+  radial-gradient(ellipse 80% 62% at 50% 40%, rgba(28, 10, 6, 0) 0%, rgba(28, 10, 6, 0.16) 60%, rgba(28, 10, 6, 0.62) 100%),
+  linear-gradient(180deg, rgba(248, 230, 214, 0.22), rgba(248, 230, 214, 0) 36%, rgba(42, 20, 16, 0.42)); }
+.k-title .k-logo { position: relative; gap: 4px; animation: kLogoIn 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.k-title .k-logo-zh { font-size: 78px; letter-spacing: 0.04em; padding: 0 0.06em;
+  background: linear-gradient(180deg, #e25a3e 0%, #b02c1d 46%, #741710 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1.3px rgba(255, 228, 156, 0.95); paint-order: stroke fill; text-shadow: none;
+  filter: drop-shadow(0 2px 0 rgba(243, 213, 138, 0.95)) drop-shadow(0 10px 18px rgba(80, 12, 4, 0.5)); }
+.k-seal { position: absolute; right: -30px; top: -4px; width: 46px; height: 46px; padding: 4px 3px; border-radius: 5px; writing-mode: vertical-rl;
+  font: 17px/1.08 var(--f-brush); color: #fff3df; background: #b8281c; text-align: center; letter-spacing: 0;
+  box-shadow: inset 0 0 0 2px #b8281c, inset 0 0 0 3.4px rgba(255, 243, 223, 0.92), 0 2px 6px rgba(60, 10, 5, 0.35);
+  transform: rotate(-7deg); opacity: 0.95; animation: kSeal 0.45s 0.95s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.k-title .k-logo-en { font: 600 14px var(--f-en); font-style: normal; text-transform: uppercase; letter-spacing: 0.34em; padding-left: 0.34em; color: #fff4dc; text-shadow: 0 1px 2px rgba(40, 10, 5, 0.75), 0 0 12px rgba(120, 30, 10, 0.4); }
+.k-cloud { width: 240px; height: 18px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='18' viewBox='0 0 240 18'%3E%3Cg fill='none' stroke='%23f3cf72' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M30 9H104M136 9H210'/%3E%3Cpath d='M30 9c-7 0-12-3.5-10-7.5 1.7-3.2 7.4-2.4 7.2 1.4-.1 2.2-2.6 3-3.9 1.6'/%3E%3Cpath d='M210 9c7 0 12-3.5 10-7.5-1.7-3.2-7.4-2.4-7.2 1.4.1 2.2 2.6 3 3.9 1.6'/%3E%3Cpath d='M30 9c-7 0-12 3.5-10 7.5'/%3E%3Cpath d='M210 9c7 0 12 3.5 10 7.5'/%3E%3Cpath d='M112 9l8-6 8 6-8 6z'/%3E%3C/g%3E%3Cg fill='%23f0c868'%3E%3Ccircle cx='108' cy='9' r='1.6'/%3E%3Ccircle cx='132' cy='9' r='1.6'/%3E%3Cpath d='M117 9l3-2.3 3 2.3-3 2.3z'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(60, 20, 5, 0.6)); }
+.k-title .k-tag { max-width: 470px; margin: 2px 0 4px; padding: 12px 22px; border-radius: 3px; color: #3a2317; font-size: 15px; line-height: 1.8;
+  background: linear-gradient(180deg, rgba(253, 248, 236, 0.96), rgba(243, 229, 201, 0.96));
+  box-shadow: 0 0 0 1px rgba(166, 116, 44, 0.6), 0 0 0 4px rgba(253, 248, 236, 0.5), 0 0 0 5px rgba(166, 116, 44, 0.45), 0 10px 26px rgba(30, 10, 5, 0.35);
+  -webkit-backdrop-filter: none; backdrop-filter: none; animation: kRise 0.6s 0.35s both; }
+.k-title-btns { min-width: 268px; gap: 12px; }
+.k-title .k-btn { position: relative; isolation: isolate; height: 50px; padding: 0 30px; border-radius: 0; font-size: 17px; letter-spacing: 0.16em; box-shadow: none; animation: kRise 0.5s both;
+  --cut: 13px; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+  background: linear-gradient(180deg, #f7df9a, #c4902f 48%, #f0cf7a); filter: drop-shadow(0 3px 4px rgba(40, 10, 5, 0.35)); }
+.k-title .k-btn::before { content: ""; position: absolute; inset: 2px; z-index: -1; --c: 12px;
+  clip-path: polygon(var(--c) 0, calc(100% - var(--c)) 0, 100% var(--c), 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, var(--c) 100%, 0 calc(100% - var(--c)), 0 var(--c));
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 246, 214, 0.28) 48%, transparent 58%) -150% 0 / 250% 100% no-repeat, linear-gradient(180deg, #d24d36, #a3271c 55%, #7b190f);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 150, 0.35); }
+.k-title .k-btn.gold { color: #fff3cf; text-shadow: 0 1px 0 rgba(80, 10, 5, 0.6); }
+.k-title .k-btn.gold::before { animation: kSheen 4.5s 1.6s ease-in-out infinite; }
+.k-title .k-btn.ghost { color: #3a2317; background: linear-gradient(180deg, #e9cf92, #b98f4a 50%, #e2c27f); }
+.k-title .k-btn.ghost::before { background: linear-gradient(180deg, #fffaf0, #f3e6c9); box-shadow: inset 0 0 0 1px rgba(185, 143, 74, 0.35); }
+.k-title .k-btn:hover { filter: drop-shadow(0 3px 6px rgba(40, 10, 5, 0.45)) brightness(1.05); }
+.k-title .k-btn:active { transform: translateY(1px); }
+.k-title .k-btn:focus-visible { outline: none; filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px rgba(255, 220, 140, 0.95)); }
+.k-title-btns > :nth-child(1) { animation-delay: 0.55s; }
+.k-title-btns > :nth-child(2) { animation-delay: 0.65s; }
+.k-title-btns > :nth-child(3) { animation-delay: 0.75s; }
+.k-title-btns > :nth-child(4) { animation-delay: 0.85s; }
+.k-title .k-load { margin-top: 2px; font-size: 13px; color: #fff1d8; animation: kRise 0.5s 0.9s both; }
+.k-advice { position: absolute; left: 0; right: 0; bottom: calc(8px + var(--safe-b)); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 18px;
+  color: rgba(255, 244, 226, 0.8); font-size: 11px; line-height: 1.55; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); pointer-events: none; }
+.k-advice b { font-weight: 600; font-size: 11px; letter-spacing: 0.32em; color: rgba(255, 234, 190, 0.92); }
+.k-advice small { font-size: 10px; opacity: 0.8; letter-spacing: 0.06em; }
+@keyframes kLogoIn { from { opacity: 0; transform: translateY(10px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes kSeal { from { opacity: 0; transform: rotate(-7deg) scale(1.9); } to { opacity: 0.95; transform: rotate(-7deg) scale(1); } }
+@keyframes kRise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes kSheen { 0%, 62% { background-position: -150% 0, 0 0; } 100% { background-position: 250% 0, 0 0; } }
+@media (max-width: 560px) {
+  .k-title .k-logo-zh { font-size: 58px; }
+  .k-seal { width: 36px; height: 36px; right: -22px; top: -2px; font-size: 13px; }
+  .k-cloud { width: 200px; }
+  .k-title .k-logo-en { font-size: 12px; letter-spacing: 0.2em; padding-left: 0.2em; white-space: nowrap; }
+  .k-title .k-tag { font-size: 14px; padding: 10px 16px; }
+}
+@media (max-height: 680px) { .k-advice span { display: none; } }
+@media (max-height: 560px) { .k-advice { display: none; } }

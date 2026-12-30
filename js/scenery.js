@@ -5,6 +5,9 @@
 // 另附：heightAt(x,z) 站立高度、hemi/exposure/night 光照补充、margin（blocked 已含的人物半径余量）。
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）；殿的正面朝 +z。
 import { MAPS } from './maps.js';
+import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners } from './foliage.js';
+import { paintGrass } from './groundfx.js';
+import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
 export const SCENERY_MAPS = ['hougong', 'xuanxiu', 'yingtai', 'taiyi', 'yongshou', 'cining', 'yangxin', 'taihe', 'lenggong'];
@@ -26,8 +29,10 @@ export const LIGHTS = {
   night: { sun: { dir: [-0.3, 0.8, 0.5], color: '#9fb4ff', intensity: 0.55 }, sky: { top: '#0e1630', bottom: '#2b2f55', fog: [26, 70], fogColor: '#1b2140' }, hemi: { sky: '#7d8fc9', ground: '#3a3550', intensity: 0.55 }, exposure: 0.98 },
 };
 
+// 对决台四周的院子（不是能走的地图，world3d 进对决时单独搭一份）
+const ARENA = { n: '对决台', bounds: [-17, 17, -16, 14], light: 'spring_day' };
 function mapInfo(id) {
-  const m = MAPS[id];
+  const m = id === 'arena' ? ARENA : MAPS[id];
   if (!m) throw new Error(`scenery: 未知地图 ${id}`);
   const [x0, x1, z0, z1] = m.bounds;
   return { m, bounds: { x0, x1, z0, z1 }, light: LIGHTS[m.light] || LIGHTS.spring_day };
@@ -363,6 +368,7 @@ function makeKit(T, low) {
     K.leafA = grayTex(N, (x, y) => Math.min(255, (0.55 + 0.5 * H[y * N + x]) * 235));
     K.leafN = normalTex(N, H, 3.2);
   }
+  foliageKit(T, K, low, cvs, tex); // 蓬松树冠的叶片卡、花瓣卡（foliage.js）
   // ---- 水面法线：几道正弦叠加，可平铺 ----
   {
     const N = 256, H = new Float32Array(N * N), r = rng(71), waves = [];
@@ -444,6 +450,8 @@ const MS = {
   lamp: { r: 0.5, glow: '#ff7430', dayI: 0.22, nightI: 2.8 },
   snow: { r: 0.88 },
 };
+Object.assign(MS, FOLIAGE_MS);
+
 
 // ======================================================================
 // 搭建器：零件按「组 × 材质」收集，最后合并成少量网格；同时记录寻路、站立高度、灯、水
@@ -702,6 +710,7 @@ function mergeParts(T, K, parts, spec) {
   if (wind) out.setAttribute('wind', new T.BufferAttribute(wind, 1));
   out.computeBoundingSphere();
   out.computeBoundingBox();
+  if (spec.bill) { const cc = mergeCorners(T, parts, K, n); out.setAttribute('corner', cc.attr); out.boundingSphere.radius += cc.pad; out.boundingBox.expandByScalar(cc.pad); }
   return out;
 }
 
@@ -710,12 +719,15 @@ function makeMat(B, key) {
   const T = B.T, K = B.K, s = MS[key] || MS.matte;
   const o = { vertexColors: true, roughness: s.r, metalness: s.m || 0 };
   if (s.map) o.map = K[s.map];
+  if (s.at) o.alphaTest = s.at;
+  if (s.ds) o.side = T.DoubleSide;
   if (s.nmap) { o.normalMap = K[s.nmap]; o.normalScale = new T.Vector2(s.ns || 1, s.ns || 1); }
   if (s.glow) { o.emissive = new T.Color(s.glow); o.emissiveIntensity = s.dayI || 0; if (s.emap) o.emissiveMap = K[s.emap]; }
   const phys = s.cc && !B.low;
   const m = phys ? new T.MeshPhysicalMaterial({ ...o, clearcoat: s.cc, clearcoatRoughness: 0.22 }) : new T.MeshStandardMaterial(o);
   m.userData.key = key;
-  if (s.wind) windify(B, m);
+  if (s.bill) billify(m, B.uTime, false, K.leafGlow);
+  else if (s.wind) windify(B, m);
   if (s.glow) B.glowMats.push(m);
   return m;
 }
@@ -736,7 +748,9 @@ function windify(B, m) {
 function cloneMat(B, m) {
   const c = m.clone();
   c.userData = { ...m.userData };
-  if (MS[m.userData.key] && MS[m.userData.key].wind) windify(B, c);
+  const sp = MS[m.userData.key];
+  if (sp && sp.bill) billify(c, B.uTime, false, B.K.leafGlow);
+  else if (sp && sp.wind) windify(B, c);
   if (MS[m.userData.key] && MS[m.userData.key].glow) B.glowMats.push(c);
   return c;
 }
@@ -766,6 +780,7 @@ function assemble(B, extra = {}) {
       const mesh = new T.Mesh(mergeParts(T, B.K, parts, MS[mk] || MS.matte), mat);
       mesh.castShadow = !key.endsWith('~') && !NOCAST.has(mk);
       mesh.receiveShadow = true;
+      if ((MS[mk] || MS.matte).bill) mesh.customDepthMaterial = cardDepth(B, mk, MS[mk]);
       mesh.name = `${g.name}:${key}`;
       holder.add(mesh);
     }
@@ -1541,7 +1556,11 @@ function limb(B, a, b, r, col = '#6b4a34', taper = 0.72) {
   const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d);
   B.pm('bark', B.K.cyl(taper, 1, 7), col, new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new T.Vector3(r, len + r * 0.4, r)));
 }
-const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => B.p('leaf', geo || B.K.ICO, col, x, y, z, sx, sy, sz, 0, ry, 0, { vy: [0.68, 1.14], w, wy: 1 });
+// 树冠团：里面一个略小的叶团打底，外面插一圈叶片卡（花树是花瓣卡），边缘才蓬松
+const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => {
+  B.p('leaf', geo || B.K.ICO, col, x, y, z, sx * 0.8, sy * 0.8, sz * 0.8, 0, ry, 0, { vy: [0.62, 1.06], w, wy: 1 });
+  canopyCards(B, x, y, z, sx, sy, sz, col, w, ry);
+};
 function vary(T, hex, r, k = 0.12) { const c = new T.Color(hex); const f = 1 + (r() - 0.5) * 2 * k; c.multiplyScalar(f); return `#${c.getHexString()}`; }
 
 // 松：曲干、平伸的枝，枝头一团团云片状针叶
@@ -2018,9 +2037,13 @@ function well(B, x, z, s = 1) {
 // ======================================================================
 const PVS = `attribute float size; attribute float rot; attribute vec4 pcol; varying vec4 vC; varying float vR; uniform float uScale;
 void main() { vC = pcol; vR = rot; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`;
-const PFS = `uniform sampler2D map; varying vec4 vC; varying float vR;
-void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-  vec4 t = texture2D(map, p); gl_FragColor = vec4(vC.rgb * t.rgb, vC.a * t.a); if (gl_FragColor.a < 0.004) discard;
+// uTumble = 1（落花落叶）：转着转着翻面——沿自身一根轴压扁、背光那面暗一点，像在空中打旋
+const PFS = `uniform sampler2D map; uniform float uTumble; varying vec4 vC; varying float vR;
+void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  float tb = cos(vR * 1.37 + 0.6);
+  p.x /= mix(1.0, max(abs(tb), 0.14), uTumble); p += 0.5;
+  if (p.x < 0.0 || p.x > 1.0) discard;
+  vec4 t = texture2D(map, p); gl_FragColor = vec4(vC.rgb * t.rgb * mix(1.0, 0.8 + 0.28 * tb, uTumble), vC.a * t.a); if (gl_FragColor.a < 0.004) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -2031,7 +2054,7 @@ function particleSystem(B, n, tex, add = false) {
   geo.setAttribute('pcol', new T.BufferAttribute(P.col, 4));
   geo.setAttribute('size', new T.BufferAttribute(P.size, 1));
   geo.setAttribute('rot', new T.BufferAttribute(P.rot, 1));
-  const mat = new T.ShaderMaterial({ uniforms: { map: { value: tex }, uScale: { value: 500 } }, vertexShader: PVS, fragmentShader: PFS, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending });
+  const mat = new T.ShaderMaterial({ uniforms: { map: { value: tex }, uScale: { value: 500 }, uTumble: { value: 0 } }, vertexShader: PVS, fragmentShader: PFS, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending });
   const pts = new T.Points(geo, mat);
   pts.frustumCulled = false;
   pts.userData.dynamic = true;
@@ -2046,6 +2069,7 @@ function particleSystem(B, n, tex, add = false) {
 function fallers(B, area, n, kind = 'petal', cols) {
   const K = B.K, T = B.T, tex = kind === 'snow' ? K.flake : kind === 'leaf' ? K.leafSp : K.petal;
   const P = particleSystem(B, B.low ? Math.ceil(n / 2) : n, tex);
+  if (kind !== 'snow') P.pts.material.uniforms.uTumble.value = 1;
   const r = rng(n * 7 + 1), c = new T.Color(), cl = cols || (kind === 'snow' ? ['#ffffff'] : kind === 'leaf' ? ['#f0c24a', '#e6a832', '#f5d66a'] : ['#ffb7c8', '#ffd1dc', '#ffffff']);
   const st = [];
   const [x0, z0, x1, z1] = area, top = kind === 'snow' ? 7 : 3.2;
@@ -2360,7 +2384,9 @@ function cart(B, x, z, ry = 0) {
 // 水面
 function waterMesh(B, shape, o = {}) {
   const T = B.T, K = B.K;
-  if (!B.waterMat) {
+  const lake = !o.color; // 指定了颜色的是地上的水洼，仍用老的平面水；其余是湖、池：风格化湖水（waterfx.js）
+  if (lake) { noteWater(B, shape, o); if (!B.lakeMat) B.lakeMat = lakeMaterial(B, o); }
+  else if (!B.waterMat) {
     const nm = K.waterN.clone();
     nm.repeat.set(0.35, 0.35);
     nm.wrapS = nm.wrapT = T.RepeatWrapping;
@@ -2377,7 +2403,7 @@ function waterMesh(B, shape, o = {}) {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getZ(i); }
   g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-  const m = new T.Mesh(g, B.waterMat);
+  const m = new T.Mesh(g, lake ? B.lakeMat : B.waterMat);
   m.position.y = o.y ?? 0.045;
   m.receiveShadow = true;
   m.name = 'water';
@@ -2440,20 +2466,8 @@ function groundPainter(B, o = {}) {
       G.bricks(s, { size: 1, col, v, seam, stagger: false, bevel: true });
       void w; void h;
     },
-    grass(s, { col = '#8fb86a', n = 1, flowers = 0 } = {}) {
-      G.clip(s, () => {
-        G.fill(s, col);
-        const bb = s.rect || (s.ell ? [s.ell[0] - s.ell[2], s.ell[1] - s.ell[3], s.ell[0] + s.ell[2], s.ell[1] + s.ell[3]] : [Math.min(...s.poly.map(p => p[0])), Math.min(...s.poly.map(p => p[1])), Math.max(...s.poly.map(p => p[0])), Math.max(...s.poly.map(p => p[1]))]);
-        const area = (bb[2] - bb[0]) * (bb[3] - bb[1]);
-        for (let i = 0; i < area * 22 * n; i++) {
-          const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]);
-          g.fillStyle = ['rgba(60,110,50,0.22)', 'rgba(215,235,170,0.28)', 'rgba(120,170,90,0.3)', 'rgba(90,140,60,0.25)'][i % 4];
-          g.beginPath(); g.ellipse(X(x), Z(z), U(0.12 + r() * 0.3), U(0.06 + r() * 0.12), r() * 3, 0, Math.PI * 2); g.fill();
-        }
-        for (let i = 0; i < area * 60 * n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]); g.fillStyle = i % 2 ? 'rgba(50,95,40,0.35)' : 'rgba(200,230,150,0.35)'; g.fillRect(X(x), Z(z), Math.max(1, U(0.02)), Math.max(1.5, U(0.07))); }
-        for (let i = 0; i < area * flowers; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]); g.fillStyle = ['#f7b6c8', '#fff4d6', '#ffffff', '#f49ab0', '#ffe28a', '#c9b6f0'][i % 6]; g.beginPath(); g.arc(X(x), Z(z), U(0.03 + r() * 0.03), 0, Math.PI * 2); g.fill(); }
-      });
-    },
+    // 草地：平滑深浅片区 + 草叶笔触 + 小花（groundfx.js）
+    grass(s, o = {}) { paintGrass(G, s, o); },
     dirt(s, col = '#b59c76') { G.clip(s, () => { G.fill(s, col); for (let i = 0; i < 3000; i++) { g.fillStyle = i % 2 ? 'rgba(90,70,45,0.12)' : 'rgba(240,225,190,0.12)'; g.beginPath(); g.arc(r() * cv.width, r() * cv.height, U(0.04 + r() * 0.12), 0, 7); g.fill(); } }); },
     // 水底：中间深、岸边浅
     bed(s, deep = '#2f6c78', shallow = '#9bb7a0') {
@@ -2713,7 +2727,7 @@ function buildYingtai(B) {
   G.cutOutside(ISL);
   G.finish({ edge: '#8d7a62', base: LAKE, alpha: true });
   lakeBed(B, G, ISL, { y: LAKE });
-  waterMesh(B, { kind: 'rect', x0: G.X0, x1: G.X1, z0: G.Z0, z1: G.Z1 }, { y: WY, list: false, opacity: 0.8 });
+  waterMesh(B, { kind: 'rect', x0: G.X0, x1: G.X1, z0: G.Z0, z1: G.Z1 }, { y: WY, list: false, opacity: 0.8, land: [ISL] });
   for (const w of [[-16.6, 16.6, 7.4, 13.6], [-4.3, 3.4, 2.9, 7.4], [-16.6, 16.6, -13.6, -10.6], [-16.6, -12.5, -10.6, 7.4], [12.4, 16.6, -10.6, 7.4], [10.0, 12.4, -5.5, -2.6]])
     B.water.push({ kind: 'rect', x0: w[0], x1: w[1], z0: w[2], z1: w[3] });
   shoreWall(B, ISL, { y0: LAKE, y1: 0.04 });
@@ -3241,7 +3255,68 @@ flowers = noCast(flowers); stool = noCast(stool); jar = noCast(jar); herbTray = 
 reeds = noCast(reeds); lotus = noCast(lotus); sideTable = noCast(sideTable); teaTable = noCast(teaTable); chair = noCast(chair); shrub = noCast(shrub);
 sundial = noCast(sundial); jialiang = noCast(jialiang); racks = noCast(racks); mat = noCast(mat); fan = noCast(fan); peony = noCast(peony); stoneTable = noCast(stoneTable);
 
-const BUILDERS = { hougong: buildHougong, xuanxiu: buildXuanxiu, yingtai: buildYingtai, taiyi: buildTaiyi, yongshou: buildYongshou, cining: buildCining, yangxin: buildYangxin, taihe: buildTaihe, lenggong: buildLenggong };
+// ---------- 对决院：圆台（world3d 自己画）摆在正中，北面崇文殿，东西游廊，南面宫门 ----------
+// 布景坐标：圆台心在原点，台面比院子地面高 PH；world3d 把整个院子下沉 PH、转个角度对准对决阵型
+export const ARENA_PH = 0.52;
+function buildArena(B) {
+  const K = B.K, low = B.low, PH = ARENA_PH, TH = 1.0, NZ = -16, SZ = 13.6, EX = 16.6, HZ = -12.9;
+  const G = groundPainter(B, { pad: 1.2, seed: 515 });
+  G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#c3b18e', v: 0.1 });
+  imperialWay(G, -1.2, 1.2, -10.6, -7.0);
+  imperialWay(G, -1.2, 1.2, 7.0, SZ + 1.0);
+  G.ao([[-8.4, -15.6, 8.4, -10.4], [-17.5, -16.5, 17.5, NZ + 0.3], [-17.5, SZ - 0.2, 17.5, 15], [-17.5, -16.5, -EX + 0.3, 15], [EX - 0.3, -16.5, 17.5, 15]], 0.6, 0.4);
+  // 圆台脚下一圈阴影，台子不像飘着
+  G.g.save(); const gr = G.g.createRadialGradient(G.X(0), G.Z(0), G.U(6.6), G.X(0), G.Z(0), G.U(8.6));
+  gr.addColorStop(0, 'rgba(50,30,15,0.5)'); gr.addColorStop(1, 'rgba(50,30,15,0)'); G.g.fillStyle = gr; G.g.fillRect(G.X(-9), G.Z(-9), G.U(18), G.U(18)); G.g.restore();
+  litter(G, 0, 0, 12, low ? 70 : 180, ['#ffb7c8', '#ffd1dc', '#ffffff']);
+  G.finish({ edge: '#a8946e' });
+  // 圆台南北两道踏跺（台上的栏杆在这两处留了口）
+  for (const sz of [-1, 1]) B.at(0, 0, sz * 7.45, sz > 0 ? 0 : Math.PI, () => {
+    for (let k = 0; k < 3; k++) B.p('marble', K.BOX, k % 2 ? '#e2dbcd' : '#e9e3d7', 0, (PH * (3 - k)) / 3 - PH / 6, 0.08 + k * 0.3, 2.4 - k * 0.04, PH / 3, 0.32);
+    for (const sx of [-1, 1]) B.p('marble', K.BOX, '#ddd6c8', sx * 1.32, PH / 2 - 0.08, 0.42, 0.18, PH - 0.12, 0.98, 0.42, 0, 0);
+  });
+  // ---- 院墙、南面宫门 ----
+  wall(B, [[-EX, NZ], [EX, NZ]], { h: 1.6, block: false });
+  wall(B, [[EX, NZ], [EX, SZ]], { h: 1.6, block: false });
+  wall(B, [[-EX, SZ], [-EX, NZ]], { h: 1.6, block: false });
+  wall(B, [[-EX, SZ], [-2.0, SZ]], { h: 1.4, block: false });
+  wall(B, [[2.0, SZ], [EX, SZ]], { h: 1.4, block: false });
+  B.at(0, 0, SZ, 0, () => gateHall(B, { n: 3, bw: 1.15, d: 1.4, hc: 1.45, base: 0.26, roof: { type: 'xieshan', color: Y.yellow }, plaque: '景运门', name: 'gate', k: 0.95, walk: true }));
+  for (const sx of [-1, 1]) lion(B, sx * 1.6, SZ + 1.0, 0, -sx, 0.95);
+  // ---- 北：高台上的崇文殿（重檐歇山，七开间） ----
+  terrace(B, -8.2, -15.4, 8.2, -10.4, TH, { stairs: [{ side: 's', c: 0, w: 3.0, run: 1.1, yulu: true }, { side: 's', c: -5.8, w: 1.2, run: 1.2 }, { side: 's', c: 5.8, w: 1.2, run: 1.2 }] });
+  B.at(0, TH, HZ, 0, () => hall(B, { n: 7, bw: 1.2, d: 3.0, hc: 1.9, base: 0, openBays: 1, roof: { double: true, type: 'xieshan', color: Y.yellow }, plaque2: '崇文殿', name: 'hall', block: false, lamps: true, steps: false }));
+  B.at(0, TH, 0, 0, () => { for (const sx of [-1, 1]) { burner(B, sx * 4.6, -10.95, 0.6); palaceLamp(B, sx * 7.4, -10.9, 0.95); } });
+  // ---- 东西游廊（廊下挂灯），廊后配殿 ----
+  for (const sx of [-1, 1]) {
+    gallery(B, [sx * 12.6, 9.0], [sx * 12.6, -8.6], { w: 1.4, hc: 1.45, cap: Y.green, name: sx < 0 ? 'gal-w' : 'gal-e', benchSide: sx, walk: false });
+    if (!low) for (const z of [-6.0, -1.6, 2.8, 7.0]) hangLamp(B, sx * 12.6, 1.3, z, 0.7);
+    B.at(sx * 14.8, 0, 0.2, -sx * Math.PI / 2, () => hall(B, { n: 5, bw: 1.05, d: 1.5, hc: 1.35, base: 0.16, porch: 0.3, roof: { type: 'xieshan', color: Y.yellow }, name: sx < 0 ? 'side-w' : 'side-e', block: false }));
+  }
+  // ---- 圆台四周：铜鹤、铜缸、宫灯、旗；御路两侧花盆 ----
+  for (const sx of [-1, 1]) {
+    crane(B, sx * 6.2, -8.4, 1.0, sx * 0.5);
+    vat(B, sx * 9.0, -6.2, 0.9);
+    vat(B, sx * 9.0, 6.6, 0.9);
+    burner(B, sx * 8.2, 0.2, 0.8);
+    for (const z of [-4.2, 4.4]) palaceLamp(B, sx * 9.6, z, 1.0);
+    for (const z of [8.6, 11.4]) palaceLamp(B, sx * 2.0, z, 0.95);
+    banner(B, sx * 5.6, 9.6, 0.9, sx < 0 ? '#e6b43a' : '#c9402a');
+    pot(B, sx * 3.2, 12.2, sx < 0 ? '#f6d36b' : '#f4a9bd', 1.2);
+  }
+  // ---- 树：台前两棵古松，四角海棠，墙外银杏 ----
+  for (const sx of [-1, 1]) {
+    pine(B, sx * 10.4, -11.4, 1.25);
+    blossomTree(B, sx * 10.2, 10.4, 1.15);
+    if (!low) blossomTree(B, sx * 14.6, -13.4, 1.0, { c1: '#fbe4ea', c2: '#f4b6c6' });
+  }
+  B.group('trees-out', () => {
+    for (const [x, z, s] of [[-11.0, -17.2, 1.2], [-3.4, -17.4, 1.1], [4.0, -17.3, 1.15], [11.4, -17.1, 1.2]]) pine(B, x, z, s, { block: false });
+  }, false);
+  fallers(B, [-14, -12, 14, 12], low ? 40 : 90, 'petal');
+}
+
+const BUILDERS = { arena: buildArena, hougong: buildHougong, xuanxiu: buildXuanxiu, yingtai: buildYingtai, taiyi: buildTaiyi, yongshou: buildYongshou, cining: buildCining, yangxin: buildYangxin, taihe: buildTaihe, lenggong: buildLenggong };
 
 // ======================================================================
 // Art-D：太和殿广场（taihe）、冷宫（lenggong）

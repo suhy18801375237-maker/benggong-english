@@ -5,6 +5,9 @@
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）。
 // 通用的搭建工具（贴图、合并、寻路形状、屋顶、树……）抄自 scenery.js 的一个早期版本，这里独立维护，不 import 它。
 import { MAPS } from './maps.js';
+import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners } from './foliage.js';
+import { paintGrass } from './groundfx.js';
+import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成、并通过站位检查的地图（只会列 yuanming）
 export const SCENERY_MAPS = ['yuanming'];
@@ -357,6 +360,7 @@ function makeKit(T, low) {
     K.leafA = grayTex(N, (x, y) => Math.min(255, (0.55 + 0.5 * H[y * N + x]) * 235));
     K.leafN = normalTex(N, H, 3.2);
   }
+  foliageKit(T, K, low, cvs, tex); // 蓬松树冠的叶片卡、花瓣卡（foliage.js）
   // ---- 水面法线：几道正弦叠加，可平铺 ----
   {
     const N = 256, H = new Float32Array(N * N), r = rng(71), waves = [];
@@ -442,6 +446,8 @@ const MS = {
   fwall: { r: 0.88, map: 'fwall', gen: 'fwall', uvs: 2.0, at: 0.32, ds: 1, ao: 1 },
   xwin: { r: 0.34, map: 'xwin', gen: 'xwin', emap: 'xwinE', own: 1, at: 0.5, glow: '#ffbb73', dayI: 0, nightI: 1.7 },
 };
+Object.assign(MS, FOLIAGE_MS);
+
 // 每张图可以覆盖材质的发光强度：B.dayGlow / B.nightGlow = { lamp: 1.1, ... }
 const glowDay = (B, k) => (B.dayGlow && B.dayGlow[k] != null ? B.dayGlow[k] : (MS[k] && MS[k].dayI) || 0);
 const glowNight = (B, k) => (B.nightGlow && B.nightGlow[k] != null ? B.nightGlow[k] : (MS[k] && MS[k].nightI) || 0);
@@ -703,6 +709,7 @@ function mergeParts(T, K, parts, spec) {
   if (wind) out.setAttribute('wind', new T.BufferAttribute(wind, 1));
   out.computeBoundingSphere();
   out.computeBoundingBox();
+  if (spec.bill) { const cc = mergeCorners(T, parts, K, n); out.setAttribute('corner', cc.attr); out.boundingSphere.radius += cc.pad; out.boundingBox.expandByScalar(cc.pad); }
   return out;
 }
 
@@ -719,7 +726,8 @@ function makeMat(B, key) {
   const phys = s.cc && !B.low;
   const m = phys ? new T.MeshPhysicalMaterial({ ...o, clearcoat: s.cc, clearcoatRoughness: 0.22 }) : new T.MeshStandardMaterial(o);
   m.userData.key = key;
-  if (s.wind) windify(B, m);
+  if (s.bill) billify(m, B.uTime, false, K.leafGlow);
+  else if (s.wind) windify(B, m);
   if (s.glow) B.glowMats.push(m);
   return m;
 }
@@ -740,7 +748,9 @@ function windify(B, m) {
 function cloneMat(B, m) {
   const c = m.clone();
   c.userData = { ...m.userData };
-  if (MS[m.userData.key] && MS[m.userData.key].wind) windify(B, c);
+  const sp = MS[m.userData.key];
+  if (sp && sp.bill) billify(c, B.uTime, false, B.K.leafGlow);
+  else if (sp && sp.wind) windify(B, c);
   if (MS[m.userData.key] && MS[m.userData.key].glow) B.glowMats.push(c);
   return c;
 }
@@ -770,6 +780,7 @@ function assemble(B, extra = {}) {
       const mesh = new T.Mesh(mergeParts(T, B.K, parts, MS[mk] || MS.matte), mat);
       mesh.castShadow = !key.endsWith('~') && !NOCAST.has(mk);
       mesh.receiveShadow = true;
+      if ((MS[mk] || MS.matte).bill) mesh.customDepthMaterial = cardDepth(B, mk, MS[mk]);
       mesh.name = `${g.name}:${key}`;
       holder.add(mesh);
     }
@@ -1384,7 +1395,11 @@ function limb(B, a, b, r, col = '#6b4a34', taper = 0.72) {
   const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d);
   B.pm('bark', B.K.cyl(taper, 1, 7), col, new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new T.Vector3(r, len + r * 0.4, r)));
 }
-const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => B.p('leaf', geo || B.K.ICO, col, x, y, z, sx, sy, sz, 0, ry, 0, { vy: [0.68, 1.14], w, wy: 1 });
+// 树冠团：里面一个略小的叶团打底，外面插一圈叶片卡（花树是花瓣卡），边缘才蓬松
+const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => {
+  B.p('leaf', geo || B.K.ICO, col, x, y, z, sx * 0.8, sy * 0.8, sz * 0.8, 0, ry, 0, { vy: [0.62, 1.06], w, wy: 1 });
+  canopyCards(B, x, y, z, sx, sy, sz, col, w, ry);
+};
 function vary(T, hex, r, k = 0.12) { const c = new T.Color(hex); const f = 1 + (r() - 0.5) * 2 * k; c.multiplyScalar(f); return `#${c.getHexString()}`; }
 
 // 松：曲干、平伸的枝，枝头一团团云片状针叶
@@ -1655,9 +1670,13 @@ function well(B, x, z, s = 1) {
 // ======================================================================
 const PVS = `attribute float size; attribute float rot; attribute vec4 pcol; varying vec4 vC; varying float vR; uniform float uScale;
 void main() { vC = pcol; vR = rot; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = size * uScale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`;
-const PFS = `uniform sampler2D map; varying vec4 vC; varying float vR;
-void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y) + 0.5;
-  vec4 t = texture2D(map, p); gl_FragColor = vec4(vC.rgb * t.rgb, vC.a * t.a); if (gl_FragColor.a < 0.004) discard;
+// uTumble = 1（落花落叶）：转着转着翻面——沿自身一根轴压扁、背光那面暗一点，像在空中打旋
+const PFS = `uniform sampler2D map; uniform float uTumble; varying vec4 vC; varying float vR;
+void main() { vec2 p = gl_PointCoord - 0.5; float c = cos(vR), s = sin(vR); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  float tb = cos(vR * 1.37 + 0.6);
+  p.x /= mix(1.0, max(abs(tb), 0.14), uTumble); p += 0.5;
+  if (p.x < 0.0 || p.x > 1.0) discard;
+  vec4 t = texture2D(map, p); gl_FragColor = vec4(vC.rgb * t.rgb * mix(1.0, 0.8 + 0.28 * tb, uTumble), vC.a * t.a); if (gl_FragColor.a < 0.004) discard;
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -1668,7 +1687,7 @@ function particleSystem(B, n, tex, add = false) {
   geo.setAttribute('pcol', new T.BufferAttribute(P.col, 4));
   geo.setAttribute('size', new T.BufferAttribute(P.size, 1));
   geo.setAttribute('rot', new T.BufferAttribute(P.rot, 1));
-  const mat = new T.ShaderMaterial({ uniforms: { map: { value: tex }, uScale: { value: 500 } }, vertexShader: PVS, fragmentShader: PFS, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending });
+  const mat = new T.ShaderMaterial({ uniforms: { map: { value: tex }, uScale: { value: 500 }, uTumble: { value: 0 } }, vertexShader: PVS, fragmentShader: PFS, transparent: true, depthWrite: false, blending: add ? T.AdditiveBlending : T.NormalBlending });
   const pts = new T.Points(geo, mat);
   pts.frustumCulled = false;
   pts.userData.dynamic = true;
@@ -1683,6 +1702,7 @@ function particleSystem(B, n, tex, add = false) {
 function fallers(B, area, n, kind = 'petal', cols) {
   const K = B.K, T = B.T, tex = kind === 'snow' ? K.flake : kind === 'leaf' ? K.leafSp : K.petal;
   const P = particleSystem(B, B.low ? Math.ceil(n / 2) : n, tex);
+  if (kind !== 'snow') P.pts.material.uniforms.uTumble.value = 1;
   const r = rng(n * 7 + 1), c = new T.Color(), cl = cols || (kind === 'snow' ? ['#ffffff'] : kind === 'leaf' ? ['#f0c24a', '#e6a832', '#f5d66a'] : ['#ffb7c8', '#ffd1dc', '#ffffff']);
   const st = [];
   const [x0, z0, x1, z1] = area, top = kind === 'snow' ? 7 : 3.2;
@@ -1768,7 +1788,9 @@ function jar(B, x, z, s = 1, col = '#6e4a34', lid = true, y = 0) {
 
 function waterMesh(B, shape, o = {}) {
   const T = B.T, K = B.K;
-  if (!B.waterMat) {
+  const lake = !o.color; // 指定了颜色的是地上的水洼，仍用老的平面水；其余是湖、池：风格化湖水（waterfx.js）
+  if (lake) { noteWater(B, shape, o); if (!B.lakeMat) B.lakeMat = lakeMaterial(B, o); }
+  else if (!B.waterMat) {
     const nm = K.waterN.clone();
     nm.repeat.set(0.35, 0.35);
     nm.wrapS = nm.wrapT = T.RepeatWrapping;
@@ -1785,7 +1807,7 @@ function waterMesh(B, shape, o = {}) {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getZ(i); }
   g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-  const m = new T.Mesh(g, B.waterMat);
+  const m = new T.Mesh(g, lake ? B.lakeMat : B.waterMat);
   m.position.y = o.y ?? 0.045;
   m.receiveShadow = true;
   m.name = 'water';
@@ -1848,20 +1870,8 @@ function groundPainter(B, o = {}) {
       G.bricks(s, { size: 1, col, v, seam, stagger: false, bevel: true });
       void w; void h;
     },
-    grass(s, { col = '#8fb86a', n = 1, flowers = 0 } = {}) {
-      G.clip(s, () => {
-        G.fill(s, col);
-        const bb = s.rect || (s.ell ? [s.ell[0] - s.ell[2], s.ell[1] - s.ell[3], s.ell[0] + s.ell[2], s.ell[1] + s.ell[3]] : [Math.min(...s.poly.map(p => p[0])), Math.min(...s.poly.map(p => p[1])), Math.max(...s.poly.map(p => p[0])), Math.max(...s.poly.map(p => p[1]))]);
-        const area = (bb[2] - bb[0]) * (bb[3] - bb[1]);
-        for (let i = 0; i < area * 22 * n; i++) {
-          const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]);
-          g.fillStyle = ['rgba(60,110,50,0.22)', 'rgba(215,235,170,0.28)', 'rgba(120,170,90,0.3)', 'rgba(90,140,60,0.25)'][i % 4];
-          g.beginPath(); g.ellipse(X(x), Z(z), U(0.12 + r() * 0.3), U(0.06 + r() * 0.12), r() * 3, 0, Math.PI * 2); g.fill();
-        }
-        for (let i = 0; i < area * 60 * n; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]); g.fillStyle = i % 2 ? 'rgba(50,95,40,0.35)' : 'rgba(200,230,150,0.35)'; g.fillRect(X(x), Z(z), Math.max(1, U(0.02)), Math.max(1.5, U(0.07))); }
-        for (let i = 0; i < area * flowers; i++) { const x = bb[0] + r() * (bb[2] - bb[0]), z = bb[1] + r() * (bb[3] - bb[1]); g.fillStyle = ['#f7b6c8', '#fff4d6', '#ffffff', '#f49ab0', '#ffe28a', '#c9b6f0'][i % 6]; g.beginPath(); g.arc(X(x), Z(z), U(0.03 + r() * 0.03), 0, Math.PI * 2); g.fill(); }
-      });
-    },
+    // 草地：平滑深浅片区 + 草叶笔触 + 小花（groundfx.js）
+    grass(s, o = {}) { paintGrass(G, s, o); },
     dirt(s, col = '#b59c76') { G.clip(s, () => { G.fill(s, col); for (let i = 0; i < 3000; i++) { g.fillStyle = i % 2 ? 'rgba(90,70,45,0.12)' : 'rgba(240,225,190,0.12)'; g.beginPath(); g.arc(r() * cv.width, r() * cv.height, U(0.04 + r() * 0.12), 0, 7); g.fill(); } }); },
     // 水底：中间深、岸边浅
     bed(s, deep = '#2f6c78', shallow = '#9bb7a0') {

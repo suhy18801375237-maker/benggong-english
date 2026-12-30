@@ -1,4 +1,5 @@
-// 美术：全部为参数化 SVG（立绘、场景、图标、赏赐），无外部图片
+// 美术：参数化 SVG（立绘、场景、图标、赏赐）；有 AI 立绘图的人物改用图（portraits.js）
+import { porImg } from './portraits.js';
 
 // ---------- 立绘（对话头像） ----------
 // portrait(who, expr, { rank, crop }) → SVG 字符串。画布 200×280：脸中线 x=100，双眼 y≈150，光从左上来。
@@ -434,6 +435,7 @@ function extras(ex) {
 }
 
 export function portrait(who, expr = 'calm', o = {}) {
+  if (!o.svg) { const im = porImg(who, expr, o); if (im) return im; } // o.svg：一定要 SVG（分享卡画到 canvas 上）
   const base = CHAR[who] || CHAR.me;
   const c = who === 'me' && o.rank != null ? { ...base, ...ME_BY_RANK[Math.min(9, Math.max(0, Math.round(o.rank) || 0))] } : base;
   const ex = EYE[expr] ? expr : 'calm', P = EYE[ex];

@@ -1,4 +1,7 @@
-// 声音：英文朗读（优先 Claude 语音能力，退回浏览器 speechSynthesis）、跟读识别、音效、古筝风背景乐
+// 声音：英文朗读（先用预录的 Kokoro 角色语音，没录的句子再用 Claude 语音能力，最后退回浏览器 speechSynthesis）、
+// 跟读识别、音效、古筝风背景乐
+import { voiceKey, isDynamic } from './voicekey.js';
+import { VOICE_KEYS } from './voice_data.js';
 let tts = null;
 let dict = null;
 let ctx = null;
@@ -60,19 +63,19 @@ function pickVoice(who) {
   const natural = list.filter(v => /google|natural|premium|enhanced/i.test(v.name));
   return (natural.find(v => re.test(v.name)) || list.find(v => re.test(v.name)) || natural[0] || list[0]);
 }
-function fallbackSpeak(lines) {
+function fallbackSpeak(lines, inSeq) {
   if (!('speechSynthesis' in window)) return Promise.resolve();
   speechSynthesis.cancel();
   return new Promise(resolve => {
     let left = lines.length;
-    emit(true);
+    if (!inSeq) emit(true);
     lines.forEach((l, i) => {
       const u = new SpeechSynthesisUtterance(l.text);
       const v = pickVoice(l.who);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = getS().accent === 'us' ? 'en-US' : 'en-GB';
       u.rate = Math.max(0.6, Math.min(1.4, (getS().rate || 1) * 0.95));
       u.pitch = PITCH[l.who] || 1;
-      const done = () => { left -= 1; if (left <= 0) { emit(false); resolve(); } };
+      const done = () => { left -= 1; if (left <= 0) { if (!inSeq) emit(false); resolve(); } };
       u.onend = done;
       u.onerror = done;
       speechSynthesis.speak(u);
@@ -80,16 +83,68 @@ function fallbackSpeak(lines) {
   });
 }
 
+// ---------- 预录语音：一个复用的 <audio>（第一次在点击里解锁，之后 iOS 也能接着播），变速不变调 ----------
+const clipEl = typeof Audio === 'function' ? new Audio() : null;
+let clipTok = null, clipUnlocked = false;
+if (clipEl) clipEl.preload = 'auto';
+const clipUrl = l => (l && !isDynamic(l.text) && VOICE_KEYS.has(voiceKey(l.who, l.text)) ? `assets/voice/${voiceKey(l.who, l.text)}.mp3` : null);
+export const hasClip = (text, who = 'me') => !!clipUrl({ text, who });
+function silentWav() { // 0.05 秒静音 WAV，用来在第一次点击时解锁 <audio>
+  const n = 1200, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 24000, true); v.setUint32(28, 48000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function unlockClip() {
+  if (!clipEl || clipUnlocked || !VOICE_KEYS.size) return;
+  clipUnlocked = true;
+  try { clipEl.src = silentWav(); const p = clipEl.play(); if (p && p.catch) p.catch(() => { clipUnlocked = false; }); } catch { clipUnlocked = false; }
+}
+const clipBad = new Set(); // 这次会话里加载失败的文件（例如某个部署没带语音包），之后直接用合成语音
+function playClip(url) { // → true 播完；false 没播成（文件缺失、被拦），调用方改用合成语音
+  return new Promise(res => {
+    const el = clipEl;
+    let t = null, started = false;
+    const done = ok => { el.onended = el.onerror = el.onplaying = null; clearTimeout(t); res(ok); };
+    el.onplaying = () => { started = true; };
+    el.onended = () => done(true);
+    el.onerror = () => { clipBad.add(url); done(false); };
+    el.src = url;
+    const r = Math.max(0.6, Math.min(1.4, getS().rate || 1));
+    el.playbackRate = r; el.defaultPlaybackRate = r;
+    el.preservesPitch = el.webkitPreservesPitch = el.mozPreservesPitch = true;
+    t = setTimeout(() => done(started), 30000); // 兜底：卡住也别把剧情挂死
+    try { const p = el.play(); if (p && p.catch) p.catch(() => done(false)); } catch { done(false); }
+  });
+}
+async function playSeq(arr) {
+  const tok = clipTok = {};
+  emit(true);
+  for (const l of arr) {
+    if (clipTok !== tok) return;
+    const u = clipUrl(l);
+    const ok = u && !clipBad.has(u) ? await playClip(u) : false;
+    if (!ok && clipTok === tok) await speakTTS([l], true);
+  }
+  if (clipTok === tok) { clipTok = null; emit(false); }
+}
+
 export function stopSpeech() {
+  clipTok = null;
+  if (clipEl) { try { clipEl.pause(); } catch { /* 已停 */ } }
   try { tts && tts.stop(); } catch (e) { /* ignore */ }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   emit(false);
 }
 
-// lines: 字符串，或 [{text, who}]
+// lines: 字符串，或 [{text, who}]。有预录的句子播录音，没有的用合成语音补上
 export function speak(lines, who = 'me') {
   const arr = (Array.isArray(lines) ? lines : [{ text: lines, who }]).filter(l => l && l.text);
   if (!arr.length) return Promise.resolve();
+  if (clipEl && arr.some(l => { const u = clipUrl(l); return u && !clipBad.has(u); })) { stopSpeech(); return playSeq(arr); }
+  return speakTTS(arr);
+}
+function speakTTS(arr, inSeq) {
   const rate = getS().rate || 1;
   if (tts) {
     const payload = arr.length === 1
@@ -99,13 +154,13 @@ export function speak(lines, who = 'me') {
       const code = e && e.code;
       if (code === 'not_granted' || code === 'unavailable' || code === 'capability_disabled' || code === 'capability_removed') {
         tts = null;
-        return fallbackSpeak(arr);
+        return fallbackSpeak(arr, inSeq);
       }
-      if (code === 'busy' || code === 'rate_limited') return fallbackSpeak(arr);
+      if (code === 'busy' || code === 'rate_limited') return fallbackSpeak(arr, inSeq);
       return undefined;
     });
   }
-  return fallbackSpeak(arr);
+  return fallbackSpeak(arr, inSeq);
 }
 export const isSpeaking = () => speaking;
 
@@ -142,7 +197,7 @@ function ac() {
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-export function unlockAudio() { ac(); }
+export function unlockAudio() { ac(); unlockClip(); }
 
 function env(g, t0, a, peak, dec) {
   g.gain.setValueAtTime(0.0001, t0);
