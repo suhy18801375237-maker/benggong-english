@@ -26,6 +26,9 @@ export const VOICE_MAP = {
   env: ['bm_george', 0.95],    // 艾希沃思爵士：英式
   he: ['bm_lewis', 0.95],      // 何太医
   zhang: ['bm_daniel', 0.88],  // 张阁老：老臣
+  crowd_f: ['af_aoede', 1.04], // 宫里来往的宫女（crowd.js）
+  crowd_e: ['bm_fable', 1.06], // 跑腿的小太监
+  crowd_g: ['am_fenrir', 0.95], // 守门的侍卫
 };
 export const kokoroOf = who => VOICE_MAP[who] || VOICE_MAP.me;
 

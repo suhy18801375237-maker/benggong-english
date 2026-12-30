@@ -1963,7 +1963,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       id, o, q: quality, root, body, headPivot, meshes, wisp, mats: [bodyMat, headMat].filter(Boolean), depth, U, top: r.top, neck: r.neck,
       tag, nm, mark, kind, K, pose: POSE[K.pose] || POSE.none, rank,
       x: o.x || 0, z: o.z || 0, y: 0, face: o.face || 0, want: o.face || 0, path: [], speed: o.speed || 3.4, moving: false, done: null,
-      seed: Math.random() * 10, s, hidden: false, wander: o.wander || null, idleAt: 0, inBattle,
+      seed: Math.random() * 10, s, hidden: false, wander: o.wander || null, route: routeOf(o), idleAt: 0, inBattle,
       eyes: 0, mouth: 0, blinkAt: now + 800 + Math.random() * 4000, blinkEnd: 0, eyeOver: null, talkUntil: 0, emo: null,
       walkPh: 0, walkK: 0, armOver: null, hemP: [0, 0], hemV: [0, 0], tasP: new T.Vector3(), tasV: new T.Vector3(), pvx: 0, pvz: 0, px: o.x || 0, pz: o.z || 0, nod: 0,
     };
@@ -1971,6 +1971,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (o.model) { e.modelKey = o.model; loadGlb(o.model).then(g => g && glbLib.then(([, SU]) => attachGlb(e, g, SU))); }
     return e;
   }
+  // 来回走的路线（群演）：从随机一站起，走到一站停 wait[0]+随机 wait[1] 毫秒
+  const routeOf = o => (o.route && o.route.length ? { pts: o.route, i: Math.floor(Math.random() * o.route.length), wait: o.wait || [1400, 2600] } : null);
   function setMark(e, m) { e.mark.textContent = m || ''; e.mark.className = `w-mark${m ? ' on' : ''}${m === '?' ? ' q' : ''}`; }
   function killEnt(e) {
     e.dead = true;
@@ -2655,13 +2657,17 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       if (d > 0.001) e.want = Math.atan2(dx, dz);
       if (d <= sp) { e.x = tx; e.z = tz; e.path.shift(); } else { e.x += (dx / d) * sp; e.z += (dz / d) * sp; }
       e.moving = true;
-      if (!e.path.length) { e.moving = false; const r = e.done; e.done = null; r && r(true); }
+      if (!e.path.length) { e.moving = false; if (e.route) e.idleAt = now + e.route.wait[0] + Math.random() * e.route.wait[1]; const r = e.done; e.done = null; r && r(true); }
     } else {
       e.moving = false;
       if (e.wander && now > e.idleAt) {
         e.idleAt = now + 2500 + Math.random() * 4000;
         const a = Math.random() * Math.PI * 2, r = Math.random() * e.wander.r;
         go(e, e.wander.x + Math.cos(a) * r, e.wander.z + Math.sin(a) * r);
+      } else if (e.route && now > e.idleAt) {
+        const p = e.route.pts[e.route.i++ % e.route.pts.length];
+        e.idleAt = now + 900; // 走不到就过一会儿换下一站
+        go(e, p[0], p[1]);
       }
     }
     let da = e.want - e.face;
@@ -3209,6 +3215,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         if ('mark' in o) setMark(old, o.mark);
         if (o.cls != null) old.tag.className = `w-tag ${o.cls}`;
         old.wander = o.wander || null;
+        old.route = routeOf(o);
         api.show(id, true);
         return;
       }
@@ -3234,6 +3241,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     place(id, x, z, face) { const e = get(id); if (!e) return; if (e.done) { const r = e.done; e.done = null; r(false); } e.path = []; e.x = e.px = x; e.z = e.pz = z; e.gy = null; if (face != null) e.face = e.want = face; },
     go(id, x, z, near = 0, speed) { const e = ents.get(id); if (!e) return Promise.resolve(false); if (speed) e.speed = speed; return go(e, x, z, near); },
     stop(id) { const e = ents.get(id); if (e) { e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } } },
+    // 让来回走、转悠的人停下 ms 毫秒（被点了要说话）
+    hold(id, ms = 4000) { const e = ents.get(id); if (!e) return; e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } e.idleAt = performance.now() + ms; },
     tapFx,
     say(id, text, ms = 2600) {
       const e = get(id);

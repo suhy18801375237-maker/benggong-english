@@ -7,6 +7,7 @@ import { isTiered, RANK_N, RANK_EN, SURNAMES, RANK_ROBE, addrOf, selfOf, meEn, t
 import { CAST, castOf } from './cast.js';
 import { modelFor } from './models.js';
 import { MAPS, MAP_ORDER, spotXZ } from './maps.js';
+import { CROWD, CROWD_LINES, CROWD_VOICE } from './crowd.js';
 import { CH, CHAPTER_ORDER, loadChapters, nextChapter, chapterLabel, COMMON, GHOST_SPOTS, ENDINGS, ENDING_NAMES } from './chapters/index.js';
 import { createCAT, SELF, rankFor, CSE_DESC } from './placement.js';
 import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, newProfileTheta, order } from './bank.js';
@@ -389,6 +390,7 @@ async function travel(mapId, at = null, face = null, { instant = false } = {}) {
   spawnResidents(true);
   spawnParty(true);
   spawnGhosts();
+  spawnCrowd();
   if (fade) await fadeIn(fade);
 }
 function spawnResidents(force) {
@@ -430,6 +432,47 @@ function spawnGhosts() {
     W.spawn(`_gh${i}`, { kind: 'ghost', col: castOf('ghost').col, name: '健忘鬼', x, z, mark: '!', speed: 0.8, wander: { x, z, r: 1.1 } });
     spawned.add(`_gh${i}`);
   }
+}
+// 宫里来往的宫人（crowd.js）：换图、昼夜切换时重摆；夜里只留守门的侍卫；自动试玩时不摆
+let crowdN = 0;
+const crowdLast = {};
+function spawnCrowd() {
+  for (let i = 0; i < crowdN; i++) { W.remove(`_cw${i}`); spawned.delete(`_cw${i}`); }
+  crowdN = 0;
+  if (AUTO.on || !S.made) return;
+  (CROWD[S.map] || []).forEach((c, i) => {
+    if (S.night && !c.at) return;
+    const base = castOf(c.who) || {};
+    const at = spotXZ(S.map, c.at || (c.route && c.route[0]) || c.wander);
+    if (!at) return;
+    const route = c.route ? c.route.map(p => spotXZ(S.map, p)).filter(Boolean) : null;
+    const w = c.wander ? spotXZ(S.map, c.wander) : null;
+    const id = `_cw${i}`;
+    W.spawn(id, { kind: base.kind || 'maid', col: c.col || base.col, name: base.n || '', cls: 'crowd', x: at[0], z: at[1], face: c.face ?? 0, mark: null, speed: c.speed || 1.8, ...(route ? { route } : {}), ...(w ? { wander: { x: w[0], z: w[1], r: c.r || 1.2 } } : {}) });
+    spawned.add(id);
+    crowdN = i + 1;
+  });
+}
+// 点了宫人：停下、转身，用一句简单的英语打招呼（不连着两次说同一句）
+async function crowdTalk(id) {
+  const c = (CROWD[S.map] || [])[+id.slice(3)];
+  if (!c) return;
+  W.hold(id, 6000);
+  const p = W.pos(id);
+  if (!p) return;
+  const ok = await W.go('me', p.x, p.z, 1.25);
+  if (!ok || busy || !W.has(id)) return;
+  const m = W.pos('me'), q = W.pos(id);
+  W.face('me', q.x, q.z);
+  W.face(id, m.x, m.z);
+  W.hold(id, 4500);
+  const lines = CROWD_LINES[c.who] || CROWD_LINES.maid;
+  let k = Math.floor(Math.random() * lines.length);
+  if (lines.length > 1 && k === crowdLast[c.who]) k = (k + 1) % lines.length;
+  crowdLast[c.who] = k;
+  W.emote(id, c.who === 'guard' ? '!' : '♪');
+  W.say(id, `${plain(lines[k].en)}\n${fmt(lines[k].zh)}`, 3600);
+  sayEn(lines[k].en, CROWD_VOICE[c.who] || 'lady');
 }
 // 每到一个节点（含读档）：清掉上一段戏摆的人，常驻的人回位，摆好这段戏的人，标出要找的人
 function applyBeat() {
@@ -477,6 +520,7 @@ async function onEnt(id) {
   if (id.startsWith('pr_')) { const p = room.peers.find(q => `pr_${q.peer}` === id); toast(`${p && p.presence ? String(p.presence.n || '').slice(0, 8) : '队友'} · 你的队友`); return; }
   const p = W.pos(id);
   if (!p) return;
+  if (id.startsWith('_cw')) { crowdTalk(id); return; }
   const ghost = id.startsWith('_gh');
   const ok = await W.go('me', p.x, p.z, ghost ? 1.0 : 1.25);
   if (!ok || busy) return;
@@ -612,7 +656,7 @@ async function step(st) {
   if (st.join) return join(st.join);
   if (st.leave) return leave(st.leave);
   if (st.map) { if ('night' in st) S.night = !!st.night; await travel(st.map, st.at ?? null, st.face ?? null); setBgmMood(baseMood()); return; }
-  if ('night' in st) { S.night = !!st.night; closeDlg(); setBgmMood(baseMood()); await W.setNight(S.night, AUTO.on); spawnGhosts(); return; }
+  if ('night' in st) { S.night = !!st.night; closeDlg(); setBgmMood(baseMood()); await W.setNight(S.night, AUTO.on); spawnGhosts(); spawnCrowd(); return; }
   if (st.unlock) return unlockMap(st.unlock);
   if (st.meet) { const big = needIntro(st.meet); if (big) await meetCard(st.meet); return meet(st.meet, big); }
   if (st.scene) { const fn = W.sceneState || W.setSceneState || W.setState; for (const [k, v] of Object.entries(st.scene)) if (fn) fn.call(W, k, v); return; }
