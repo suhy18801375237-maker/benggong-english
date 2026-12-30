@@ -375,6 +375,7 @@ async function travel(mapId, at = null, face = null, { instant = false } = {}) {
   const changing = !W.mapId || W.mapId !== mapId || S.map !== mapId;
   const fade = instant || AUTO.on ? null : await fadeOut(changing ? MAPS[mapId].n : '', changing ? mapId : '');
   closeDlg();
+  if (changing) scriptLook = false;
   W.stop('me');
   W.look(null);
   if (!W.has('me')) spawnMe(xz[0], xz[1], face);
@@ -664,7 +665,7 @@ async function step(st) {
   if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) await walkTo(st.walk, p, 0, st.speed); return; }
   if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) await walkTo('me', p); return; }
   if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) W.place('me', p[0], p[1], st.face); return; }
-  if ('look' in st) { const p = st.look == null ? null : spotXZ(S.map, st.look); W.look(p ? p[0] : null, p ? p[1] : null); return; }
+  if ('look' in st) { const p = st.look == null ? null : spotXZ(S.map, st.look); scriptLook = !!p; talkCam = false; W.look(p ? p[0] : null, p ? p[1] : null); return; }
   if (st.emote) { if (W.emote) W.emote(st.emote, st.icon); else W.say(st.emote, st.icon, 1300); if (!AUTO.on) await sleep(450); return; }
   if (st.wait) { closeDlg(); if (!AUTO.on) await sleep(Math.min(5000, st.wait)); return; }
   if (st.sfx) { if (!AUTO.on) sfx(st.sfx); return; }
@@ -737,7 +738,25 @@ function dlgBox(cls = '') {
   for (const k of Object.keys(dlg.dataset)) delete dlg.dataset[k];
   return dlg;
 }
-function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } }
+// Talk camera: while lines are spoken the camera eases into its close framing (lower angle, nearer, soft background)
+// on the speaker and the heroine, and lets go when the dialogue box closes. A script `look` step takes precedence.
+let talkCam = false, scriptLook = false;
+function frameTalk(st) {
+  if (AUTO.on || scriptLook || !W || W.mode !== 'world') return;
+  const a = W.pos('me');
+  if (!a) return;
+  const b = !st.me && st.s && W.has(st.s) ? W.pos(st.s) : null;
+  let x = a.x, z = a.z;
+  if (b) {
+    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    if (d > 6) return;
+    x = (a.x + b.x) / 2; z = (a.z + b.z) / 2;
+    if (d < 3) { W.face('me', b.x, b.z); W.face(st.s, a.x, a.z); } // a close conversation: the two turn to each other
+  }
+  W.look(x, z, true);
+  talkCam = true;
+}
+function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
 function waitTap(el, delay = 220) {
   if (AUTO.on) return sleep(AUTO.ms);
   return new Promise(res => {
@@ -836,6 +855,7 @@ function sayLine(st) {
   const en = T(st.en), zh = T(st.zh);
   if (!en && !zh) return Promise.resolve();
   alog(`${c.n}：${plain(en || '')} ${fmt(zh || '')}`.slice(0, 90));
+  frameTalk(st);
   const box = dlgBox(c.art ? '' : 'noart');
   box.append(
     porEl(c.art, st.e),
