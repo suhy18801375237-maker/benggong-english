@@ -88,7 +88,7 @@ export function paintGrass(G, s, { col = '#8fb86a', n = 1, flowers = 0, tufts = 
 export const GRASS_MS = { grass: { r: 0.92, wind: 1 } };
 const tuftCache = new WeakMap();
 // 三种草丛：每丛 6–8 片折叶（中间一道棱，任何角度看都有厚度），根部挤在一起、往外斜、叶尖弯
-function tuftGeos(T) {
+export function tuftGeos(T) {
   if (tuftCache.has(T)) return tuftCache.get(T);
   const out = [];
   for (let v = 0; v < 3; v++) {

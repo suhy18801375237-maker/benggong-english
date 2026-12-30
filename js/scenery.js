@@ -6,7 +6,8 @@
 // 坐标约定同 maps.js：x 向东，z 向南（朝镜头）；殿的正面朝 +z。
 import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, alphaDepth } from './foliage.js';
-import { paintGrass, scatterTufts, GRASS_MS } from './groundfx.js';
+import { paintGrass, scatterTufts, GRASS_MS, tuftGeos } from './groundfx.js';
+import { puddleMaterial, puddleEdge } from './puddles.js';
 import { lakeMaterial, noteWater } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
@@ -48,6 +49,7 @@ export async function buildMap(T, id, ctx = {}) {
     BUILDERS[id](B);
     mb = assemble(B);
     mb.blooms = B.blooms;
+    mb.puddles = B.puddles || null;
   } else mb = placeholder(T, id, ctx, info);
   if (ctx.night) mb.setNight(true);
   return mb;
@@ -1821,12 +1823,24 @@ function lotus(B, x, z, s = 1, flower = false) {
     B.p('leaf', K.cyl(1, 1, 5), '#4f8a46', x, 0.12, z, 0.012, 0.16, 0.012, 0, 0, 0, { w: 0.2 });
   }
 }
+// reed clump: tall arching blades (the grass tuft shapes stretched up) round a few cattails, a thin stem with a
+// brown velvet head and a pale spike on top
 function reeds(B, x, z, n = 9, s = 1) {
-  const r = rng(Math.round(x * 3 + z * 5) + 41), K = B.K;
-  for (let i = 0; i < n; i++) {
-    const a = r() * 6.28, d = r() * 0.4 * s, h = (0.7 + r() * 0.5) * s, lx = (r() - 0.5) * 0.2;
-    B.p('leaf', K.BOX, i % 3 ? '#8fa65a' : '#a8b46a', x + Math.cos(a) * d, h / 2, z + Math.sin(a) * d, 0.025, h, 0.025, 0, 0, lx, { w: 1.0, wy: 1 });
-    if (i % 2) B.p('leaf', K.ICO1, '#8a6a42', x + Math.cos(a) * d - lx * h * 0.5, h + 0.04, z + Math.sin(a) * d, 0.025, 0.08, 0.025, 0, 0, lx, { w: 1.0 });
+  const r = rng(Math.round(x * 3 + z * 5) + 41), K = B.K, T = B.T, geos = tuftGeos(T);
+  const nt = Math.max(2, Math.round(n / 3));
+  for (let i = 0; i < nt; i++) {
+    const a = r() * 6.28, d = r() * 0.28 * s, k = (0.85 + r() * 0.4) * s;
+    B.p('grass', geos[i % 3], vary(T, i % 2 ? '#7f9a4c' : '#93a95c', r, 0.08), x + Math.cos(a) * d, 0, z + Math.sin(a) * d, 0.34 * k, 1.0 * k, 0.34 * k, 0, r() * 6.28, 0, { w: 0.9, wy: 1, vy: [0.62, 1.12], ao: false });
+  }
+  const nc = Math.max(1, Math.round(n / 3));
+  for (let i = 0; i < nc; i++) {
+    const a = r() * 6.28, d = r() * 0.3 * s, h = (0.85 + r() * 0.45) * s, lx = (r() - 0.5) * 0.16, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    const tx = px - Math.sin(lx) * h, ty = Math.cos(lx) * h;
+    B.p('grass', K.cyl(0.7, 1, 5), '#7d8f4a', px - Math.sin(lx) * h / 2, ty / 2, pz, 0.009 * s, h, 0.009 * s, 0, 0, lx, { w: 1.0, wy: 1 });
+    B.p('grass', K.cyl(1, 1, 8), vary(T, '#6e4a2c', r, 0.08), tx - Math.sin(lx) * 0.05 * s, ty + 0.05 * s, pz, 0.024 * s, 0.11 * s, 0.024 * s, 0, 0, lx, { w: 1.0, ao: false });
+    B.p('grass', K.SPH, '#6e4a2c', tx - Math.sin(lx) * 0.105 * s, ty + 0.105 * s, pz, 0.024 * s, 0.014 * s, 0.024 * s, 0, 0, lx, { w: 1.0, ao: false });
+    B.p('grass', K.SPH, '#6e4a2c', tx + Math.sin(lx) * 0.005 * s, ty - 0.005 * s, pz, 0.024 * s, 0.014 * s, 0.024 * s, 0, 0, lx, { w: 1.0, ao: false });
+    B.p('grass', K.cone(4), '#b7ad7a', tx - Math.sin(lx) * 0.15 * s, ty + 0.15 * s, pz, 0.006 * s, 0.08 * s, 0.006 * s, 0, 0, lx, { w: 1.0 });
   }
 }
 
@@ -2776,7 +2790,7 @@ function waterMesh(B, shape, o = {}) {
     const nm = K.waterN.clone();
     nm.repeat.set(0.35, 0.35);
     nm.wrapS = nm.wrapT = T.RepeatWrapping;
-    B.waterMat = new T.MeshStandardMaterial({ color: o.color || '#3d7f8f', roughness: 0.07, metalness: 0.08, normalMap: nm, normalScale: new T.Vector2(0.32, 0.32), transparent: true, opacity: o.opacity ?? 0.84, envMapIntensity: 1.35 });
+    B.waterMat = puddleMaterial(T, nm, { color: o.color, opacity: o.opacity ?? 0.84 }); // ragged soft edge; mirrors the world when the world turns the mirror on
     B.onUpdate(t => { nm.offset.set(t * 0.012, t * 0.008); });
     B.disposers.push(() => nm.dispose());
   }
@@ -2789,8 +2803,10 @@ function waterMesh(B, shape, o = {}) {
   const p = g.attributes.position, uv = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getZ(i); }
   g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  if (!lake) { if (shape.kind === 'ellipse') puddleEdge(T, g, shape.x, shape.z, shape.a, shape.b); else g.setAttribute('aEdge', new T.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
   const m = new T.Mesh(g, lake ? B.lakeMat : B.waterMat);
   m.position.y = o.y ?? 0.045;
+  if (!lake) (B.puddles || (B.puddles = { meshes: [], y: m.position.y, uniforms: [B.waterMat.userData.puddle] })).meshes.push(m);
   m.receiveShadow = true;
   m.name = 'water';
   B.root.add(m);
@@ -3371,15 +3387,34 @@ function yingbi(B, x, z, w = 3.0, h = 1.7, o = {}) {
 }
 // 石桌 + 四只鼓墩
 function stoneTable(B, x, z, s = 1) {
-  const K = B.K;
-  B.p('stone', K.cyl(0.62, 0.9, 14), '#b9b4aa', x, 0.25 * s, z, 0.2 * s, 0.5 * s, 0.2 * s);
-  B.p('marble', K.cyl(1, 0.96, 24), '#d9d3c6', x, 0.54 * s, z, 0.48 * s, 0.07 * s, 0.48 * s);
+  // round top with a rounded, slightly undercut edge on a turned pedestal; four drum stools with nail rows,
+  // bands and four carved oval panels
+  const K = B.K, S = (mk, g, col, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0, o) => B.p(mk, g, col, x + px * s, py * s, z + pz * s, sx * s, sy * s, sz * s, rx, ry, rz, o);
+  const top = K.lathe('stTop', [[0, 0.515], [0.43, 0.515], [0.462, 0.524], [0.478, 0.54], [0.482, 0.562], [0.476, 0.58], [0.46, 0.592], [0.42, 0.597], [0, 0.598]], 32);
+  const ped = K.lathe('stPed', [[0, 0], [0.25, 0], [0.252, 0.03], [0.238, 0.042], [0.205, 0.056], [0.165, 0.095], [0.135, 0.155], [0.122, 0.235], [0.126, 0.315], [0.142, 0.395], [0.172, 0.455], [0.205, 0.495], [0.218, 0.516], [0, 0.516]], 24);
+  S('marble', top, '#ded8cb', 0, 0, 0, 1, 1, 1);
+  S('marble', ped, '#d0c9bb', 0, 0, 0, 1, 1, 1);
+  S('marble', K.ring(0.1, 24), '#c6bfb1', 0, 0.235, 0, 0.124, 0.124, 0.124, Math.PI / 2, 0, 0);
+  const drum = K.lathe('stDrum', [[0, 0], [0.132, 0], [0.138, 0.012], [0.134, 0.03], [0.142, 0.045], [0.156, 0.085], [0.168, 0.14], [0.174, 0.21], [0.168, 0.28], [0.156, 0.335], [0.142, 0.375], [0.134, 0.39], [0.14, 0.402], [0.14, 0.418], [0.12, 0.424], [0, 0.426]], 24);
   for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2, sx = x + Math.cos(a) * 0.78 * s, sz = z + Math.sin(a) * 0.78 * s;
-    B.p('stone', K.cyl(1, 1, 14), '#c4beb2', sx, 0.2 * s, sz, 0.15 * s, 0.38 * s, 0.15 * s);
-    B.p('stone', K.SPH, '#cbc5b9', sx, 0.22 * s, sz, 0.18 * s, 0.12 * s, 0.18 * s);
-    B.p('stone', K.cyl(1, 1, 14), '#d2ccc0', sx, 0.39 * s, sz, 0.14 * s, 0.03 * s, 0.14 * s);
-    B.circ(sx, sz, 0.17 * s, 0.12);
+    const a = Math.PI / 4 + (i * Math.PI) / 2, ca = Math.cos(a), sa = Math.sin(a);
+    B.at(x + ca * 0.78 * s, 0, z + sa * 0.78 * s, -a, () => {
+      const T = (mk, g, col, px, py, pz, sx, sy, sz, rx = 0, ry = 0, rz = 0) => B.p(mk, g, col, px * s, py * s, pz * s, sx * s, sy * s, sz * s, rx, ry, rz);
+      T('marble', drum, '#d7d1c4', 0, 0, 0, 1, 1, 1);
+      for (const y of [0.052, 0.372]) T('marble', K.ring(0.14, 24), '#cdc6b8', 0, y, 0, 0.141, 0.141, 0.141, Math.PI / 2, 0, 0);
+      if (!B.low) {
+        for (const [y, rr] of [[0.068, 0.149], [0.356, 0.149]]) for (let k = 0; k < 14; k++) {
+          const b = (k / 14) * Math.PI * 2;
+          T('marble', K.ICO0, '#e3ddd1', Math.cos(b) * rr, y, Math.sin(b) * rr, 0.009, 0.009, 0.009);
+        }
+        for (let k = 0; k < 4; k++) { // four oval panels, sunk and framed
+          const b = (k / 4) * Math.PI * 2 + Math.PI / 4, cb = Math.cos(b), sb = Math.sin(b);
+          T('marble', K.SPH, '#aaa395', cb * 0.163, 0.21, sb * 0.163, 0.05, 0.07, 0.014, 0, Math.PI / 2 - b, 0);
+          T('marble', K.ring(0.09, 20), '#e2dccf', cb * 0.172, 0.21, sb * 0.172, 0.054, 0.074, 0.054, 0, Math.PI / 2 - b, 0);
+        }
+      }
+    });
+    B.circ(x + ca * 0.78 * s, z + sa * 0.78 * s, 0.17 * s, 0.12);
   }
   B.circ(x, z, 0.48 * s, 0.2);
 }
@@ -3439,8 +3474,16 @@ function buildYongshou(B) {
   for (const sx of [-1, 1]) G.dirt({ rect: sx < 0 ? [-5.4, 6.1, -3.1, 7.4] : [3.1, 6.1, 5.4, 7.4] }, '#6f5a42');
   G.ao([[-3.7, -8.2, 3.7, -4.2], [-16, -13, 16, NZ + 0.25], [-16, SZ - 0.2, 16, 13], [-16, -13, -EX + 0.25, 13], [EX - 0.25, -13, 16, 13],
     [-10.5, -4.4, -8.1, -0.4], [8.1, -4.4, 10.5, -0.4], [-11.6, -0.4, -10.2, 8.4], [10.2, -0.4, 11.6, 8.4], [-9.1, -0.3, -5.9, 2.9]], 0.6, 0.38);
+  // puddles: a darker damp halo soaks the stone round each one before the ground canvas is finished
+  const PUD = [[2.4, 3.3, 0.9, 0.5], [-2.8, 0.9, 0.7, 0.38], [3.3, 5.3, 0.6, 0.32], [-5.0, 5.4, 0.8, 0.42], [1.6, -2.9, 0.5, 0.28], [6.2, -0.2, 0.55, 0.3], [-6.2, -3.6, 0.5, 0.26]];
+  for (const [x, z, a, b] of PUD) {
+    const g = G.g; g.save(); g.translate(G.X(x), G.Z(z)); g.scale(1, b / a);
+    const gr = g.createRadialGradient(0, 0, G.U(a * 0.6), 0, 0, G.U(a * 1.45));
+    gr.addColorStop(0, 'rgba(48,56,62,0.3)'); gr.addColorStop(1, 'rgba(48,56,62,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, G.U(a * 1.45), 0, Math.PI * 2); g.fill(); g.restore();
+  }
   G.finish({ edge: '#8f8a80', rough: 0.55, env: 1.3 });
-  for (const [x, z, a, b] of [[2.4, 3.3, 0.9, 0.5], [-2.8, 0.9, 0.7, 0.38], [3.3, 5.3, 0.6, 0.32], [-5.0, 5.4, 0.8, 0.42], [1.6, -2.9, 0.5, 0.28], [6.2, -0.2, 0.55, 0.3], [-6.2, -3.6, 0.5, 0.26]]) waterMesh(B, { kind: 'ellipse', x, z, a, b }, { y: 0.012, color: '#6d7c84', opacity: 0.6, list: false });
+  for (const [x, z, a, b] of PUD) waterMesh(B, { kind: 'ellipse', x, z, a, b }, { y: 0.012, color: '#6d7c84', opacity: 0.6, list: false });
   // ---- 院墙、垂花门、门内影壁 ----
   wall(B, [[-EX, NZ], [EX, NZ]], { h: 1.45 });
   wall(B, [[EX, NZ], [EX, SZ]], { h: 1.45 });

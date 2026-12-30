@@ -1482,17 +1482,36 @@ function flowers(B, x0, z0, x1, z1, n, cols = ['#f49ab0', '#fff4d6', '#ffe28a', 
   }
 }
 // 山石：几块变形的石头
+// 法线按位置合并：非索引几何里同一位置的顶点共用面积加权的平均法线（光滑，没有接缝）
+function weldNormals(T, g) {
+  const P = g.attributes.position, n = P.count, acc = new Map(), keys = new Array(n);
+  const key = i => `${Math.round(P.getX(i) * 1e4)},${Math.round(P.getY(i) * 1e4)},${Math.round(P.getZ(i) * 1e4)}`;
+  for (let t = 0; t + 2 < n; t += 3) {
+    const ax = P.getX(t), ay = P.getY(t), az = P.getZ(t);
+    const ux = P.getX(t + 1) - ax, uy = P.getY(t + 1) - ay, uz = P.getZ(t + 1) - az, vx = P.getX(t + 2) - ax, vy = P.getY(t + 2) - ay, vz = P.getZ(t + 2) - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (let q = 0; q < 3; q++) { const k = (keys[t + q] = key(t + q)), a = acc.get(k); if (a) { a[0] += nx; a[1] += ny; a[2] += nz; } else acc.set(k, [nx, ny, nz]); }
+  }
+  const N = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { const a = acc.get(keys[i]), l = Math.hypot(a[0], a[1], a[2]) || 1; N[i * 3] = a[0] / l; N[i * 3 + 1] = a[1] / l; N[i * 3 + 2] = a[2] / l; }
+  g.setAttribute('normal', new T.BufferAttribute(N, 3));
+  return g;
+}
 function rockGeo(B, seed) {
-  const K = B.K;
+  const K = B.K, T = B.T;
   K.rocks = K.rocks || [];
   if (!K.rocks[seed]) {
-    const g = new B.T.IcosahedronGeometry(1, 1), P = g.attributes.position, n = noiseFn(100 + seed, 8);
+    const g = new T.IcosahedronGeometry(1, B.low ? 1 : 2), P = g.attributes.position, n = noiseFn(100 + seed, 8), n2 = noiseFn(150 + seed, 8), col = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) {
       const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
-      const k = 0.72 + 0.5 * n(x * 2 + 4, z * 2 + y * 1.3 + 4) - (y < -0.3 ? 0.25 * (-0.3 - y) : 0);
+      const a = n(x * 2 + 4, z * 2 + y * 1.3 + 4), b = n2(x * 5 + 1, y * 5 + z * 3 + 2);
+      const k = 0.72 + 0.5 * a + 0.14 * (b - 0.5) - (y < -0.3 ? 0.25 * (-0.3 - y) : 0);
       P.setXYZ(i, x * k, y * k * 0.85, z * k);
+      const c = Math.max(0.62, Math.min(1.08, 0.7 + 0.42 * a + 0.3 * (b - 0.5)));
+      col.set([c, c, c], i * 3);
     }
-    g.computeVertexNormals();
+    g.setAttribute('color', new T.BufferAttribute(col, 3));
+    weldNormals(T, g);
     g.userData.shared = true;
     K.rocks[seed] = g;
   }
@@ -2637,7 +2656,9 @@ function buildYuanming(B) {
   // 湖：岸石、残荷、垂柳
   waterMesh(B, { kind: 'ellipse', x: LAKE.x, z: LAKE.z, a: LAKE.a + 0.05, b: LAKE.b + 0.05 });
   B.ell(LAKE.x, LAKE.z, LAKE.a, LAKE.b, MARGIN, B.hard);
-  { const nr = low ? 18 : 30; for (let i = 0; i < nr; i++) { const a = (i / nr) * Math.PI * 2; rock(B, LAKE.x + Math.cos(a) * (LAKE.a + 0.12), 0.04, LAKE.z + Math.sin(a) * (LAKE.b + 0.12), 0.18 + (i % 3) * 0.05, i % 3 ? '#a9a497' : '#8f8b80', a, i); } }
+  { const nr = low ? 18 : 30, rr = rng(4242); for (let i = 0; i < nr; i++) { // shore stones: flat-ish, mixed sizes, cool greys (some with a hint of moss)
+    const a = (i / nr) * Math.PI * 2 + (rr() - 0.5) * 0.12, sz = 0.15 + rr() * 0.17, cols = ['#97a1a6', '#858f91', '#a6abaa', '#88937f'];
+    B.p('stone', rockGeo(B, i % 5), vary(B.T, cols[Math.floor(rr() * 4)], rr, 0.06), LAKE.x + Math.cos(a) * (LAKE.a + 0.1 + rr() * 0.06), 0.005, LAKE.z + Math.sin(a) * (LAKE.b + 0.1 + rr() * 0.06), sz * (1.05 + rr() * 0.3), sz * (0.55 + rr() * 0.25), sz * (0.9 + rr() * 0.2), 0, a + rr(), 0, { ao: true, cs: sz >= 0.3 }); } }
   for (const [x, z, s] of [[-12.0, 10.0, 0.9], [-10.6, 9.4, 0.7], [-6.4, 10.4, 0.8], [-5.0, 9.6, 0.65], [-8.4, 9.2, 0.75]]) {
     B.p('leaf', K.cyl(1, 1, low ? 8 : 12), '#7d8a4a', x, 0.06, z, 0.24 * s, 0.015, 0.24 * s, 0.08, 0, 0.05, { w: 0.1 });
     B.p('leaf', K.cyl(1, 1, 5), '#6b6a3a', x + 0.15 * s, 0.2, z, 0.01, 0.3, 0.01, 0, 0, 0.2, { w: 0.2 });

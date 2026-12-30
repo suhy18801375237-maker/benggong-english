@@ -6,6 +6,7 @@ import { MAPS, spotXZ } from './maps.js';
 import { createKoi } from './koi.js';
 import { createBirds } from './birds.js';
 import { createButterflies } from './butterflies.js';
+import { createMirror } from './puddles.js';
 
 // three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
 const THREE_URL = 'three';
@@ -513,6 +514,7 @@ float chHole() {
   // 鸟叫、扑翅的声音：离主角越远越轻（15 米外听不见），按在屏幕上的左右分声道；交给 app.js 的音效
   const _bv = new T.Vector3();
   const butterflies = createButterflies(T, scene); // 花丛边的蝴蝶（花的位置由 scenery 的 B.bloom 记下）
+  const mirror = createMirror(T, renderer, scene); // puddles that mirror the world (high quality only)
   const birds = createBirds(T, scene, { onSound: (kind, x, z, n) => {
     if (!opts.onSound || mode !== 'world') return;
     const me = ents.get('me'), cx = me ? me.x : want.tx, cz = me ? me.z : want.tz, v = 1 - Math.hypot(x - cx, z - cz) / 15;
@@ -3234,6 +3236,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       birds.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low');
     } catch (err) { console.warn('[birds]', err); birds.clear(); }
     try { butterflies.setMap(id, mb.blooms, groundY, quality === 'low'); } catch (err) { console.warn('[butterflies]', err); butterflies.clear(); }
+    try { const pd = mb.puddles; if (quality === 'high' && pd) mirror.set(pd.meshes, pd.y, pd.uniforms); else mirror.clear(); } catch (err) { console.warn('[mirror]', err); mirror.clear(); }
     setFadeables(mb.fadeables);
     waters = (mb.water || []).filter(Boolean);
     const lamps = (mb.lanterns || []).map(l => (Array.isArray(l) ? { x: l[0], y: l[1], z: l[2] } : l)).filter(l => l && Number.isFinite(l.x));
@@ -3383,6 +3386,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     G_U.uHairL.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
     G_U.uHairC.value.copy(sun.color).multiplyScalar(sun.intensity);
     // 画
+    if (mode === 'world') mirror.render(camera, 0.72);
     if (quality === 'high' && post) {
       grade.time = now / 16;
       if (mode === 'battle') { grade.tilt = [0.4, 0.5, 0.32, 0.28]; grade.dof[0] = 0; }
