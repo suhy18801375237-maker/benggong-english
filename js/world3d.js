@@ -78,7 +78,7 @@ const KIND = {
   ghost: { face: 'ghost' },
 };
 // 主角位分档（对齐 design/notes-artP.md「主角位分档」）：头饰、袍面纹样、镶边、披领、领约、朝珠
-// head：bun 小两把头 / lachi 大拉翅 / feng 凤钿 / fengguan 凤冠 / dianzi 鎏金钿子；tas：大拉翅左右各几串流苏
+// head：bun 小两把头 / lachi 大拉翅 / dianzi 鎏金钿子；tas：大拉翅左右各几串流苏；crest：7、8 档大拉翅正中换成金凤冠饰（对齐立绘）
 const LADY = [
   { head: 'bun', lvl: 0, mask: 'plain', trim: '#f3efe6' },
   { head: 'bun', lvl: 1, mask: 'qi' },
@@ -87,8 +87,8 @@ const LADY = [
   { head: 'lachi', lvl: 4, mask: 'rich', tas: [1, 0] },
   { head: 'lachi', lvl: 5, mask: 'rich', tas: [2, 0] },
   { head: 'lachi', lvl: 6, mask: 'rich', tas: [2, 1], trim: '#2f4f7a', ear3: 1 },
-  { head: 'feng', lvl: 7, mask: 'phoenix', yue: 1 },
-  { head: 'fengguan', lvl: 8, mask: 'phoenix', pi: '#2f4f7a', yue: 1 },
+  { head: 'lachi', lvl: 7, mask: 'phoenix', yue: 1, crest: 1, tas: [0, 0] },
+  { head: 'lachi', lvl: 8, mask: 'phoenix', pi: '#2f4f7a', yue: 1, crest: 2, tas: [0, 0] },
   { head: 'dianzi', lvl: 9, mask: 'shou', pi: '#26254a', trim: '#1d1b33', yue: 1, beads: 1 },
 ];
 
@@ -699,6 +699,9 @@ varying float vOl;
 uniform vec3 uGold, uRim, uHairL, uHairC;
 uniform float uOlK, uGlowK;
 uniform vec2 uFace;
+#ifdef CH_EMB
+uniform sampler2D uEmb;
+#endif
 float chGold = 0.0;
 #ifdef CH_FACE
 varying vec3 vHT;
@@ -754,6 +757,10 @@ if (vOl > 0.5) {
     vec3 chC = vec3(vColor) * (0.6 + 0.5 * chT.b);
     chC = mix(chC, vC2, chT.r);
     chC = mix(chC, mix(chC, vec3(1.0, 0.985, 0.96), 0.8), smoothstep(0.92, 0.99, chT.b)); // B 满：浅色的绣花和白边（带一点底下的颜色）
+    #ifdef CH_EMB
+    vec4 chE = texture2D(uEmb, vMapUv); // 彩绣层（预乘透明度）
+    chC = chC * (1.0 - chE.a) + chE.rgb;
+    #endif
     chGold = chT.g;
     diffuseColor.rgb *= mix(chC, uGold, chGold);
   #endif
@@ -803,9 +810,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   }
   function charMat(U, tex, face) {
     const m = new T.MeshPhysicalMaterial({ vertexColors: true, map: tex, roughness: 1, metalness: 1, sheen: 1, sheenRoughness: 0.42, sheenColor: '#ffffff' });
+    const emb = !face && tex && tex.userData && tex.userData.emb;
     if (face) m.defines = { CH_FACE: '' };
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, G_U); chInject(sh, false); };
-    m.customProgramCacheKey = () => `ch3${face ? 'F' : 'B'}`;
+    else if (emb) m.defines = { ...m.defines, CH_EMB: '' };
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, G_U); if (emb) sh.uniforms.uEmb = { value: emb }; chInject(sh, false); };
+    m.customProgramCacheKey = () => `ch3${face ? 'F' : emb ? 'BE' : 'B'}`;
     return m;
   }
   function charDepth(U) {
@@ -1019,7 +1028,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (maskCache.has(key)) return maskCache.get(key);
     const S = quality === 'high' ? 1024 : 512, BW = S * 0.75, cv = document.createElement('canvas');
     cv.width = cv.height = S;
-    const g = cv.getContext('2d');
+    let g = cv.getContext('2d'); // 画彩绣层时临时换成另一张画布
     const { vAt, rAt, L } = profInfo(PROF[profName]);
     const X = u => u * BW, Y = v => (1 - v) * S, YH = y => Y(vAt(y));
     const BASE = '#0000c8', TRIM = '#ff00c8', GOLD = '#00ffc8';
@@ -1070,15 +1079,6 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; g.beginPath(); g.ellipse(Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0.26, 0.13, a, 0, 7); g.fill(); }
       g.beginPath(); g.arc(0, 0, 0.18, 0, 7); g.fill();
     };
-    const dragon = () => { // 简化团龙：外圈、盘身、龙首、几片云
-      g.strokeStyle = GOLD; g.lineWidth = 0.07; g.beginPath(); g.arc(0, 0, 0.95, 0, 7); g.stroke();
-      g.lineWidth = 0.16; g.beginPath();
-      for (let k = 0; k <= 40; k++) { const t = k / 40, a = t * Math.PI * 3.2 + 0.4, r = 0.72 - t * 0.5; k ? g.lineTo(Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-      g.stroke();
-      g.fillStyle = GOLD; g.beginPath(); g.ellipse(0.12, -0.05, 0.2, 0.15, 0.3, 0, 7); g.fill();
-      for (let k = 0; k < 7; k++) { const a = k * 0.9; g.beginPath(); g.arc(Math.cos(a) * 0.62, Math.sin(a) * 0.62, 0.05, 0, 7); g.fill(); }
-      g.beginPath(); g.arc(-0.05, 0.05, 0.1, 0, 7); g.fill();
-    };
     const plum = flip => () => { // 折枝梅：一根弯枝（比底色深一点）、两根小枝、五朵花、三个花苞
       g.save(); g.scale(flip ? -1 : 1, 1);
       g.strokeStyle = '#000064'; g.lineCap = 'round';
@@ -1090,17 +1090,81 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       for (const [x, y] of [[0.3, -0.4], [-0.55, 0.12], [0.45, 0.16]]) { g.beginPath(); g.arc(x, y, 0.065, 0, 7); g.fill(); }
       g.restore();
     };
-    const phoenixMed = () => { // 团凤：外圈、回首的凤身、双翅、三根长尾翎
-      g.strokeStyle = GOLD; g.fillStyle = GOLD; g.lineWidth = 0.07;
+    const phoenixRing = () => { // 团凤的金圈（凤本身在彩绣层）
+      g.strokeStyle = GOLD; g.lineWidth = 0.07;
       g.beginPath(); g.arc(0, 0, 0.95, 0, 7); g.stroke();
-      g.lineWidth = 0.14; g.beginPath(); g.moveTo(-0.38, -0.5); g.bezierCurveTo(0.05, -0.55, 0.28, -0.12, 0.02, 0.12); g.stroke();
-      g.beginPath(); g.arc(-0.44, -0.52, 0.12, 0, 7); g.fill();
-      g.beginPath(); g.moveTo(-0.55, -0.55); g.lineTo(-0.72, -0.5); g.lineTo(-0.55, -0.47); g.fill();
-      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(-0.4 + k * 0.08, -0.7 - k * 0.03, 0.045, 0, 7); g.fill(); }
-      for (const k of [-1, 1]) { g.beginPath(); g.ellipse(0.12 + k * 0.28, -0.2 - k * 0.05, 0.34, 0.12, k * 0.7 - 0.35, 0, 7); g.fill(); }
-      g.lineWidth = 0.07;
-      for (let k = 0; k < 3; k++) { const ex = 0.42 - k * 0.36, ey = 0.74 - Math.abs(k - 1) * 0.08; g.beginPath(); g.moveTo(0.02, 0.12); g.bezierCurveTo(0.3, 0.3, ex + 0.1, ey - 0.35, ex, ey); g.stroke(); g.beginPath(); g.arc(ex, ey, 0.08, 0, 7); g.fill(); }
     };
+    // 团纹位置 [u, 高度, 半径（米）]：前后各一个大的，两侧中间各一个（右侧让开大襟），下面一排小的
+    const PH_SPOTS = [[0.5, 0.6, 0.1], [0, 0.6, 0.1], [1, 0.6, 0.1], [0.21, 0.46, 0.075], [0.77, 0.46, 0.075], [0.5, 0.33, 0.07], [0, 0.33, 0.07], [1, 0.33, 0.07]];
+    const DR_SPOTS = [[0.5, 0.58, 0.1], [0, 0.58, 0.1], [1, 0.58, 0.1], [0.21, 0.42, 0.072], [0.77, 0.42, 0.072]];
+    const dragonColor = () => { // 彩绣团龙：金身盘一圈、正面龙头在当中、额前一颗红火珠、身上几簇红火苗、四只爪
+      const coil = () => { g.beginPath(); g.moveTo(0.5, 0.62); g.bezierCurveTo(0.95, 0.1, 0.55, -0.62, 0.02, -0.64); g.bezierCurveTo(-0.6, -0.64, -0.8, 0.05, -0.42, 0.44); g.bezierCurveTo(-0.15, 0.72, 0.28, 0.58, 0.2, 0.22); g.bezierCurveTo(0.15, 0.06, 0.02, 0.02, 0, 0.05); };
+      const flame = (x, y, a, s) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.fillStyle = '#d8482f'; g.beginPath(); g.moveTo(-0.1, 0.05); g.quadraticCurveTo(-0.06, -0.1, 0, -0.2); g.quadraticCurveTo(0.02, -0.08, 0.06, -0.12); g.quadraticCurveTo(0.08, -0.02, 0.1, 0.05); g.closePath(); g.fill(); g.restore(); };
+      for (const [x, y, a] of [[0.8, -0.32, 0.9], [0.32, -0.78, 0.2], [-0.4, -0.74, -0.3], [-0.8, -0.1, -1.2], [-0.6, 0.56, -2.3], [0.72, 0.38, 2.0]]) flame(x, y, a, 1.1);
+      g.strokeStyle = '#7a4c10'; g.lineWidth = 0.21; coil(); g.stroke();
+      g.strokeStyle = '#efbf3e'; g.lineWidth = 0.155; coil(); g.stroke();
+      g.strokeStyle = '#c4861c'; g.lineWidth = 0.04; g.setLineDash([0.045, 0.05]); coil(); g.stroke(); g.setLineDash([]);
+      for (const [x, y, a] of [[0.72, -0.12, 0.3], [-0.66, 0.02, 2.8], [0.32, 0.62, 1.6], [-0.22, -0.66, -1.4]]) { // 爪：三个尖
+        g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = '#7a4c10'; g.lineWidth = 0.05;
+        for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(0.14, k * 0.07); g.stroke(); }
+        g.strokeStyle = '#efbf3e'; g.lineWidth = 0.028; for (const k of [-1, 0, 1]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(0.13, k * 0.065); g.stroke(); }
+        g.restore();
+      }
+      g.fillStyle = '#d23a2e'; g.beginPath(); g.arc(0, -0.38, 0.09, 0, 7); g.fill(); // 火珠
+      g.fillStyle = '#f6c24a'; g.beginPath(); g.arc(-0.03, -0.41, 0.03, 0, 7); g.fill();
+      flame(0.1, -0.4, 0.9, 0.7); flame(-0.1, -0.4, -0.9, 0.7);
+      for (const sd of [-1, 1]) { // 龙角、两边的火苗
+        g.strokeStyle = '#7a4c10'; g.lineWidth = 0.07; g.beginPath(); g.moveTo(sd * 0.08, -0.1); g.quadraticCurveTo(sd * 0.18, -0.2, sd * 0.24, -0.32); g.stroke();
+        g.strokeStyle = '#efbf3e'; g.lineWidth = 0.04; g.beginPath(); g.moveTo(sd * 0.08, -0.1); g.quadraticCurveTo(sd * 0.18, -0.2, sd * 0.24, -0.32); g.stroke();
+        flame(sd * 0.25, 0.02, sd * 1.6, 0.9);
+      }
+      g.fillStyle = '#7a4c10'; g.beginPath(); g.ellipse(0, 0.02, 0.21, 0.18, 0, 0, 7); g.fill(); // 龙头
+      g.fillStyle = '#efbf3e'; g.beginPath(); g.ellipse(0, 0.02, 0.18, 0.15, 0, 0, 7); g.fill();
+      g.fillStyle = '#d23a2e'; g.beginPath(); g.ellipse(0, 0.11, 0.1, 0.045, 0, 0, 7); g.fill();
+      for (const sd of [-1, 1]) {
+        g.fillStyle = '#ffffff'; g.beginPath(); g.arc(sd * 0.075, -0.02, 0.045, 0, 7); g.fill();
+        g.fillStyle = '#16131a'; g.beginPath(); g.arc(sd * 0.075, -0.015, 0.024, 0, 7); g.fill();
+        g.strokeStyle = '#7a4c10'; g.lineWidth = 0.022; g.beginPath(); g.moveTo(sd * 0.12, 0.09); g.bezierCurveTo(sd * 0.3, 0.12, sd * 0.36, 0.26, sd * 0.48, 0.2); g.stroke(); // 龙须
+      }
+    };
+    // 以下几个 …Color 只在彩绣层上画，用真颜色
+    const phoenixColor = () => { // 彩绣团凤：红身金胸、红绿蓝三层翅、三根带翎眼的长尾、回首、金冠
+      const feather = (x, y, len, wid, ang, c, tip) => {
+        g.save(); g.translate(x, y); g.rotate(ang);
+        g.fillStyle = c; g.beginPath(); g.moveTo(0, -wid); g.quadraticCurveTo(len * 0.6, -wid * 1.3, len, 0); g.quadraticCurveTo(len * 0.6, wid * 1.3, 0, wid); g.closePath(); g.fill();
+        if (tip) { g.fillStyle = tip; g.beginPath(); g.moveTo(len * 0.64, -wid * 0.95); g.quadraticCurveTo(len * 0.86, -wid * 0.62, len, 0); g.quadraticCurveTo(len * 0.86, wid * 0.62, len * 0.64, wid * 0.95); g.closePath(); g.fill(); }
+        g.restore();
+      };
+      for (const [ex, ey, c] of [[0.66, 0.5, '#2f6fb3'], [0.22, 0.8, '#c8402f'], [-0.3, 0.7, '#3a8f66']]) { // 尾翎：白芯，末端翎眼
+        const path = () => { g.beginPath(); g.moveTo(0.1, 0.08); g.bezierCurveTo(0.42, 0.18, ex + 0.05, ey - 0.42, ex, ey); };
+        g.strokeStyle = c; g.lineWidth = 0.13; path(); g.stroke();
+        g.strokeStyle = '#f4efe4'; g.lineWidth = 0.035; path(); g.stroke();
+        g.fillStyle = '#e9b545'; g.beginPath(); g.ellipse(ex, ey, 0.14, 0.11, 0.5, 0, 7); g.fill();
+        g.fillStyle = c; g.beginPath(); g.ellipse(ex, ey, 0.095, 0.07, 0.5, 0, 7); g.fill();
+        g.fillStyle = '#1e2847'; g.beginPath(); g.arc(ex, ey, 0.04, 0, 7); g.fill();
+      }
+      for (const [sd, sc] of [[1, 1], [-1, 0.72]]) { // 右上一扇大翅、左边一扇小翅：外红、中绿、里蓝，羽尖白
+        for (const [c, l, tip] of [['#c8402f', 0.66, '#f4efe4'], ['#3a8f66', 0.52, '#f4efe4'], ['#2f6fb3', 0.38, null]]) {
+          for (let k = 0; k < 4; k++) feather(0.08 * sd, -0.08, l * sc, 0.075 * sc, sd > 0 ? -1.35 + k * 0.28 : Math.PI + 1.35 - k * 0.28, c, tip);
+        }
+      }
+      g.fillStyle = '#c8372d'; g.beginPath(); g.ellipse(0.04, 0.02, 0.21, 0.15, -0.5, 0, 7); g.fill();
+      g.fillStyle = '#efb43c'; g.beginPath(); g.ellipse(-0.04, 0.05, 0.11, 0.08, -0.5, 0, 7); g.fill();
+      g.strokeStyle = '#c8372d'; g.lineWidth = 0.13; g.beginPath(); g.moveTo(-0.02, -0.02); g.bezierCurveTo(-0.12, -0.3, -0.42, -0.25, -0.42, -0.5); g.stroke();
+      g.fillStyle = '#c8372d'; g.beginPath(); g.arc(-0.44, -0.54, 0.12, 0, 7); g.fill();
+      g.fillStyle = '#efb43c'; g.beginPath(); g.moveTo(-0.54, -0.58); g.lineTo(-0.72, -0.52); g.lineTo(-0.54, -0.49); g.closePath(); g.fill();
+      for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(-0.42 + k * 0.09, -0.72 - k * 0.025, 0.05, 0, 7); g.fill(); }
+      g.fillStyle = '#f4efe4'; g.beginPath(); g.arc(-0.47, -0.56, 0.04, 0, 7); g.fill();
+      g.fillStyle = '#1e2847'; g.beginPath(); g.arc(-0.48, -0.56, 0.022, 0, 7); g.fill();
+    };
+    const cloudColor = c => () => { // 五彩祥云：三团云头、一道云尾，浅色勾出云卷
+      g.fillStyle = c;
+      for (const [x, y, r] of [[-0.38, 0.08, 0.3], [0.02, -0.12, 0.38], [0.42, 0.06, 0.3]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+      g.beginPath(); g.moveTo(-0.62, 0.22); g.quadraticCurveTo(0, 0.48, 0.66, 0.2); g.lineTo(0.62, 0.32); g.quadraticCurveTo(0, 0.62, -0.64, 0.34); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(255,250,240,0.85)'; g.lineWidth = 0.07;
+      for (const [x, y, r] of [[-0.38, 0.08, 0.15], [0.02, -0.12, 0.2], [0.42, 0.06, 0.15]]) { g.beginPath(); g.arc(x, y, r, Math.PI * 0.9, Math.PI * 2.4); g.stroke(); }
+    };
+    const CLOUD_C = ['#c8402f', '#2f6fb3', '#3a8f66', '#e2a93a', '#7a4f8e'];
     const shouAt = (u, y, r) => { // 团寿：圆框里一个「寿」字（按袍面比例压扁）
       const rx = (BW / (Math.PI * 2 * rAt(y))) * r, ry = (S / L) * r, cx = X(u), cy = YH(y);
       g.strokeStyle = GOLD; g.fillStyle = GOLD; g.lineWidth = Math.max(2, ry * 0.08);
@@ -1111,15 +1175,94 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       g.fillText('寿', 0, ry * 0.06);
       g.restore();
     };
-    const sea = (top) => { // 海水江崖：立水斜纹 + 浪头
-      const a = YH(top), b = S;
-      g.fillStyle = TRIM; g.fillRect(0, a, BW, b - a);
-      g.strokeStyle = GOLD; g.lineWidth = S * 0.006;
-      for (let x = -S; x < BW + S; x += S * 0.03) { g.beginPath(); g.moveTo(x, b); g.lineTo(x + (b - a) * 0.6, a + (b - a) * 0.45); g.stroke(); }
-      g.fillStyle = TRIM; g.fillRect(0, a, BW, (b - a) * 0.42);
+    // 海水江崖的版式（遮罩、彩绣层共用）。袍子的贴图一直画到袍底中心，看得见的只有 a（镶边上沿）到 e（底摆边）这一截：
+    // 上面四成是浪（平水），下面是斜着的立水；石峰从立水里拔起，高过浪头。横向一像素比竖向长，圆和斜度都按真实比例折算
+    const seaGeo = top => {
+      const a = YH(top), e = YH(0.07), Hv = e - a, kx = BW / (Math.PI * 2 * rAt(0.12)), ky = S / L, w = a + Hv * 0.42;
+      const wr = Hv * 0.13, wx = wr * kx / ky, n = Math.max(8, Math.round(BW / (wx * 2.1)));
+      return { a, e, Hv, w, kx, st: BW / 42, sl: (e - w) * (kx / ky) * 0.9, wr, wx, n, ws: BW / n };
+    };
+    const spire = (cx, base, ap, hw) => { // 一座石峰：两边微凹、峰顶圆一点
+      const hgt = base - ap;
+      g.beginPath();
+      g.moveTo(cx - hw, base);
+      g.quadraticCurveTo(cx - hw * 0.3, base - hgt * 0.45, cx - hw * 0.14, ap + hgt * 0.07);
+      g.quadraticCurveTo(cx, ap - hgt * 0.03, cx + hw * 0.14, ap + hgt * 0.07);
+      g.quadraticCurveTo(cx + hw * 0.3, base - hgt * 0.45, cx + hw, base);
+      g.closePath();
+    };
+    const peakSet = (G, draw) => { // 前后左右五组，每组两座矮的在后、一座高的在前
+      const base = G.a + G.Hv * 0.86;
+      for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+        const big = u !== 0.25 && u !== 0.75, cx = X(u), hw = (big ? 0.028 : 0.02) * G.kx;
+        for (const [dx, ap, k] of [[-1.05, G.a + G.Hv * 0.12, 0.6], [1.05, G.a + G.Hv * 0.22, 0.56], [0, G.a - G.Hv * (big ? 0.4 : 0.12), 1]]) {
+          spire(cx + dx * hw, base, ap, hw * k);
+          draw(cx + dx * hw, base, ap, hw * k);
+        }
+      }
+    };
+    const seaLines = (G, x) => { g.beginPath(); g.moveTo(x, S); g.lineTo(x, G.e); g.lineTo(x + G.sl, G.w); };
+    const sea = (top) => { // 海水江崖（遮罩）：整片镶边色，金线勾出立水、浪头和石峰；颜色在彩绣层
+      const G = seaGeo(top);
+      g.fillStyle = TRIM; g.fillRect(0, G.a, BW, S - G.a);
+      g.strokeStyle = GOLD; g.lineWidth = S * 0.0032;
+      for (let k = -12; k < 54; k++) { seaLines(G, k * G.st); g.stroke(); }
+      g.fillStyle = TRIM; g.fillRect(0, G.a, BW, G.w - G.a);
+      g.lineWidth = S * 0.003;
+      for (let row = 0; row < 2; row++) for (let k = -1; k <= G.n; k++) { g.beginPath(); g.ellipse(k * G.ws + row * G.ws / 2, G.a + G.Hv * (0.16 + row * 0.17), G.wx, G.wr, 0, Math.PI, 0); g.stroke(); }
       g.lineWidth = S * 0.004;
-      for (let row = 0; row < 2; row++) for (let x = 0; x < BW; x += S * 0.05) { g.beginPath(); g.arc(x + row * S * 0.025, a + (b - a) * (0.14 + row * 0.16), S * 0.022, Math.PI, 0); g.stroke(); }
-      g.lineWidth = S * 0.004; g.beginPath(); g.moveTo(0, a + 2); g.lineTo(BW, a + 2); g.stroke();
+      for (const yy of [G.a + 2, G.w]) { g.beginPath(); g.moveTo(0, yy); g.lineTo(BW, yy); g.stroke(); }
+      peakSet(G, () => { g.fillStyle = TRIM; g.fill(); g.strokeStyle = GOLD; g.lineWidth = S * 0.0032; g.stroke(); });
+    };
+    const seaColor = (top) => { // 海水江崖（彩绣层）：立水一道道换色，浪是深浅蓝加白浪花，石峰青绿带白色层理
+      const G = seaGeo(top), PAL = ['#2a5aa0', '#7eb2dc', '#f3eee2', '#e5b444', '#c4402f', '#3b8b63'];
+      for (let k = -12; k < 54; k++) {
+        const x = k * G.st;
+        g.fillStyle = PAL[((k % 6) + 6) % 6];
+        g.beginPath(); g.moveTo(x, S); g.lineTo(x + G.st, S); g.lineTo(x + G.st, G.e); g.lineTo(x + G.st + G.sl, G.w); g.lineTo(x + G.sl, G.w); g.lineTo(x, G.e); g.closePath(); g.fill();
+      }
+      g.fillStyle = '#21497f'; g.fillRect(0, G.a, BW, G.w - G.a);
+      for (let row = 0; row < 2; row++) for (let k = -1; k <= G.n; k++) {
+        const cx = k * G.ws + row * G.ws / 2, cy = G.a + G.Hv * (0.16 + row * 0.17);
+        g.fillStyle = row ? '#4f86c0' : '#86b9e0';
+        g.beginPath(); g.ellipse(cx, cy, G.wx * 0.96, G.wr * 0.96, 0, Math.PI, 0); g.lineTo(cx + G.wx * 0.96, cy + G.wr * 0.55); g.lineTo(cx - G.wx * 0.96, cy + G.wr * 0.55); g.closePath(); g.fill();
+        g.fillStyle = '#f4f8fb'; g.beginPath(); g.ellipse(cx - G.wx * 0.3, cy - G.wr * 0.5, G.wx * 0.2, G.wr * 0.18, 0, 0, 7); g.fill();
+      }
+      peakSet(G, (x, base, ap, hw) => {
+        const gr = g.createLinearGradient(0, ap, 0, base);
+        gr.addColorStop(0, '#62b08c'); gr.addColorStop(0.5, '#2f8078'); gr.addColorStop(1, '#264f8e');
+        g.fillStyle = gr; g.fill();
+        g.save(); g.clip();
+        g.strokeStyle = 'rgba(236,246,240,0.7)'; g.lineWidth = Math.max(1, S * 0.0022);
+        for (let k = 1; k < 4; k++) { const yy = ap + (base - ap) * (0.2 + k * 0.2); g.beginPath(); g.moveTo(x - hw, yy); g.quadraticCurveTo(x, yy - (base - ap) * 0.05, x + hw, yy); g.stroke(); }
+        g.fillStyle = 'rgba(255,255,255,0.32)'; g.beginPath(); g.ellipse(x - hw * 0.38, ap * 0.6 + base * 0.4, hw * 0.16, (base - ap) * 0.3, 0.12, 0, 7); g.fill();
+        g.restore();
+      });
+    };
+    const badgeColor = u => { // 补子（彩绣层）：深蓝底、红日、彩云、白鹤立在石上、脚下三排浪
+      const kx = BW / (Math.PI * 2 * rAt(0.6)), ky = S / L, w = 0.15 * kx, h = 0.15 * ky;
+      const x = X(u) - w / 2 + w * 0.08, y = YH(0.6) - h / 2 + h * 0.08, iw = w * 0.84, ih = h * 0.84, P = (fx, fy) => [x + iw * fx, y + ih * fy];
+      g.save(); g.beginPath(); g.rect(x, y, iw, ih); g.clip();
+      g.fillStyle = '#1d2a4c'; g.fillRect(x, y, iw, ih);
+      for (let row = 0; row < 3; row++) for (let k = -1; k < 8; k++) { g.fillStyle = ['#2f6fb3', '#5d93c9', '#9cc7e8'][row]; const [cx, cy] = P((k + (row % 2) * 0.5) / 6, 0.8 + row * 0.07); g.beginPath(); g.ellipse(cx, cy, iw * 0.09, ih * 0.06, 0, Math.PI, 0); g.lineTo(cx + iw * 0.09, cy + ih * 0.04); g.lineTo(cx - iw * 0.09, cy + ih * 0.04); g.fill(); }
+      g.fillStyle = '#3a8f66'; { const [cx, cy] = P(0.42, 0.82); g.beginPath(); g.ellipse(cx, cy, iw * 0.17, ih * 0.09, 0, Math.PI, 0); g.fill(); }
+      { const [cx, cy] = P(0.78, 0.2); g.fillStyle = '#e9b545'; g.beginPath(); g.ellipse(cx, cy, iw * 0.11, ih * 0.11, 0, 0, 7); g.fill(); g.fillStyle = '#d23a2e'; g.beginPath(); g.ellipse(cx, cy, iw * 0.085, ih * 0.085, 0, 0, 7); g.fill(); }
+      for (const [fx, fy, c] of [[0.2, 0.16, '#c8402f'], [0.52, 0.1, '#3a8f66'], [0.88, 0.48, '#e2a93a']]) {
+        const [cx, cy] = P(fx, fy);
+        g.fillStyle = c;
+        for (const [dx, dy, r] of [[-0.05, 0.01, 0.04], [0, -0.015, 0.05], [0.05, 0.01, 0.04]]) { g.beginPath(); g.ellipse(cx + iw * dx, cy + ih * dy, iw * r, ih * r, 0, 0, 7); g.fill(); }
+      }
+      const pt = (fx, fy) => { const [a, b] = P(fx, fy); return [a, b]; };
+      g.strokeStyle = '#3a2a2a'; g.lineWidth = Math.max(1, iw * 0.018);
+      g.beginPath(); g.moveTo(...pt(0.47, 0.66)); g.lineTo(...pt(0.45, 0.8)); g.stroke(); // 鹤腿
+      g.fillStyle = '#1e1a1c'; { const [cx, cy] = pt(0.64, 0.62); g.beginPath(); g.ellipse(cx, cy, iw * 0.09, ih * 0.05, 0.4, 0, 7); g.fill(); } // 黑尾
+      g.fillStyle = '#f6f2ea'; { const [cx, cy] = pt(0.47, 0.58); g.beginPath(); g.ellipse(cx, cy, iw * 0.19, ih * 0.1, -0.25, 0, 7); g.fill(); } // 身子
+      { const [cx, cy] = pt(0.56, 0.44); g.beginPath(); g.ellipse(cx, cy, iw * 0.16, ih * 0.08, -0.9, 0, 7); g.fill(); g.fillStyle = '#1e1a1c'; g.beginPath(); g.ellipse(cx + iw * 0.09, cy - ih * 0.1, iw * 0.06, ih * 0.035, -0.9, 0, 7); g.fill(); } // 扬起的翅，翅尖黑
+      g.strokeStyle = '#f6f2ea'; g.lineWidth = Math.max(1.5, iw * 0.035);
+      g.beginPath(); g.moveTo(...pt(0.36, 0.55)); g.quadraticCurveTo(...pt(0.24, 0.42), ...pt(0.3, 0.3)); g.stroke(); // 长颈
+      g.fillStyle = '#f6f2ea'; { const [cx, cy] = pt(0.3, 0.28); g.beginPath(); g.ellipse(cx, cy, iw * 0.045, ih * 0.04, 0, 0, 7); g.fill(); g.fillStyle = '#d23a2e'; g.beginPath(); g.ellipse(cx + iw * 0.01, cy - ih * 0.03, iw * 0.022, ih * 0.018, 0, 0, 7); g.fill(); }
+      g.strokeStyle = '#5a4a3a'; g.lineWidth = Math.max(1, iw * 0.015); g.beginPath(); g.moveTo(...pt(0.27, 0.29)); g.lineTo(...pt(0.15, 0.33)); g.stroke(); // 鹤嘴
+      g.restore();
     };
     // 袖子区（右上角）：u 0.75–1、v 0.5–1；袖口在下（v=0.5）
     const SX = u => BW + u * (S - BW), SY = v => (0.5 - 0.5 * v) * S;
@@ -1148,8 +1291,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
     } else if (style === 'dragon') {
       weave('#0000dc', '#0000b0', S * 0.06);
-      roundel(0.5, 0.58, 0.085, dragon); roundel(0.0, 0.58, 0.085, dragon); roundel(1.0, 0.58, 0.085, dragon);
-      roundel(0.25, 0.42, 0.06, dragon); roundel(0.75, 0.42, 0.06, dragon);
+      for (const [u, y, r] of DR_SPOTS) roundel(u, y, r, phoenixRing); // 金圈；龙在彩绣层
       g.fillStyle = GOLD;
       for (let k = 0; k < 26; k++) { const u = (k * 0.381) % 1, y = 0.25 + ((k * 0.617) % 1) * 0.5; g.beginPath(); g.arc(X(u), YH(y), S * 0.006, 0, 7); g.fill(); }
       sea(0.22);
@@ -1158,8 +1300,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       cuff(0.22, true, 2);
     } else if (style === 'phoenix' || style === 'shou') { // 7–8 档团凤、9 档团寿：满身团纹、金点、海水江崖
       weave('#0000e0', '#0000b0', S * 0.055);
-      const spots = [[0.5, 0.6, 0.085], [0, 0.6, 0.085], [1, 0.6, 0.085], [0.25, 0.45, 0.065], [0.75, 0.45, 0.065], [0.5, 0.32, 0.06], [0, 0.32, 0.06], [1, 0.32, 0.06]];
-      for (const [u, y, r] of spots) style === 'phoenix' ? roundel(u, y, r, phoenixMed) : shouAt(u, y, r);
+      for (const [u, y, r] of PH_SPOTS) style === 'phoenix' ? roundel(u, y, r, phoenixRing) : shouAt(u, y, r);
       g.fillStyle = GOLD;
       for (let k = 0; k < 30; k++) { const u = (k * 0.381) % 1, y = 0.26 + ((k * 0.617) % 1) * 0.48; g.beginPath(); g.arc(X(u), YH(y), S * 0.005, 0, 7); g.fill(); }
       sea(0.2);
@@ -1171,15 +1312,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const sq = (u) => {
         const kx = BW / (Math.PI * 2 * rAt(0.6)), ky = S / L, w = 0.15 * kx, h = 0.15 * ky, x = X(u) - w / 2, y = YH(0.6) - h / 2;
         g.fillStyle = TRIM; g.fillRect(x, y, w, h);
-        g.strokeStyle = GOLD; g.lineWidth = S * 0.006; g.strokeRect(x + w * 0.06, y + h * 0.06, w * 0.88, h * 0.88);
-        g.fillStyle = GOLD; g.beginPath(); g.arc(x + w * 0.72, y + h * 0.28, w * 0.09, 0, 7); g.fill(); // 日
-        g.lineWidth = S * 0.007; g.beginPath(); g.moveTo(x + w * 0.25, y + h * 0.78); g.quadraticCurveTo(x + w * 0.3, y + h * 0.35, x + w * 0.55, y + h * 0.42); g.stroke(); // 鹤颈
-        g.beginPath(); g.ellipse(x + w * 0.45, y + h * 0.62, w * 0.2, h * 0.1, -0.4, 0, 7); g.fill();
-        for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(x + w * (0.2 + k * 0.2), y + h * 0.9, w * 0.07, Math.PI, 0); g.stroke(); }
+        g.strokeStyle = GOLD; g.lineWidth = S * 0.006; g.strokeRect(x + w * 0.06, y + h * 0.06, w * 0.88, h * 0.88); // 金框；里面的日、鹤、云、浪在彩绣层
       };
       sq(0.5); sq(0.0); sq(1.0);
       g.strokeStyle = '#000060'; g.lineWidth = S * 0.006; g.beginPath(); g.moveTo(X(0.5), 0); g.lineTo(X(0.5), S); g.stroke();
-      g.fillStyle = GOLD; for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(X(0.5), YH(0.74 - k * 0.1), S * 0.007, 0, 7); g.fill(); }
+      g.fillStyle = GOLD; for (const y of [0.74, 0.47, 0.37]) { g.beginPath(); g.arc(X(0.5), YH(y), S * 0.007, 0, 7); g.fill(); }
       g.fillStyle = TRIM; g.fillRect(0, YH(0.3), BW, S - YH(0.3));
       collar();
       cuff(0.22, true, 1);
@@ -1216,9 +1353,38 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       g.fillStyle = GOLD; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(SX(0.5), SY(0.08 + k * 0.08), S * 0.006, 0, 7); g.fill(); }
     }
     g.fillStyle = BASE; g.fillRect(BW + 2, S * 0.5 + 2, S - BW - 4, S * 0.5 - 4); // 素色块
+    // ---------- 彩绣层：遮罩只能分出底色、镶边、金线三样，五彩的团凤、海水江崖、祥云、补子另画一张真颜色的图，
+    // 着色时盖在底色上（预乘透明度，远处缩小时边缘不发黑），金线仍压在最上面 ----------
+    let emb = null;
+    if (style === 'phoenix' || style === 'shou' || style === 'dragon' || style === 'buzi') {
+      const ce = document.createElement('canvas');
+      ce.width = ce.height = S;
+      const gm = g;
+      g = ce.getContext('2d');
+      g.lineCap = g.lineJoin = 'round';
+      g.save(); g.beginPath(); g.rect(0, 0, BW, S); g.clip(); // 只画袍身，袖子和素色块留空
+      if (style === 'buzi') for (const u of [0.5, 0, 1]) badgeColor(u);
+      else {
+        seaColor(style === 'dragon' ? 0.22 : 0.2);
+        if (style === 'phoenix') for (const [u, y, r] of PH_SPOTS) roundel(u, y, r * 0.9, phoenixColor);
+        if (style === 'dragon') for (const [u, y, r] of DR_SPOTS) roundel(u, y, r * 0.9, dragonColor);
+        const CL = style === 'dragon'
+          ? [[0.36, 0.45], [0.64, 0.45], [0.11, 0.4], [0.89, 0.4], [0.36, 0.29], [0.64, 0.29], [0.5, 0.37], [0.12, 0.74], [0.64, 0.74], [0.88, 0.74]]
+          : [[0.36, 0.46], [0.64, 0.46], [0.11, 0.42], [0.89, 0.42], [0.36, 0.27], [0.64, 0.27], [0.12, 0.76], [0.64, 0.74], [0.88, 0.76]];
+        CL.forEach(([u, y], k) => roundel(u, y, 0.045, cloudColor(CLOUD_C[k % CLOUD_C.length])));
+      }
+      g.restore();
+      g = gm;
+      emb = new T.CanvasTexture(ce);
+      emb.colorSpace = T.SRGBColorSpace;
+      emb.premultiplyAlpha = true;
+      emb.anisotropy = 4;
+      emb.wrapS = emb.wrapT = T.ClampToEdgeWrapping;
+    }
     const tex = new T.CanvasTexture(cv);
     tex.anisotropy = 4;
     tex.wrapS = tex.wrapT = T.ClampToEdgeWrapping;
+    tex.userData.emb = emb;
     maskCache.set(key, tex);
     return tex;
   }
@@ -1454,13 +1620,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     for (let k = 0; k < n; k++) K.push({ g: sphG(6, 4), m: xf(x, y - k * step, z, 0, 0, 0, r), col: cols[k % cols.length], pbr: cols[k % cols.length] === '#f6f0e4' ? PBR.pearl : PBR.jewel, tas: [y + 0.01, len], ol: false });
     if (endCol) K.push({ g: coneG(r * 1.3, r * 3.2, 8), m: xf(x, y - n * step - r, z), col: endCol, pbr: PBR.silk, tas: [y + 0.01, len], ol: false });
   }
-  function phoenix(K, m, s, gold, blue) {
+  function phoenix(K, m, s, gold, blue, bp = PBR.gold) { // bp：身子的质感（点翠小鸟传 enamel）
     const P = (g, x, y, z, rx, ry, rz, sx, sy, sz, col, pbr) => K.push({ g, m: m.clone().multiply(xf(x * s, y * s, z * s, rx, ry, rz, sx * s, sy * s, sz * s)), col, pbr, ol: false });
-    P(sphG(10, 8), 0, 0, 0, 0, 0, 0, 0.03, 0.026, 0.046, gold, PBR.gold);
-    P(sphG(6, 4), 0, 0.034, 0.042, 0, 0, 0, 0.019, 0.019, 0.019, gold, PBR.gold);
-    P(coneG(0.007, 0.024, 6), 0, 0.034, 0.068, Math.PI / 2, 0, 0, 1, 1, 1, gold, PBR.gold);
+    P(sphG(10, 8), 0, 0, 0, 0, 0, 0, 0.03, 0.026, 0.046, gold, bp);
+    P(sphG(6, 4), 0, 0.034, 0.042, 0, 0, 0, 0.019, 0.019, 0.019, gold, bp);
+    P(coneG(0.007, 0.024, 6), 0, 0.034, 0.068, Math.PI / 2, 0, 0, 1, 1, 1, C.gold, PBR.gold);
     for (const sd of [-1, 1]) P(sphG(10, 6), sd * 0.04, 0.022, -0.004, 0, 0, sd * 0.75, 0.052, 0.011, 0.03, blue, PBR.enamel);
-    for (const sd of [-1, 0, 1]) K.push({ g: taperG([[0, 0, -0.03], [sd * 0.03, 0.02, -0.08], [sd * 0.06, 0.07, -0.12]].map(p => p.map(v => v * s)), 0.01 * s, 0.003 * s, 8, 5), m, col: sd ? blue : gold, pbr: sd ? PBR.enamel : PBR.gold, ol: false });
+    for (const sd of [-1, 0, 1]) K.push({ g: taperG([[0, 0, -0.03], [sd * 0.03, 0.02, -0.08], [sd * 0.06, 0.07, -0.12]].map(p => p.map(v => v * s)), 0.01 * s, 0.003 * s, 8, 5), m, col: sd ? blue : gold, pbr: sd ? PBR.enamel : bp, ol: false });
   }
 
   // ---------- 拼一个人 ----------
@@ -1732,42 +1898,43 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       HP(bg, bm, muted ? '#1a1a24' : '#1d2034', PBR.satin, { olc: '#07070c' });
       const at = (x, y, z) => bm.clone().multiply(xf(x, y, z));
       HP(cylG(0.009, 0.009, 0.56, 8), at(0, 0.055, 0.03).multiply(xf(0, 0, 0, 0, 0, Math.PI / 2)), muted ? '#d8dde6' : C.gold, muted ? PBR.silver : PBR.gold, { ol: false });
-      const big = muted ? '#3a5a8c' : kind === 'consort' ? '#b0407e' : ['#f08aa8', '#e0506e', '#d23c4f'][Math.max(0, Math.min(2, lvl - 4))];
-      flower(H, at(0, 0.13, 0.045).multiply(xf(0, 0, 0, -0.1)), 1.6 + 0.15 * Math.max(0, lvl - 4), big, C.gold, 6, 2);
-      for (const sd of [-1, 1]) flower(H, at(sd * 0.2, 0.1, 0.04).multiply(xf(0, 0, 0, -0.1, sd * 0.25)), 1.0, muted ? '#4f9a86' : sd > 0 ? '#ffffff' : big, C.gold, 5, 1);
+      const crest = K.crest || 0;
+      if (!crest) {
+        const big = muted ? '#3a5a8c' : kind === 'consort' ? '#b0407e' : ['#f08aa8', '#e0506e', '#d23c4f'][Math.max(0, Math.min(2, lvl - 4))];
+        flower(H, at(0, 0.13, 0.045).multiply(xf(0, 0, 0, -0.1)), 1.6 + 0.15 * Math.max(0, lvl - 4), big, C.gold, 6, 2);
+        for (const sd of [-1, 1]) flower(H, at(sd * 0.2, 0.1, 0.04).multiply(xf(0, 0, 0, -0.1, sd * 0.25)), 1.0, muted ? '#4f9a86' : sd > 0 ? '#ffffff' : big, C.gold, 5, 1);
+      }
       if (lvl >= 5) for (let k = 0; k < 9; k++) HP(sphG(6, 4), at(-0.2 + k * 0.05, 0.022, 0.034).multiply(xf(0, 0, 0, 0, 0, 0, 0.011)), '#f6f0e4', PBR.pearl, { ol: false });
-      if (lvl >= 6) phoenix(H, at(0.24, 0.17, 0.05).multiply(xf(0, 0, 0, 0.2, -0.6, 0.3)), 0.8, C.gold, '#2f7fb8');
+      if (lvl >= 6 && !crest) phoenix(H, at(0.24, 0.17, 0.05).multiply(xf(0, 0, 0, 0.2, -0.6, 0.3)), 0.8, C.gold, '#2f7fb8');
+      if (crest) { // 7、8 档：正中金凤立在一排金羽前，下托金梁三颗珠；左边一簇珍珠垂金穗；右边 7 档金花，8 档两边各一只点翠小鸟；扇板上角包金
+        const PL = '#f8f4ea', fz = 0.05, n = crest > 1 ? 9 : 7, fr = crest > 1 ? 0.09 : 0.075;
+        for (let i = 0; i < n; i++) { // 金羽扇
+          const a = (i / (n - 1) - 0.5) * Math.PI * 0.9;
+          HP(sphG(8, 6), at(Math.sin(a) * fr * 0.55, 0.15 + Math.cos(a) * fr * 0.55, fz - 0.006).multiply(xf(0, 0, 0, 0, 0, -a, 0.022, fr * 0.62, 0.006)), C.gold, PBR.gold, { ol: false });
+        }
+        phoenix(H, at(0, 0.165, fz + 0.025).multiply(xf(0, 0, 0, 0.8, 0, 0)), crest > 1 ? 1.4 : 1.2, C.gold, crest > 1 ? '#2a8fd0' : C.gold);
+        HP(cylG(0.011, 0.011, 0.2, 10), at(0, 0.112, fz + 0.012).multiply(xf(0, 0, 0, 0, 0, Math.PI / 2)), C.gold, PBR.gold, { ol: false }); // 金梁
+        for (const [x, r] of [[-0.1, 0.017], [0, 0.021], [0.1, 0.017]]) HP(sphG(10, 8), at(x, 0.112, fz + 0.028).multiply(xf(0, 0, 0, 0, 0, 0, r)), PL, PBR.pearl, { ol: false });
+        if (crest > 1) HP(sphG(10, 8), at(0, 0.272, fz - 0.004).multiply(xf(0, 0, 0, 0, 0, 0, 0.019)), PL, PBR.pearl, { ol: false }); // 顶珠
+        for (const sd of [-1, 1]) HP(sphG(10, 8), at(sd * 0.3, 0.238, 0.004).multiply(xf(0, 0, 0, 0, 0, sd * -0.5, 0.034, 0.042, 0.03)), C.gold, PBR.gold, { olc: '#4a3008' }); // 上角包金
+        for (const [x, y, r] of [[-0.215, 0.15, 0.021], [-0.178, 0.128, 0.016], [-0.248, 0.122, 0.015], [-0.208, 0.103, 0.014], [-0.172, 0.165, 0.012]]) HP(sphG(10, 8), at(x, y, 0.046).multiply(xf(0, 0, 0, 0, 0, 0, r)), PL, PBR.pearl, { ol: false });
+        const tp = new T.Vector3(-0.255, 0.075, 0.04).applyMatrix4(bm), tw = [tp.y + 0.01, 0.22]; // 金穗：三颗金珠 + 一束金流苏
+        for (let k = 0; k < 3; k++) H.push({ g: sphG(8, 6), m: xf(tp.x, tp.y - k * 0.027, tp.z, 0, 0, 0, k === 1 ? 0.016 : 0.011), col: C.gold, pbr: PBR.gold, tas: tw, ol: false });
+        H.push({ g: coneG(0.018, crest > 1 ? 0.1 : 0.085, 10), m: xf(tp.x, tp.y - 0.115, tp.z), col: C.gold, pbr: PBR.gold, tas: tw, ol: false });
+        if (crest > 1) for (const sd of [-1, 1]) { // 点翠小鸟 + 三颗珠
+          phoenix(H, at(sd * 0.205, 0.15, 0.06).multiply(xf(0, 0, 0, 0.7, sd * 0.45, 0)), 0.72, '#35a3d6', '#1f6fb0', PBR.enamel);
+          for (const [x, y, r] of [[0.05, -0.035, 0.014], [-0.045, -0.03, 0.013], [0.0, -0.055, 0.012]]) HP(sphG(8, 6), at(sd * 0.205 + x, 0.15 + y, 0.055).multiply(xf(0, 0, 0, 0, 0, 0, r)), PL, PBR.pearl, { ol: false });
+        } else { // 右边一朵金花，花心一颗珠，两片金叶
+          const gf = at(0.215, 0.13, 0.046);
+          for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2 + Math.PI / 2; H.push({ g: sphG(8, 6), m: gf.clone().multiply(xf(Math.cos(a) * 0.022, Math.sin(a) * 0.022, 0, 0, 0, a, 0.023, 0.014, 0.006)), col: C.gold, pbr: PBR.gold, ol: false }); }
+          for (const sd of [-1, 1]) H.push({ g: sphG(8, 6), m: gf.clone().multiply(xf(sd * 0.04, -0.03, -0.003, 0, 0, sd * 0.6, 0.026, 0.011, 0.005)), col: C.goldD, pbr: PBR.gold, ol: false });
+          H.push({ g: sphG(8, 6), m: gf.clone().multiply(xf(0, 0, 0.007, 0, 0, 0, 0.012)), col: PL, pbr: PBR.pearl, ol: false });
+        }
+      }
       const [nl, nr] = K.tas || [1, 0];
       for (const [sd, cnt] of [[-1, nl], [1, nr]]) for (let k = 0; k < cnt; k++) {
         const c = new T.Vector3(sd * (0.3 - k * 0.04), 0.035, 0.03 - k * 0.012).applyMatrix4(bm);
         strand(H, c.x, c.y, c.z, 8, 0.026, 0.0115, muted ? ['#4f9a86', '#f6f0e4'] : ['#d9534f', '#f6f0e4', '#3f9f86', '#f6f0e4'], muted ? '#2a4a6a' : '#c0262d', 0.24);
-      }
-    } else if (head === 'feng') { // 凤钿（7 档）：金冠一圈、背后金扇、凤鸟、宝石、两侧珍珠串
-      hairBase();
-      const cm = xf(0, TOP - 0.13, -0.02, -0.12);
-      HP(latheG([[0.236, 0], [0.243, 0.022], [0.228, 0.085], [0.208, 0.112], [0.198, 0.116], [0.204, 0.09], [0.218, 0.03], [0.229, 0.001]], 34, 12), cm, C.gold, PBR.gold, { olc: '#4a3008' });
-      for (let k = 0; k < 9; k++) { const a = (k / 8 - 0.5) * Math.PI * 1.1; HP(sphG(6, 4), cm.clone().multiply(xf(Math.sin(a) * 0.236, 0.05, Math.cos(a) * 0.236, 0, 0, 0, 0.017)), k % 2 ? '#2f7fb8' : '#c8203a', PBR.jewel, { ol: false }); }
-      const fan = cached('fengfan', () => { const s = new T.Shape(); s.absarc(0, 0, 0.3, 0, Math.PI, false); s.absarc(0, 0, 0.2, Math.PI, 0, true); return new T.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: false, curveSegments: seg(18, 8) }); });
-      HP(fan, xf(0, TOP - 0.06, -0.12, -0.35), C.gold, PBR.gold, { olc: '#4a3008' });
-      for (let k = 0; k < 7; k++) { const a = (k / 6) * Math.PI; HP(sphG(6, 4), xf(Math.cos(a) * 0.25, TOP - 0.06 + Math.sin(a) * 0.25 * Math.cos(0.35), -0.1 - Math.sin(a) * 0.25 * Math.sin(0.35), 0, 0, 0, 0.018), '#2f7fb8', PBR.enamel, { ol: false }); }
-      phoenix(H, xf(0, TOP + 0.03, 0.08, -0.2, 0, 0), 1.15, C.gold, '#2f7fb8');
-      for (const sd of [-1, 1]) {
-        phoenix(H, xf(sd * 0.17, TOP - 0.03, 0.03, -0.1, sd * 0.9, 0), 0.82, C.gold, '#2f7fb8');
-        for (let k = 0; k < 2; k++) strand(H, sd * (0.215 + k * 0.012), TOP - 0.05, 0.09 - k * 0.07, 7, 0.024, 0.0105, ['#f6f0e4'], '#c8203a', 0.19);
-      }
-    } else if (head === 'fengguan') { // 凤冠（8 档）：点翠冠胎、金箍金脊、正中大凤、四只小凤、两侧长珠串
-      hairBase();
-      const cm = xf(0, TOP - 0.12, -0.03, -0.15);
-      HP(latheG([[0.235, 0], [0.246, 0.025], [0.238, 0.1], [0.21, 0.18], [0.15, 0.235], [0.07, 0.26], [0.001, 0.265]], 36, 14), cm, '#2a72b0', PBR.enamel, { olc: '#0c2238' });
-      for (const [y, rr] of [[0.012, 0.247], [0.1, 0.24], [0.18, 0.212]]) HP(torG(rr, 0.0095, 5, 36), cm.clone().multiply(xf(0, y, 0, Math.PI / 2)), C.gold, PBR.gold, { ol: false });
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a); HP(taperG([[sx * 0.248, 0.02, cz * 0.248], [sx * 0.222, 0.17, cz * 0.222], [sx * 0.09, 0.256, cz * 0.09]], 0.008, 0.005, 8, 4), cm, C.gold, PBR.gold, { ol: false }); }
-      HP(sphG(12, 10), cm.clone().multiply(xf(0, 0.29, 0, 0, 0, 0, 0.03)), '#f8f4ea', PBR.pearl, { ol: false });
-      for (let k = 0; k < 9; k++) { const a = (k / 8 - 0.5) * Math.PI * 1.1; HP(sphG(6, 4), cm.clone().multiply(xf(Math.sin(a) * 0.25, 0.056, Math.cos(a) * 0.25, 0, 0, 0, 0.018)), k % 2 ? '#c8203a' : '#f6f0e4', k % 2 ? PBR.jewel : PBR.pearl, { ol: false }); }
-      phoenix(H, cm.clone().multiply(xf(0, 0.2, 0.17, -0.25, 0, 0)), 1.3, C.gold, '#2f7fb8');
-      for (const sd of [-1, 1]) {
-        phoenix(H, cm.clone().multiply(xf(sd * 0.2, 0.13, 0.11, -0.1, sd * 0.9, 0)), 1.0, C.gold, '#2f7fb8');
-        phoenix(H, cm.clone().multiply(xf(sd * 0.18, 0.13, -0.14, -0.1, sd * 2.2, 0)), 0.85, C.gold, '#2f7fb8');
-        for (let k = 0; k < 3; k++) strand(H, sd * (0.222 + k * 0.012), TOP - 0.1, 0.08 - k * 0.07, 10, 0.025, 0.011, ['#f6f0e4', '#f6f0e4', '#c8203a'], '#c8203a', 0.28);
       }
     } else if (head === 'dianzi') { // 鎏金钿子（9 档）：后高前低的金框冠，满缀珠翠，正中一朵大花，两侧珠串
       hairBase();
@@ -2363,6 +2530,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   const WEL = 0.8, TAU = Math.PI * 2, CEL = 0.64; // 世界里的默认俯角（约 46°，看得到脸）；近景再低一些（约 37°）
   const cam = { tx: 0, ty: 0, tz: 0, dist: 34, el: 0.95, az: 0 };
   const want = { tx: 0, ty: 0, tz: 0, dist: 34, el: WEL, az: 0 };
+  let camLift = 0; // 测试页看头饰特写：镜头注视点抬高多少
   let hadMe = false, savedView = null;
   let mode = 'world', lookAt = null, zoom = 1;
   const fov = () => (camera.aspect < 1 ? 52 : 40);
@@ -3042,8 +3210,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const me = ents.get('me');
       if (me && !hadMe) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
       hadMe = !!me;
-      if (lookAt) { want.tx = lookAt.x; want.tz = lookAt.z + 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35; }
-      else if (me) { want.tx = me.x; want.tz = me.z + 0.5; want.ty = (me.gy ?? 0) + 0.35; }
+      if (lookAt) { want.tx = lookAt.x; want.tz = lookAt.z + 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift; }
+      else if (me) { want.tx = me.x; want.tz = me.z + 0.5; want.ty = (me.gy ?? 0) + 0.35 + camLift; }
       else { want.tx = (bounds.x0 + bounds.x1) / 2; want.tz = (bounds.z0 + bounds.z1) / 2 + 0.5; want.ty = 0.3; want.az += dt * 0.04; }
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
@@ -3488,11 +3656,12 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     // 测试页用：帧率、绘制次数、三角数等；镜头档（far 远景 / mid 平常 / near 近景）
     stats: () => ({ fps: +fps.toFixed(1), ms: +frameMs.toFixed(2), calls: info.calls, tris: info.tris, quality, post: !!post, map: mapId, ents: ents.size + bents.size, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : 0, pr: renderer.getPixelRatio() }),
     view(v) {
+      camLift = 0;
       if (v === 'far') { lookAt = null; zoom = 1.7; want.el = 1.05; }
       else if (v === 'near') { const me = ents.get('me'); zoom = 1; if (me) lookAt = { x: me.x, z: me.z, close: true }; want.el = me ? CEL : WEL; }
       else { lookAt = null; zoom = 1; want.el = WEL; }
     },
-    orbit(daz = 0, del = 0, kz = 1) { want.az += daz; want.el = clamp(want.el + del, 0.3, 1.3); zoom = clamp(zoom * kz, 0.25, 2.2); }, // kz：推拉（测试页看特写）
+    orbit(daz = 0, del = 0, kz = 1, lift) { want.az += daz; want.el = clamp(want.el + del, 0.3, 1.3); zoom = clamp(zoom * kz, 0.25, 2.2); if (lift != null) camLift = lift; }, // kz：推拉；lift：注视点抬高（测试页看特写）
     // 测试页查问题用
     debug: () => ({ scene, renderer, camera, ents, bents, mapRoot, mb, post, grade, sun }),
     // 离 (x, z) 最近的可走点（测试页摆人用）
