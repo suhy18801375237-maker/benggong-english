@@ -1835,21 +1835,86 @@ function jialiang(B, x, z, s = 1) {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('marble', K.BOX, '#ece6da', x + sx * 0.18 * s, 0.5 * s, z + sz * 0.18 * s, 0.05 * s, 0.28 * s, 0.05 * s);
   B.circ(x, z, 0.28 * s);
 }
-// 石狮
-function lion(B, x, z, ry = 0, flip = 1, s = 1) {
-  const K = B.K, st = '#b9b2a4', st2 = '#a49c8f';
+// 石狮：须弥座（底座、上下枭、束腰）上铺锦垫，狮子坐着——大头、鼓眼、张口露牙、满头螺旋卷毛、颈下挂圆坠；
+// flip 那一侧的前爪：flip > 0 雄狮按绣球，flip < 0 雌狮护着仰躺的小狮。o.mat：stone（默认）/ bronze 铜狮 / gilt 鎏金
+function lion(B, x, z, ry = 0, flip = 1, s = 1, o = {}) {
+  const K = B.K, metal = o.mat === 'bronze' || o.mat === 'gilt', mk = metal ? 'bronze' : 'stone';
+  const st = o.mat === 'gilt' ? '#d2ab4c' : o.mat === 'bronze' ? '#7d6238' : '#c2bbad';
+  const st2 = o.mat === 'gilt' ? '#a8823f' : o.mat === 'bronze' ? '#5f4a2b' : '#a9a193';
+  const dk = metal ? '#2e2214' : '#5a5046';
+  const S = (m, g, col, px, py, pz, sx, sy, sz, rx = 0, ryy = 0, rz = 0) => B.p(m, g, col, px * s, py * s, pz * s, sx * s, sy * s, sz * s, rx, ryy, rz);
+  const curl = (px, py, pz, r = 0.03, col = st2) => S(mk, K.ICO0, col, px, py, pz, r, r, r, px * 7, py * 5, pz * 3);
+  const limb = (a, b, r, col = st) => { const dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2], L = Math.hypot(dx, dy, dz); S(mk, K.cyl(1, 0.86, 8), col, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, L, r, Math.atan2(dz, dy), 0, -Math.asin(dx / L)); };
   B.at(x, 0, z, ry, () => {
-    B.p('marble', K.BOX, '#ddd5c6', 0, 0.12 * s, 0, 0.42 * s, 0.24 * s, 0.56 * s);
-    B.p('marble', K.BOX, '#cfc6b6', 0, 0.25 * s, 0, 0.46 * s, 0.03 * s, 0.6 * s);
-    B.p('stone', K.SPH, st, 0, 0.4 * s, -0.06 * s, 0.15 * s, 0.14 * s, 0.2 * s);
-    B.p('stone', K.SPH, st2, 0, 0.58 * s, 0.05 * s, 0.17 * s, 0.16 * s, 0.15 * s);
-    B.p('stone', K.SPH, st, 0, 0.57 * s, 0.15 * s, 0.11 * s, 0.1 * s, 0.08 * s);
-    for (const sx of [-1, 1]) {
-      B.p('matte', K.SPH, '#3d362f', sx * 0.05 * s, 0.6 * s, 0.205 * s, 0.018 * s, 0.02 * s, 0.012 * s);
-      B.p('stone', K.cyl(0.85, 1, 7), st, sx * 0.08 * s, 0.37 * s, 0.12 * s, 0.04 * s, 0.2 * s, 0.04 * s);
-      B.p('stone', K.SPH, st2, sx * 0.11 * s, 0.71 * s, 0.04 * s, 0.045 * s, 0.055 * s, 0.045 * s);
-    }
-    B.p('stone', K.SPH, st2, flip * 0.14 * s, 0.33 * s, 0.21 * s, 0.07 * s, 0.065 * s, 0.07 * s);
+    S('marble', K.BOX, '#ddd5c6', 0, 0.035, 0, 0.5, 0.07, 0.66);
+    S('marble', K.BOX, '#e6dfd2', 0, 0.0875, 0, 0.46, 0.035, 0.62);
+    S('marble', K.BOX, '#cbc2b2', 0, 0.145, 0, 0.4, 0.08, 0.56);
+    S('marble', K.BOX, '#e6dfd2', 0, 0.2025, 0, 0.46, 0.035, 0.62);
+    S('marble', K.BOX, '#ddd5c6', 0, 0.245, 0, 0.48, 0.05, 0.64);
+    S(mk, K.BOX, st2, 0, 0.276, 0, 0.4, 0.012, 0.52); // 锦垫
+    for (const sx of [-1, 1]) S(mk, K.BOX, st2, sx * 0.2, 0.25, 0, 0.012, 0.06, 0.4);
+    B.at(0, 0.282 * s, 0, 0, () => {
+      // 身子：后身斜卧的椭球 + 挺起的前胸 + 两边后腿
+      S(mk, K.SPH, st, 0, 0.14, -0.07, 0.15, 0.13, 0.17, -0.45);
+      S(mk, K.SPH, st, 0, 0.22, 0.05, 0.13, 0.15, 0.11);
+      for (const sx of [-1, 1]) {
+        S(mk, K.SPH, st, sx * 0.11, 0.09, -0.13, 0.085, 0.09, 0.14);
+        S(mk, K.SPH, st, sx * 0.14, 0.022, -0.03, 0.045, 0.024, 0.065);
+        for (const k of [-1, 0, 1]) S(mk, K.SPH, st2, sx * 0.14 + k * 0.02, 0.018, 0.03, 0.012, 0.012, 0.012);
+        const hold = sx === Math.sign(flip || 1), py = hold ? (flip > 0 ? 0.16 : 0.115) : 0.024;
+        const paw = hold ? [sx * 0.105, py, 0.2] : [sx * 0.078, py, 0.15];
+        limb([sx * 0.08, 0.215, 0.085], [paw[0], paw[1] + 0.01, paw[2] - 0.03], 0.043);
+        S(mk, K.SPH, st, paw[0], paw[1], paw[2], 0.05, 0.027, 0.064, hold ? 0.2 : 0);
+        for (const k of [-1, 0, 1]) S(mk, K.SPH, st2, paw[0] + k * 0.021, paw[1] - 0.004, paw[2] + 0.055, 0.013, 0.013, 0.013);
+      }
+      // 绣球（雄）/ 仰躺的小狮（雌）
+      const bx = Math.sign(flip || 1) * 0.105;
+      if (flip > 0) {
+        S(mk, K.SPH, st, bx, 0.075, 0.2, 0.07, 0.07, 0.07);
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; curl(bx + Math.cos(a) * 0.066, 0.075 + Math.sin(a) * 0.066, 0.2, 0.018); }
+        for (const d of [-1, 1]) S(mk, K.SPH, st2, bx + d * 0.06, 0.012, 0.27, 0.05, 0.008, 0.018, 0, d * 0.5, 0); // 球上的带子垂在锦垫上
+      } else {
+        S(mk, K.SPH, st, bx, 0.045, 0.19, 0.055, 0.04, 0.07);
+        S(mk, K.SPH, st, bx + Math.sign(bx) * 0.012, 0.07, 0.255, 0.042, 0.04, 0.04);
+        for (const d of [-1, 1]) { S(mk, K.SPH, st, bx + d * 0.035, 0.085, 0.19, 0.014, 0.03, 0.014); curl(bx + d * 0.022, 0.1, 0.245, 0.014); }
+        S('matte', K.SPH, dk, bx + Math.sign(bx) * 0.012, 0.072, 0.293, 0.01, 0.008, 0.006);
+      }
+      // 头
+      const hy = 0.42, hz = 0.07;
+      S(mk, K.SPH, st, 0, hy, hz, 0.155, 0.15, 0.14);
+      S(mk, K.SPH, st, 0, hy - 0.045, hz + 0.115, 0.1, 0.07, 0.065); // 吻部
+      S(mk, K.SPH, st2, 0, hy - 0.012, hz + 0.172, 0.044, 0.03, 0.026); // 鼻头
+      S('matte', K.SPH, dk, 0, hy - 0.082, hz + 0.135, 0.07, 0.03, 0.045); // 张开的口
+      S(mk, K.SPH, st, 0, hy - 0.108, hz + 0.105, 0.085, 0.035, 0.06); // 下巴
+      for (const sx of [-1, 1]) {
+        S('marble', K.SPH, '#efe9dd', sx * 0.036, hy - 0.072, hz + 0.168, 0.011, 0.018, 0.011); // 尖牙
+        S(mk, K.SPH, st, sx * 0.058, hy + 0.03, hz + 0.112, 0.036, 0.034, 0.032); // 鼓眼
+        S('matte', K.SPH, dk, sx * 0.061, hy + 0.032, hz + 0.142, 0.016, 0.016, 0.01);
+        S(mk, K.SPH, st2, sx * 0.062, hy + 0.074, hz + 0.104, 0.052, 0.02, 0.03, 0, 0, sx * 0.35); // 眉棱
+        S(mk, K.SPH, st, sx * 0.15, hy + 0.05, hz - 0.02, 0.04, 0.05, 0.02, 0, sx * 0.6, 0); // 耳
+        S(mk, K.SPH, st2, sx * 0.075, hy - 0.04, hz + 0.15, 0.03, 0.022, 0.02); // 腮
+      }
+      // 螺旋卷毛：头顶、脑后、两腮外沿（脸前空出来）
+      const N = 46;
+      for (let i = 0; i < N; i++) {
+        const yy = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - yy * yy), a = i * 2.39996;
+        const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+        if (yy < -0.3 || (dz > 0.25 && yy < 0.72)) continue;
+        curl(dx * 0.155, hy + yy * 0.15, hz + dz * 0.14, 0.032, i % 3 ? st2 : st);
+      }
+      for (let k = 0; k < 3; k++) curl((k - 1) * 0.034, hy - 0.142, hz + 0.075, 0.026); // 下巴的须
+      // 颈后一圈卷毛、背上一串、尾巴一扇
+      for (const [yy, rr, n] of [[0.3, 0.15, 11], [0.25, 0.16, 11]]) for (let k = 0; k < n; k++) {
+        const a = 0.6 + (k / (n - 1)) * (Math.PI * 2 - 1.2), cx = Math.sin(a) * rr, cz = 0.03 + Math.cos(a) * rr * 0.9;
+        curl(cx, yy, cz, 0.034);
+      }
+      for (const [px, py, pz] of [[0, 0.27, -0.1], [-0.05, 0.25, -0.14], [0.05, 0.25, -0.14], [0, 0.22, -0.19]]) curl(px, py, pz, 0.032);
+      for (let k = -2; k <= 2; k++) curl(k * 0.032, 0.24 + (2 - Math.abs(k)) * 0.025, -0.255 + Math.abs(k) * 0.01, 0.034);
+      // 颈下的圆坠和带子
+      for (let k = -3; k <= 3; k++) S(mk, K.SPH, st2, k * 0.028, 0.305 - Math.abs(k) * 0.004, 0.13 - Math.abs(k) * 0.025, 0.016, 0.012, 0.012);
+      S(mk, K.SPH, st, 0, 0.27, 0.165, 0.032, 0.03, 0.03);
+      S('matte', K.SPH, dk, 0, 0.255, 0.19, 0.012, 0.006, 0.006);
+    });
   });
   B.circ(x, z, 0.32 * s);
 }
@@ -3143,7 +3208,7 @@ function buildCining(B) {
   wall(B, [[-EX, SZ], [-1.85, SZ]], { h: 1.3, fade: true, name: 'wall-sw' });
   wall(B, [[1.85, SZ], [EX, SZ]], { h: 1.3, fade: true, name: 'wall-se' });
   B.at(0, 0, SZ, 0, () => gateHall(B, { n: 3, bw: 1.1, d: 1.4, hc: 1.4, base: 0.26, roof: { type: 'xieshan', color: Y.yellow }, plaque: '慈宁门', name: 'gate', k: 0.95, walk: true }));
-  for (const sx of [-1, 1]) lion(B, sx * 1.55, 10.45, 0, -sx, 0.95);
+  for (const sx of [-1, 1]) lion(B, sx * 1.55, 10.45, 0, -sx, 0.95, { mat: 'gilt' });
   // ---- 高台（须弥座 + 栏杆）：正中丹陛带御路，两侧窄阶 ----
   terrace(B, -7.4, -10.1, 7.4, -4.6, TH, { stairs: [{ side: 's', c: 0, w: 3.0, run: 1.2, yulu: true }, { side: 's', c: -5.6, w: 1.2, run: 1.3 }, { side: 's', c: 5.6, w: 1.2, run: 1.3 }] });
   // ---- 慈宁宫：七开间重檐歇山，正中三间门开着；匾挂在上下檐之间 ----
@@ -4029,7 +4094,7 @@ function buildTaihe(B) {
 
   // ---- 南面：太和门、宫墙、崇楼（一组：挡住人时整组淡出）；门内一对石狮 ----
   B.group('south', () => B.at(0, 0, GZ, 0, () => taiheGate(B)), true);
-  for (const sx of [-1, 1]) lion(B, sx * 2.6, 11.0, Math.PI, sx, 1.2);
+  for (const sx of [-1, 1]) lion(B, sx * 2.6, 11.0, Math.PI, sx, 1.2, { mat: 'bronze' });
 
   // ---- 晨雾、标签 ----
   if (!low) groundMist(B, [-17, -3, 17, 12], 14, { alpha: 0.07, s: 3.2, y: 0.25, dy: 0.4 });
