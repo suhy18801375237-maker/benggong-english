@@ -3180,10 +3180,12 @@ void main() {
         b.position.y = Math.abs(sw) * 0.045 * wk;
         b.rotation.z = sw * 0.045 * wk;
         b.rotation.x = e.lean;
+        b.rotation.y = sw * 0.07 * wk; // hips turn with each step; the head turns back below so the gaze stays put
         b.scale.set(1, 1 + Math.sin(e.walkPh * 2) * 0.018 * wk, 1);
       } else {
         b.position.y = 0;
-        b.rotation.z = 0;
+        b.rotation.z = still || e.kind === 'dummy' ? 0 : Math.sin(t * 0.8) * 0.012; // slow weight shift while standing
+        b.rotation.y = 0;
         b.rotation.x = e.lean + bw * GB[0];
         const dip = bw * GB[1]; // knees bend: shorter and a touch wider, feet stay on the ground
         b.scale.set(1 + dip * 0.4, e.kind === 'dummy' ? 1 : 1 + br * 0.01 - dip, 1 + dip * 0.4);
@@ -3194,7 +3196,7 @@ void main() {
       if (stp !== e.stepN) { e.stepN = stp; spark(e.x - Math.sin(e.face) * 0.12, e.gy + 0.03, e.z - Math.cos(e.face) * 0.12, { n: 2, col: '#e9dcc2', spread: 0.18, rise: 0.04, dur: 420 }); }
     }
     // 头：呼吸、说话点头、表情（歪头、低头、摇头）
-    let hx = br * 0.014 + bw * GB[2], hy = 0, hz = 0;
+    let hx = br * 0.014 + bw * GB[2], hy = e.anim || e.ko || e.kind === 'ghost' ? 0 : -b.rotation.y * 0.75, hz = 0;
     if (now < e.talkUntil && !still) { const k = (now - e.talkT0) / 1000; hx += 0.03 + Math.sin(k * 9) * 0.045; hz += Math.sin(k * 4.3) * 0.03; }
     const em = e.emo && now < e.emo.until ? EMO[e.emo.icon] : null;
     if (em && !still) {

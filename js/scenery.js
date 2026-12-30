@@ -2991,6 +2991,79 @@ function bonsaiStand(B, x, z, ry = 0) {
     B.block(-0.68, -0.18, 0.68, 0.18);
   });
 }
+// Selection-day registrar's desk: red felt cover, a lacquer tray of green-headed name tablets (one per candidate),
+// an open register written in columns with a brush laid across it, and a plain stool behind for the eunuch who keeps the roll
+function registrar(B, x, z, ry = 0) {
+  const K = B.K, low = B.low, r = rng(Math.round(x * 7 + z * 13) + 5), W = 1.3, TY = 0.525;
+  desk(B, x, z, W, ry, { cloth: '#9e2b23', books: false });
+  B.at(x, 0, z, ry, () => {
+    B.p('cloth', K.BOX, '#a8322a', 0, TY + 0.003, 0, W + 0.02, 0.006, 0.56, 0, 0, 0, { ao: false });
+    // tray of tablets: ivory-coloured slips, the top end of each painted green
+    B.p('lacquer', K.BOX, '#5e1712', 0.36, TY + 0.012, -0.02, 0.46, 0.012, 0.32);
+    B.p('lacquer', K.BOX, '#7e1d17', 0.36, TY + 0.02, -0.02, 0.43, 0.02, 0.29);
+    const nT = low ? 5 : 6;
+    for (let row = 0; row < 2; row++) for (let i = 0; i < nT; i++) {
+      const tx = 0.18 + i * (0.36 / (nT - 1)), tz = -0.085 + row * 0.13, a = (r() - 0.5) * 0.12;
+      B.p('wood', K.BOX, '#ece2c8', tx, TY + 0.036, tz, 0.046, 0.012, 0.115, 0, a, 0);
+      B.p('lacquer', K.BOX, '#3f8a5a', tx, TY + 0.037, tz - 0.042, 0.048, 0.013, 0.032, 0, a, 0);
+      if (!low) B.p('matte', K.BOX, '#2a2622', tx, TY + 0.043, tz + 0.012, 0.006, 0.002, 0.05, 0, a, 0, { ao: false });
+    }
+    // open register (behind the ink stone): dark blue cover, two pages rising from the spine, columns of writing
+    const RX = -0.2, RZ = -0.09;
+    B.p('cloth', K.BOX, '#2f4f6f', RX, TY + 0.007, RZ, 0.37, 0.008, 0.26);
+    for (const sx of [-1, 1]) {
+      B.p('cloth', K.BOX, '#f3ead6', RX + sx * 0.086, TY + 0.016, RZ, 0.168, 0.012, 0.235, 0, 0, sx * 0.06);
+      if (!low) for (let k = 0; k < 4; k++) { const d = 0.03 + k * 0.034; B.p('matte', K.BOX, '#3a3530', RX + sx * d, TY + 0.023 + (d - 0.086) * 0.06, RZ, 0.005, 0.002, 0.18, 0, 0, sx * 0.06, { ao: false }); }
+    }
+    B.p('wood', K.cyl(1, 1, 6), '#5a3a22', RX + 0.05, TY + 0.034, RZ + 0.02, 0.007, 0.21, 0.007, 0, 0.25, Math.PI / 2);
+    B.p('matte', K.cone(6), '#1f1c1a', RX + 0.05 + Math.cos(0.25) * 0.115, TY + 0.034, RZ + 0.02 - Math.sin(0.25) * 0.115, 0.009, 0.03, 0.009, 0, 0.25, -Math.PI / 2);
+    // stool behind the desk
+    B.p('wood', K.BOX, '#6a4a34', 0, 0.4, -0.5, 0.38, 0.04, 0.3);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('wood', K.BOX, '#5a3c2a', sx * 0.16, 0.19, -0.5 + sz * 0.12, 0.035, 0.38, 0.035);
+    B.block(-W / 2 - 0.05, -0.68, W / 2 + 0.05, 0.3);
+  });
+}
+// Songbird cage hanging from a gallery beam: a dark lacquer base, bamboo bars under a domed top, a hook on a cord,
+// a perch with a little green white-eye, and two blue-and-white seed cups. y = height of the beam it hangs from
+const CAGE_BIRDS = { whiteeye: ['#8fae3a', '#d9d24a', '#8fae3a', '#6f8a2e'], hwamei: ['#9a6a3a', '#c09058', '#8a5a2e', '#6e4a28'] };
+function birdcage(B, x, z, y, ry = 0, kind = 'whiteeye') {
+  const K = B.K, low = B.low, R = 0.085, Y0 = y - 0.48, H = 0.21, nb = low ? 10 : 16, [cb, ct, chd, ctl] = CAGE_BIRDS[kind] || CAGE_BIRDS.whiteeye;
+  B.at(x, 0, z, ry, () => {
+    B.p('matte', K.cyl(1, 1, 5), '#4a3a2a', 0, y - 0.1, 0, 0.004, 0.2, 0.004, 0, 0, 0, { ao: false });
+    B.p('bronze', K.ring(0.18, 12), '#8a6a2a', 0, y - 0.215, 0, 0.018, 0.018, 0.018);
+    B.p('lacquer', K.cyl(1, 1, 18), '#3a2418', 0, Y0, 0, R + 0.012, 0.024, R + 0.012);
+    B.p('lacquer', K.cyl(1, 1, 18), '#5a3424', 0, Y0 + 0.016, 0, R + 0.004, 0.01, R + 0.004);
+    for (let i = 0; i < nb; i++) { const a = (i / nb) * Math.PI * 2; B.p('wood', K.cyl(1, 1, 4), '#d8bf86', Math.cos(a) * R, Y0 + H / 2, Math.sin(a) * R, 0.0035, H, 0.0035, 0, 0, 0, { ao: false }); }
+    for (const yy of [Y0 + 0.06, Y0 + H]) B.p('wood', K.ring(0.06, 20), '#c9ad72', 0, yy, 0, R, R, R, Math.PI / 2, 0, 0, { ao: false });
+    B.p('wood', K.SPH, '#d8bf86', 0, Y0 + H, 0, R * 0.98, 0.05, R * 0.98);
+    B.p('lacquer', K.SPH, '#3a2418', 0, Y0 + H + 0.05, 0, 0.016, 0.016, 0.016);
+    B.p('wood', K.cyl(1, 1, 5), '#a98a58', 0, Y0 + 0.09, 0, 0.004, R * 1.9, 0.004, 0, 0, Math.PI / 2);
+    // white-eye on the perch: olive-green back, yellow throat, white eye ring
+    B.p('matte', K.SPH, cb, 0.01, Y0 + 0.118, 0, 0.026, 0.022, 0.02, 0, 0, -0.3);
+    B.p('matte', K.SPH, ct, 0.022, Y0 + 0.112, 0, 0.016, 0.016, 0.015);
+    B.p('matte', K.SPH, chd, 0.032, Y0 + 0.14, 0, 0.016, 0.016, 0.015);
+    if (!low) for (const sz of [-1, 1]) B.p('matte', K.SPH, '#ffffff', 0.038, Y0 + 0.143, sz * 0.012, 0.006, 0.006, 0.004, 0, 0, 0, { ao: false });
+    B.p('matte', K.cone(5), '#2a2622', 0.052, Y0 + 0.139, 0, 0.005, 0.016, 0.005, 0, 0, -Math.PI / 2);
+    B.p('matte', K.BOX, ctl, -0.025, Y0 + 0.11, 0, 0.03, 0.006, 0.014, 0, 0, 0.5);
+    for (const sx of [-1, 1]) {
+      B.p('matte', K.cyl(1, 0.8, 10), '#f4f1ea', sx * 0.05, Y0 + 0.035, 0.04, 0.016, 0.02, 0.016);
+      B.p('matte', K.cyl(1, 1, 10), '#3d5f9a', sx * 0.05, Y0 + 0.044, 0.04, 0.017, 0.004, 0.017);
+    }
+  });
+}
+// Bird stand for airing a cage outdoors: a turned post on a stone foot, a crossbar with a carved end, the cage hung from it
+function cageStand(B, x, z, ry = 0, kind = 'whiteeye') {
+  const K = B.K, TOP = 1.42;
+  B.at(x, 0, z, ry, () => {
+    B.p('stone', K.cyl(1, 1.1, 10), '#a9a397', 0, 0.05, 0, 0.13, 0.1, 0.13);
+    B.p('wood', K.cyl(0.8, 1, 8), '#6a4a34', 0, 0.1 + (TOP - 0.1) / 2, 0, 0.032, TOP - 0.1, 0.032);
+    B.p('wood', K.BOX, '#6a4a34', 0.16, TOP, 0, 0.42, 0.04, 0.04);
+    B.p('wood', K.SPH, '#5a3c2a', 0.37, TOP, 0, 0.026, 0.03, 0.026);
+    B.p('wood', K.BOX, '#5a3c2a', 0.05, TOP - 0.09, 0, 0.12, 0.022, 0.022, 0, 0, 0.75);
+    B.circ(0, 0, 0.14);
+  });
+  birdcage(B, x + Math.cos(ry) * 0.27, z - Math.sin(ry) * 0.27, TOP - 0.02, ry, kind); // hung from the crossbar, 0.27 out from the post
+}
 // 水面
 function waterMesh(B, shape, o = {}) {
   const T = B.T, K = B.K;
@@ -3298,6 +3371,17 @@ function buildXuanxiu(B) {
   G.bricks({ rect: [-1.05, -3.3, 1.05, 10.4] }, { size: 0.7, col: '#e4dac4', v: 0.04, stagger: false });
   G.fill({ rect: [-0.38, -3.2, 0.38, 10.3] }, '#ddd2ba');
   for (let z = -3.0; z < 10; z += 1.25) { G.g.strokeStyle = 'rgba(150,120,80,0.35)'; G.g.lineWidth = G.U(0.03); G.g.strokeRect(G.X(-0.3), G.Z(z), G.U(0.6), G.U(0.95)); }
+  for (let i = 0; i < (low ? 30 : 80); i++) { // wear: faint darker and lighter patches so the paving is not one flat colour
+    const x = G.X0 + G.r() * (G.X1 - G.X0), z = G.Z0 + G.r() * (G.Z1 - G.Z0);
+    softSpot(G, x, z, 0.6 + G.r() * 1.8, G.r() < 0.55 ? 'rgba(84,70,52,0.075)' : 'rgba(255,248,232,0.07)');
+  }
+  for (let z = -2.6; z < 9.8; z += 1.1) for (const sx of [-1, 1]) softSpot(G, sx * (1.45 + G.r() * 0.3), z, 0.55 + G.r() * 0.3, 'rgba(96,80,58,0.06)'); // footfall beside the imperial way
+  for (const sx of [-1, 1]) {
+    softSpot(G, sx * 4.5, -2.45, 0.8, 'rgba(70,62,48,0.12)'); // splash ring round each bronze vat
+    for (const [x, z] of [[10.0, 3.6], [10.75, 2.4], [8.9, -2.9], [7.8, 6.9]]) softSpot(G, sx * x, z, 1.0, 'rgba(92,110,58,0.1)'); // damp and a little moss
+    litter(G, sx * 9.9 + 0.2, 8.4, 1.4, low ? 26 : 70, ['#f6c9d4', '#fbe4ea', '#ffffff', '#f3b6c6']);
+    for (const [x, z] of [[7.8, 6.9], [8.9, -2.9]]) litter(G, sx * x, z, 1.0, low ? 10 : 26, ['#8a6a3e', '#9b7b4a', '#6f5a36']);
+  }
   G.ao([[-7.3, -10.3, 7.3, -4.25], [-16, -13, 16, NZ + 0.25], [-16, SZ - 0.2, 16, 13], [-16, -13, -EX + 0.25, 13], [EX - 0.25, -13, 16, 13],
     [-13.0, -5.1, -11.6, 9.8], [11.6, -5.1, 13.0, 9.8], [-12.2, -9.6, -10.2, -5.6], [10.2, -9.6, 12.2, -5.6], [-1.45, -4.4, 1.45, -3.2]], 0.7, 0.4);
   G.finish({ edge: '#a8946e' });
@@ -3349,6 +3433,11 @@ function buildXuanxiu(B) {
     bamboo(B, sx * 10.75, 2.4, 6, 0.95);
     for (const [z, c] of [[4.6, '#f6d36b'], [6.0, '#f4a9bd']]) pot(B, sx * 1.75, z, c, 1.2);
   }
+  // selection-day registrar's desk at the foot of the terrace, west of the main stair (the herald stands just east of it)
+  registrar(B, -3.2, -3.62, 0);
+  // bird stands by the rockeries: a white-eye on the west, a hwamei on the east
+  cageStand(B, -10.7, 5.5, 0.4, 'whiteeye');
+  cageStand(B, 10.7, 5.5, Math.PI - 0.4, 'hwamei');
   // 墙外的树：从北墙、东西墙头探出来，给院子一点纵深
   B.group('trees-out', () => {
     for (const [x, z, s] of [[-9.5, -12.1, 1.2], [-3.2, -12.3, 1.05], [3.6, -12.2, 1.15], [9.8, -12.0, 1.2]]) pine(B, x, z, s, { block: false });
