@@ -114,26 +114,31 @@ const BEATS = [
     setup: [{ npc: 'ying', at: [-1.3, 2.4], face: -1.4 }, { npc: 'cui', at: [-0.7, 3.2], face: -1.6 }],
     run: [
       { stop: true },
-      { look: [-2.4, 2.6] },
+      { go: [-4.5, 4.3] },
+      // the two bar her way down the long street: both sides in three-quarter view, the street running on behind Ying
+      { look: [-3.0, 3.4], el: 0.48, az: -0.45, k: 1.06 },
       { s: 'ying', e: 'smug', en: L('Look at her. She is so [[slow|慢]], like a little [[turtle|乌龟]]!', 'Goodness. Another country girl who thinks a few [[borrowed|借来的]] words will [[charm|讨……欢心]] the Emperor.', 'How refreshing to meet someone so [[unburdened by|不受……拖累]] an education.'), zh: L('瞧她，慢吞吞的，像只小乌龟！', '哟，又来一个乡下丫头，以为借来几句洋文，就能讨皇上欢心。', '真难得，见到一位如此「不受学问所累」的人。') },
       { s: 'cui', e: 'happy', zh: '（掩着嘴偷笑）' },
       { s: 'ying', e: 'smug', en: L(null, "Oh, and I've heard some [[informations|消息]] about you, you know.", '[[Less|更少的]] people would notice you if you simply kept quiet.'), zh: L(null, '对了，你的事，我可听说了不少。', '你要是闭上嘴，注意到你的人还能少些。') },
       STREET_REPLY,
       { s: 'ying', e: 'angry', en: L("Let's see how [[brave|勇敢]] you are!", "Let's see how long that [[tongue|舌头；口才]] of yours lasts!", 'Shall we see whether your wit [[survives|撑过]] a real conversation?'), zh: L('倒要看看你有多大胆子！', '倒要看看你这张嘴能硬到几时！', '倒要瞧瞧，你这点机灵，经不经得起真刀真枪。') },
       { npc: 'tang', at: [2.6, -0.4], face: -0.6 },
-      { walk: 'tang', to: [0.6, 1.9] },
+      { walk: 'tang', to: [-2.2, 1.6] },
+      { turn: 'tang', to: [-2.9, 3.35] }, // she steps in between the two sides, facing the camera
       { s: 'tang', e: 'calm', en: L('Two against one? Not [[fair|公平]]!', "Two against one? That's hardly [[fair|公平]].", 'Two against one, my lady? Hardly [[sporting|有风度的]].'), zh: '两个人欺负一个新来的，好没意思。这位妹妹，我来帮你。' },
       { battle: 'street' },
-      { npc: 'gong', at: [1.8, 0.6], face: -1.2 },
+      { npc: 'gong', at: [0.25, 2.75], face: -1.4 }, // just right of Cui and behind her, so the speaker is not hidden by the maid
+      { look: [-2.3, 3.2], el: 0.46, az: -0.45, k: 1.15 },
       { s: 'gong', e: 'stern', zh: '（软轿在长街尽头停下）皇后娘娘有话：长街之上，不许喧哗。各自回宫吧。' },
       { s: 'ying', e: 'angry', zh: '……哼！翠儿，我们走。' },
       { npc: 'ying', hide: true }, { npc: 'cui', hide: true },
       { if: 'street=best', then: [{ s: 'gong', e: 'calm', zh: '方才那句回得体面，娘娘在轿子里都听见了。' }, { give: { silver: 20 } }] },
       { if: 'street=rude', then: [{ s: 'gong', e: 'stern', zh: '当街对骂，失了体统。下回记着：礼在前，刺在后。' }] },
       { npc: 'gong', hide: true },
+      { look: null },
+      { walk: 'tang', to: [-3.6, 3.7], greet: 1 }, // she comes over to introduce herself, face to face under the talk camera
       { s: 'tang', e: 'happy', en: "I'm Lady Tang. Shall we stick together?", zh: '我是棠贵人，住咸福宫。往后咱们姐妹一同进退，好不好？' },
       { join: 'tang' },
-      { look: null },
       { s: 'tang', e: 'calm', zh: '先回储秀宫吧，你那小丫头怕是急坏了。' },
     ],
   },
@@ -220,11 +225,13 @@ const BEATS = [
   },
   {
     id: 'trial', goal: '去凤仪宫见皇后', npc: 'gong',
-    setup: [{ npc: 'gong', at: [8.2, -5.3], face: 0.4 }, { npc: 'tang', at: [10.9, -4.6], face: -0.6 }],
+    setup: [{ npc: 'gong', at: [8.0, -6.1], face: 0.35 }, { npc: 'tang', at: [8.3, -4.5], face: 1.2 }],
     run: [
-      { npc: 'qh', at: [9.5, -6.2], face: 0 }, { npc: 'ying', at: [11.0, -5.6], face: -2.0 },
-      { go: [9.4, -4.3] },
-      { look: [9.5, -5.4] },
+      { npc: 'qh', at: [9.5, -6.2], face: 0 }, { npc: 'ying', at: [11.1, -5.6], face: -1.0 },
+      { go: [9.9, -4.3] },
+      { turn: 'me', to: [9.5, -6.2] },
+      // the Empress seated at the back, her steward at her side; Ying (right) and Tang (left) on either side of the heroine
+      { look: [9.6, -5.2], el: 0.5, az: -0.3, k: 1.2 },
       { s: 'qh', e: 'stern', zh: '昨夜侍卫回报，荷花池边有人影。瑛贵人说，看见的是你。' },
       { s: 'ying', e: 'smug', en: L('Your Majesty, it was her! I saw her!', 'Your Majesty, a new consort wandering about at midnight — surely that cannot go unpunished.', "Your Majesty, I'd hate to be indelicate, but someone was seen by the lotus pond last night — and it wasn't me."), zh: L('娘娘，就是她！我看见了！', '娘娘，新人子时在外游荡，总不能不罚吧。', '娘娘，臣妾本不愿多嘴，可昨夜有人在荷花池边——那人可不是臣妾。') },
       { s: 'tang', e: 'calm', zh: '娘娘，凡事总要听两边的话。' },

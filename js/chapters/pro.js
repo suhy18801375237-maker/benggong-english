@@ -31,9 +31,10 @@ const BEATS = [
     run: [
       ...LINE.map(([x, z], i) => ({ npc: `xiunv#${i + 1}`, at: [x, z], face: Math.PI, col: XIUNV_COLS[i] })),
       { tp: 'me_line', face: Math.PI },
+      // the shot comes first, so Ai, walking up to greet her, turns to the camera; the line of girls recedes behind them
+      { look: ['me_line', -0.9, 0], el: 0.32, az: 2.3, k: 1.0 },
       { npc: 'ai', at: 'ai', face: 0.6 },
       { walk: 'ai', to: ['me_line', -1.1, -0.35], greet: 1 },
-      { look: 'me_line' },
       { s: 'ai', e: 'stern', zh: '{SUR}小主？奴婢姓艾，宫里都叫一声艾嬷嬷。往后小主们的洋文规矩，都归奴婢管。' },
       { s: 'ai', e: 'calm', zh: '一会儿上殿，皇上要亲自考校。会就答；不会，便说「臣女不知」——装懂才丢人。皇上最恨的，就是不懂装懂。' },
       { selfReport: '小主从前学过多少洋文？照实说，奴婢好替您拿捏分寸。', by: 'ai' },

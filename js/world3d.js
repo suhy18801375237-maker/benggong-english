@@ -3942,6 +3942,13 @@ void main() {
   }
   function placeTag(e, now, declutter) {
     const vis = e.svis, sx = e.sx;
+    // In the world a tag that would hang off the side of the screen slides inward, over its person; a person who is off
+    // the side altogether shows none (no floating tag without a body). While a scene is framed (the talk camera or a
+    // scripted shot) only the people in it keep their tags: those of far-off passers-by fade out.
+    const hw0 = vis ? (e.tagW || (e.tagW = e.tag.offsetWidth) || 44) / 2 : 22;
+    let tx = vis && mode === 'world' ? Math.min(Math.max(sx, hw0 + 4), Math.max(hw0 + 4, W - hw0 - 4)) : sx; // the tag's x
+    const offSide = vis && mode === 'world' && (e.sx < 2 || e.sx > W - 2);
+    const far = vis && mode === 'world' && e.id !== 'me' && lookAt && lookAt.close && Math.hypot(e.x - lookAt.x, e.z - lookAt.z) > 6.5;
     e.tag.style.display = vis ? '' : 'none';
     const hw = vis ? (e.tagW || (e.tagW = e.tag.offsetWidth) || 44) / 2 : 22, th = e.mark.classList.contains('on') ? 42 : 19;
     // 名牌压在匾额上（坐在殿门前的皇上、太后）：往上让到匾的上沿，匾上的字和人脸都露着
@@ -3951,11 +3958,28 @@ void main() {
       for (let pass = 0; pass < 3; pass++) {
         let moved = false;
         for (let i = 0; i < plaqueRects.length; i += 4) {
-          if (sx + hw > plaqueRects[i] && sx - hw < plaqueRects[i + 2] && y > plaqueRects[i + 1] && y - th < plaqueRects[i + 3]) { y = plaqueRects[i + 1]; moved = true; }
+          // only a tag that really sits on the board (over much of its height) steps up: one grazing its edge stays over its person
+          const ox = Math.min(tx + hw, plaqueRects[i + 2]) - Math.max(tx - hw, plaqueRects[i]), oy = Math.min(y, plaqueRects[i + 3]) - Math.max(y - th, plaqueRects[i + 1]);
+          if (ox > 10 && oy > Math.max(8, 0.4 * (plaqueRects[i + 3] - plaqueRects[i + 1]))) { y = plaqueRects[i + 1]; moved = true; }
         }
         if (!moved) break;
       }
       lift = e.sy - y;
+    }
+    // In the world a tag that would cover one already placed slides sideways a little, still over its person's head, or
+    // else steps up just above the other by at most one tag height, so a crowded scene keeps everyone's name next to
+    // them; one that cannot get clear that way fades as before.
+    if (vis && mode === 'world' && declutter && tagRects.length) {
+      const hit = (x, y) => { for (let i = 0; i < tagRects.length; i += 4) if (x + hw - 3 > tagRects[i] && x - hw + 3 < tagRects[i + 2] && y - 3 > tagRects[i + 1] && y - th + 3 < tagRects[i + 3]) return i; return -1; };
+      const y0 = e.sy - lift;
+      if (hit(tx, y0) >= 0) {
+        let done = false;
+        for (let d = 6; d <= Math.min(40, hw * 0.8) && !done; d += 6) for (const sg of [1, -1]) {
+          const x = tx + sg * d;
+          if (x - hw >= 2 && x + hw <= W - 2 && hit(x, y0) < 0) { tx = x; done = true; break; }
+        }
+        if (!done) { const i = hit(tx, y0), y = tagRects[i + 1] - 4; if (y0 - y <= th + 6 && hit(tx, y) < 0) lift = e.sy - y; }
+      }
     }
     // 对决台上名牌（带血条）挨得太近时不淡掉，往上错开一层；近的人先占位，远的往上让
     if (vis && mode === 'battle') {
@@ -3964,22 +3988,23 @@ void main() {
       for (let pass = 0; pass < 4; pass++) {
         let moved = false;
         for (let i = 0; i < tagRects.length; i += 4) {
-          if (sx + hw - 2 > tagRects[i] && sx - hw + 2 < tagRects[i + 2] && y > tagRects[i + 1] && y - bh < tagRects[i + 3]) { y = tagRects[i + 1] - 1; moved = true; }
+          if (tx + hw - 2 > tagRects[i] && tx - hw + 2 < tagRects[i + 2] && y > tagRects[i + 1] && y - bh < tagRects[i + 3]) { y = tagRects[i + 1] - 1; moved = true; }
         }
         if (!moved) break;
       }
       lift = e.sy - y;
-      tagRects.push(sx - hw, y - bh, sx + hw, y);
+      tagRects.push(tx - hw, y - bh, tx + hw, y);
     }
     const k = e.liftT ? Math.min(1, (now - e.liftT) / 110) : 1; // 挪动、淡入淡出都有个缓动，不跳
     e.lift = e.lift == null ? lift : e.lift + (lift - e.lift) * k;
+    if (mode === 'world') { const dx = tx - sx; e.tagDx = e.tagDx == null ? dx : e.tagDx + (dx - e.tagDx) * k; tx = sx + e.tagDx; } // the sideways slide eases too
     e.liftT = now;
     const ty = e.sy - e.lift;
     let over = false, underHud = false;
     if (vis) {
-      e.tag.style.transform = `translate(${sx.toFixed(1)}px, ${ty.toFixed(1)}px) translate(-50%, -100%)`;
+      e.tag.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) translate(-50%, -100%)`;
       if (declutter) {
-        const x0 = sx - hw + 3, x1 = sx + hw - 3, y0 = ty - th + 3, y1 = ty - 3;
+        const x0 = tx - hw + 3, x1 = tx + hw - 3, y0 = ty - th + 3, y1 = ty - 3;
         for (let i = 0; i < hudRects.length && !underHud; i += 4) underHud = x1 > hudRects[i] && x0 < hudRects[i + 2] && y1 > hudRects[i + 1] && y0 < hudRects[i + 3];
         over = underHud;
         for (let i = 0; i < tagRects.length && !over; i += 4) over = x1 > tagRects[i] && x0 < tagRects[i + 2] && y1 > tagRects[i + 1] && y0 < tagRects[i + 3];
@@ -3987,7 +4012,7 @@ void main() {
       }
     }
     // 战斗里不淡（.ko 的半透明归样式表管）
-    const ta = underHud ? 0 : over ? 0.1 : 1;
+    const ta = underHud || offSide || far ? 0 : over ? 0.1 : 1;
     e.tagA = e.tagA == null ? ta : e.tagA + (ta - e.tagA) * k;
     const op = e.tagA > 0.99 ? '' : e.tagA.toFixed(2);
     if (e.tagOp !== op) { e.tag.style.opacity = op; e.tagOp = op; }
@@ -4506,6 +4531,8 @@ void main() {
     pos(id) { const e = get(id); return e ? { x: e.x, z: e.z } : null; },
     // 人物在屏幕上的位置（腰部），给提示箭头和测试用
     screen(id) { const e = get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); const r = cv.getBoundingClientRect(); return { x: r.left + scr.x, y: r.top + scr.y, vis: scr.vis }; },
+    // for tests: where a person's name tag is anchored and how far it has been moved, plus the hall boards it avoids
+    tagInfo(id) { const e = get(id); return e ? { sx: e.sx, sy: e.sy, lift: e.lift, dx: e.tagDx, plaques: plaqueRects.slice() } : null; },
     face(id, x, z) { const e = get(id); if (e) { e.want = Math.atan2(x - e.x, z - e.z); e.peekUntil = 0; } },
     // A conversation under the fixed camera: turn to the partner but cheat out toward the lens, as actors do on a stage,
     // so whoever stands nearer the camera shows a three-quarter face or a profile instead of the back of the head.
@@ -4536,6 +4563,7 @@ void main() {
     sneaking: id => { const e = get(id); return !!(e && e.snk); },
     place(id, x, z, face) { const e = get(id); if (!e) return; if (e.done) { const r = e.done; e.done = null; r(false); } e.path = []; e.x = e.px = x; e.z = e.pz = z; e.gy = null; if (face != null) e.face = e.want = face; },
     go(id, x, z, near = 0, speed) { const e = ents.get(id); if (!e) return Promise.resolve(false); if (speed) e.speed = speed; return go(e, x, z, near); },
+    canStand: (x, z) => free(Math.floor((x - GX0) / CS), Math.floor((z - GZ0) / CS)), // a spot of the walk grid someone can stand on
     stop(id) { const e = ents.get(id); if (e) { e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } } },
     // 让来回走、转悠的人停下 ms 毫秒（被点了要说话）
     hold(id, ms = 4000) { const e = ents.get(id); if (!e) return; e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } e.idleAt = performance.now() + ms; },

@@ -507,6 +507,138 @@ function spawnCrowd() {
     crowdN = i + 1;
   });
 }
+// A scripted shot clears the scene of everyone with no part in it, until the shot ends: palace passers-by whose post,
+// wander circle or walking route comes within reach of the framed spot, and people living on the map who have no part in
+// this beat and would stand in the frame between the camera and the scene. So nobody strolls or stands in front of the
+// speakers. (Hidden people are also left out of walking avoidance, so they never block a scripted walk.)
+const crowdOut = new Set();
+const PEOPLE_KEYS = ['s', 'npc', 'walk', 'turn', 'sneak', 'by', 'emote'];
+// everyone a beat names: its speakers and the people it places, walks, turns or hides
+function beatPeople(b) {
+  const ids = new Set(b && b.npc ? [b.npc] : []);
+  const walk = v => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    for (const [k, x] of Object.entries(v)) {
+      if (PEOPLE_KEYS.includes(k) && typeof x === 'string') ids.add(x);
+      else if (x && typeof x === 'object') walk(x);
+    }
+  };
+  if (b) { walk(b.setup); walk(b.run); }
+  return ids;
+}
+// the shot's framing as the camera will hold it: azimuth, elevation and distance factor
+function crowdAway(p, o) {
+  for (const id of crowdOut) if (W.has(id) && !hidden.has(id)) W.show(id, true);
+  crowdOut.clear();
+  if (!p || !W) return;
+  const RR = 7.5;
+  const segD = (a, b) => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)) : 0;
+    return Math.hypot(a[0] + dx * t - p[0], a[1] + dz * t - p[1]);
+  };
+  (CROWD[S.map] || []).forEach((c, i) => {
+    const id = `_cw${i}`;
+    if (!W.has(id)) return;
+    const q = W.pos(id);
+    let hit = !!q && Math.hypot(q.x - p[0], q.z - p[1]) < RR;
+    const route = c.route ? c.route.map(r => spotXZ(S.map, r)).filter(Boolean) : [];
+    for (let k = 0; k + 1 < route.length && !hit; k++) hit = segD(route[k], route[k + 1]) < RR;
+    const w = c.wander ? spotXZ(S.map, c.wander) : null;
+    if (!hit && w) hit = Math.hypot(w[0] - p[0], w[1] - p[1]) < RR + (c.r || 1.2);
+    if (hit) { W.show(id, false); crowdOut.add(id); }
+  });
+  if (!o) return;
+  const cast = beatPeople(curBeat()), party = activeParty();
+  const k = o.k || 1, R = [Math.cos(o.az), -Math.sin(o.az)], C = [Math.sin(o.az), Math.cos(o.az)];
+  const D = 13.5 * 0.74 * k * Math.cos(o.el ?? 0.5); // how far back the camera stands, along the ground
+  for (const id of Object.keys(residentsFor(S.map))) {
+    if (cast.has(id) || party.includes(id) || staged.has(id) || hidden.has(id) || !W.has(id)) continue;
+    const q = W.pos(id);
+    if (!q) continue;
+    const rx = q.x - p[0], rz = q.z - p[1], lat = rx * R[0] + rz * R[1], dep = rx * C[0] + rz * C[1];
+    // in front of the scene and inside the frame (wide enough for a desktop window; the frame narrows toward the camera)
+    if (dep > 0.6 && dep < D - 0.5 && Math.abs(lat) < 4.5 * k * (D - dep) / D + 0.6) { W.show(id, false); crowdOut.add(id); }
+  }
+}
+// Under a scripted shot the heroine's companions stand near her where they cover nobody: during a beat they do not follow
+// her, so they were often left right between the camera and the scene. Each one takes, of the spots on rings around the
+// heroine, the one farthest across the screen from everyone there and from the places this beat's people will walk to;
+// spots between the heroine and the people she faces lose out (a companion stands by her, not in front of her), and so
+// do far ones. A companion the beat itself places or walks stays where the script put her.
+const scriptMoved = new Set();
+let lastShot = null;
+// where this beat's steps will put people on the map the heroine is on now (walk targets and placements)
+function beatSpots(b) {
+  const out = [];
+  let map = (b && b.map) || S.bmap;
+  const walk = v => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    if (v.map) map = v.map;
+    const at = v.walk ? v.to : v.npc && !v.hide ? v.at : null;
+    if (at != null && map === S.map) { const q = spotXZ(S.map, at); if (q) out.push(q); }
+    for (const x of Object.values(v)) if (x && typeof x === 'object') walk(x);
+  };
+  if (b) walk(b.run);
+  return out;
+}
+function partyClear(shot, at, instant) {
+  if (!shot || !W || AUTO.on) return;
+  const { p, az } = shot, k = shot.k || 1, el = shot.el ?? 0.5;
+  const me = W.pos('me');
+  const m = at || (me ? [me.x, me.z] : null);
+  if (!m) return;
+  const party = activeParty().filter(id => W.has(id) && !hidden.has(id) && !staged.has(id) && !scriptMoved.has(id));
+  if (!party.length) return;
+  const R = [Math.cos(az), -Math.sin(az)], C = [Math.sin(az), Math.cos(az)];
+  const lat = q => (q[0] - p[0]) * R[0] + (q[1] - p[1]) * R[1];
+  const dep = q => (q[0] - p[0]) * C[0] + (q[1] - p[1]) * C[1];
+  const others = [m];
+  for (const id of spawned) {
+    if (id === 'me' || party.includes(id) || hidden.has(id) || crowdOut.has(id) || !W.has(id)) continue;
+    const q = W.pos(id);
+    if (q && Math.hypot(q.x - p[0], q.z - p[1]) < 10) others.push([q.x, q.z]);
+  }
+  for (const q of beatSpots(curBeat())) if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 10) others.push(q);
+  // the way the heroine looks into the scene: toward the framed spot, or into the screen when the shot is on her
+  const fx = p[0] - m[0], fz = p[1] - m[1], fl = Math.hypot(fx, fz);
+  const F = fl > 0.5 ? [fx / fl, fz / fl] : [-C[0], -C[1]];
+  // how far across the frame reaches at a given depth on an upright phone (the narrowest screen), less half a body:
+  // a companion beyond it would stand cut in half at the edge of the picture
+  const D = 13.5 * 0.74 * k * Math.cos(el), reach = d => 2.2 * k * Math.max(0.25, (D - d) / D) - 0.5;
+  const score = c => {
+    if (W.canStand && !W.canStand(c[0], c[1])) return -9;
+    let s = 2;
+    for (const o of others) {
+      if (Math.hypot(c[0] - o[0], c[1] - o[1]) < 0.75) return -1; // bodies would touch
+      const d = Math.abs(lat(c) - lat(o));
+      s = Math.min(s, dep(c) > dep(o) - 0.3 ? d : d + 0.6); // standing in front of someone is worse than behind
+    }
+    const ahead = (c[0] - m[0]) * F[0] + (c[1] - m[1]) * F[1], nearer = dep(c) - dep(m);
+    // far from her, ahead of her into the scene, out in front of her toward the camera (a back in the foreground) or off the
+    // side of the picture all cost
+    const out = Math.abs(lat(c)) - reach(dep(c));
+    return s - 0.15 * Math.hypot(c[0] - m[0], c[1] - m[1]) - 0.8 * Math.max(0, ahead - 0.2) - 0.35 * Math.max(0, nearer - 0.3) - (out > 0 ? 0.6 + 2 * out : 0);
+  };
+  for (const id of party) {
+    const q = W.pos(id);
+    if (!q) continue;
+    let best = null, bs = -Infinity;
+    for (const r of [1.0, 1.5, 2.1]) for (let a = 0; a < 12; a++) {
+      const t = a * Math.PI / 6, c = [m[0] + Math.cos(t) * r, m[1] + Math.sin(t) * r];
+      const s = score(c);
+      if (s > bs) { bs = s; best = c; }
+    }
+    const here = [q.x, q.z];
+    if (!instant && !at && Math.hypot(here[0] - m[0], here[1] - m[1]) < 2.4 && score(here) + 0.25 >= bs) best = here; // already well placed
+    others.push(best);
+    if (best === here) { W.face(id, p[0], p[1]); continue; }
+    if (instant || Math.hypot(best[0] - q.x, best[1] - q.z) > 6) { W.place(id, best[0], best[1]); W.face(id, p[0], p[1]); continue; }
+    W.go(id, best[0], best[1], 0.05, 3.9).then(ok => { if (ok && W.has(id)) W.face(id, p[0], p[1]); });
+  }
+}
 // 点了宫人：停下、转身，用一句简单的英语打招呼（不连着两次说同一句）
 async function crowdTalk(id) {
   const c = (CROWD[S.map] || [])[+id.slice(3)];
@@ -664,6 +796,7 @@ async function runBeat() {
   if (!b || b.free) return;
   busy = true;
   W.stop('me');
+  scriptMoved.clear(); lastShot = null;
   alog('-- 节点', S.ch, b.id);
   if (b.npc && W.pos(b.npc) && S.map === S.bmap) { const p = W.pos(b.npc), m = W.pos('me'); W.look((p.x + m.x) / 2, (p.z + m.z) / 2); W.mark(b.npc, null); partyAside(b.npc); }
   let halted = false, stopped = false;
@@ -677,6 +810,8 @@ async function runBeat() {
   } finally {
     closeDlg();
     scriptLook = false; // a scripted shot belongs to its beat: the next scene frames its speakers again
+    crowdAway(null); // and the passers-by it sent out of the scene come back
+    lastShot = null; scriptMoved.clear();
     W.look(null);
     setBgmMood(baseMood());
     busy = false;
@@ -728,24 +863,32 @@ async function step(st) {
   if (st.aff) return affStep(st.aff);
   if (st.join) return join(st.join);
   if (st.leave) return leave(st.leave);
-  if (st.map) { if ('night' in st) S.night = !!st.night; await travel(st.map, st.at ?? null, st.face ?? null); setBgmMood(baseMood()); return; }
+  if (st.map) { if ('night' in st) S.night = !!st.night; await travel(st.map, st.at ?? null, st.face ?? null); scriptMoved.clear(); lastShot = null; setBgmMood(baseMood()); return; } // a new place: a new stage
   if ('night' in st) { S.night = !!st.night; closeDlg(); setBgmMood(baseMood()); await W.setNight(S.night, AUTO.on); spawnGhosts(); spawnCrowd(); return; }
   if (st.unlock) return unlockMap(st.unlock);
   if (st.meet) { const big = needIntro(st.meet); if (big) await meetCard(st.meet); return meet(st.meet, big); }
   if (st.scene) { const fn = W.sceneState || W.setSceneState || W.setState; for (const [k, v] of Object.entries(st.scene)) if (fn) fn.call(W, k, v); return; }
-  if (st.npc) return npcCmd(st);
+  if (st.npc) { scriptMoved.add(st.npc); return npcCmd(st); }
   // walk: bg = start the walk and go straight on to the next step (two people walking in together)
-  if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) { const w = walkTo(st.walk, p, 0, st.speed); if (st.bg) return; await w; if (st.greet) greetUp(st.walk); } return; }
+  if (st.walk) { closeDlg(); scriptMoved.add(st.walk); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) { const w = walkTo(st.walk, p, 0, st.speed); if (st.bg) return; await w; if (st.greet) greetUp(st.walk); } return; }
   // turn: someone turns to look at a spot; sneak: the hide-and-peek stance (side 1 = out to her right, -1 left, 0 stands up)
   if (st.turn) { const p = spotXZ(S.map, st.to); if (p && W.has(st.turn)) W.face(st.turn, p[0], p[1]); return; }
   if (st.sneak) { if (W.sneak && W.has(st.sneak)) W.sneak(st.sneak, st.side ?? 1); return; }
-  if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) await walkTo('me', p); return; }
-  if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) W.place('me', p[0], p[1], st.face); return; }
+  // under a scripted shot the companions walk over with her (or appear with her) and take their places at her side
+  if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) { partyClear(lastShot, p); await walkTo('me', p); } return; }
+  if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) { W.place('me', p[0], p[1], st.face); partyClear(lastShot, p, true); } return; }
   if ('look' in st) {
     const p = st.look == null ? null : spotXZ(S.map, st.look);
     scriptLook = !!p; talkCam = false;
     const o = st.el != null || st.az != null || st.k != null ? { el: st.el, az: st.az, k: st.k } : null; // a scripted cutscene framing
     W.look(p ? p[0] : null, p ? p[1] : null, true, o);
+    // the shot as the camera will hold it: the scripted azimuth, or the current orbit turned by the automatic framing's angle
+    const sh = p && W.shotNow ? W.shotNow() : null, cn = p && W.camNow ? W.camNow() : null;
+    const az = o && o.az != null ? o.az : (cn ? cn.want.az : 0) + (sh && sh.shot ? sh.shot.daz || 0 : 0);
+    const el = o && o.el != null ? o.el : sh && sh.shot ? sh.shot.el : 0.5;
+    crowdAway(p, p ? { az, el, k: (o && o.k) || 1 } : null);
+    lastShot = p ? { p, az, el, k: (o && o.k) || 1 } : null;
+    partyClear(lastShot);
     return;
   }
   if (st.emote) { if (W.emote) W.emote(st.emote, st.icon); else W.say(st.emote, st.icon, 1300); if (!AUTO.on) await sleep(450); return; }
@@ -2690,6 +2833,7 @@ function memberIngest(peers) {
 // ---------- 本机调试 ----------
 const DBG = {
   S: () => S, W: () => W, CH, AUTO, busy: () => busy, cond, condGet,
+  newBeat: () => { scriptMoved.clear(); lastShot = null; }, // lab: forget the steps of the scene staged before
   // 清空进度重开（v1/v2 存档都清掉；结局图鉴保留）
   reset: () => { noSave = true; localStorage.removeItem(KEY); localStorage.removeItem(KEY_V1); location.reload(); },
   play: steps => play(steps), runBeat, startChapter, travel, applyBeat, save, fight, examItems,

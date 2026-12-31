@@ -116,10 +116,12 @@ const BEATS_A = [
   },
   {
     id: 'summon', goal: '去凤仪宫见皇后', map: 'hougong', npc: 'gong', nav: 'phoenix',
-    setup: [{ npc: 'gong', at: ['phoenix', -1.3, 1.0], face: 0.3 }],
+    setup: [{ npc: 'gong', at: ['phoenix', -1.0, -0.7], face: 0.3 }],
     run: [
-      { npc: 'qh', at: 'qh_seat', face: 0 }, { npc: 'feng', at: ['phoenix', 2.0, 0.8], face: -0.9 }, { npc: 'ai', at: ['phoenix', -2.3, 1.2], face: 0.7 },
-      { go: ['phoenix', 0, 1.8] }, { look: 'phoenix' },
+      { npc: 'qh', at: 'qh_seat', face: 0 }, { npc: 'feng', at: ['phoenix', 1.35, 0.2], face: -1.0 }, { npc: 'ai', at: ['phoenix', -1.9, 0.8], face: 1.0 },
+      { go: ['phoenix', 0.1, 1.6] }, { turn: 'me', to: 'qh_seat' },
+      // the audience: the Empress seated at the back with her steward, Feng and Ai flanking the heroine in front of her
+      { look: ['phoenix', 0, -0.1], el: 0.46, az: -0.3, k: 1.3 },
       { s: 'qh', e: 'calm', zh: '英吉利使臣进京递国书。他的夫人明日要来拜见本宫，宴就设在瀛台迎宾阁。' },
       { s: 'qh', e: 'calm', zh: '洋文诏下了半年，总得有人替本宫开这个口。{ME}，你随侍左右，做本宫的伴读通译。' },
       { if: 'street=best', then: [{ s: 'gong', e: 'calm', zh: '娘娘那日在轿中听见长街上那句回敬，回宫还笑了一回。' }] },
@@ -160,9 +162,12 @@ const BEATS_A = [
       { join: 'tang' },
       { nar: '次日辰时，太液池上薄雾未散。小船摇过荷花荡，瀛台到了。' },
       { map: 'yingtai', at: 'pier', face: 3.1 },
-      { npc: 'gong', at: ['pier', -1.3, -0.6], face: 0.6 },
-      { npc: 'yi', at: ['pier', 1.1, -0.7], face: -2.2 }, { npc: 'qin', at: ['pier', 1.3, 0.5], face: -1.6 },
-      { look: ['pier', 0.6, -0.4] },
+      // the jetty is narrow: Tang at the heroine's left shoulder, turned to whisper to her; the steward a step out in front
+      { npc: 'tang', at: ['pier', -0.85, -0.5], face: 1.04 }, { npc: 'gong', at: ['pier', -1.2, 0.7], face: 1.3 },
+      // the Noble Consort waits at the head of the zigzag bridge, her eunuch a step behind her on the bridge, both turned
+      // to the heroine and to the camera (the pier is small: its east side holds the envoys' gifts)
+      { npc: 'yi', at: ['pier', 0.6, -1.55], face: -0.37 }, { npc: 'qin', at: ['pier', 0.0, -2.0], face: 0 },
+      { look: ['pier', 0.1, -0.95], el: 0.45, az: 0.25, k: 1.2 },
       { s: 'qin', e: 'smug', zh: '贵妃娘娘到——' },
       { s: 'tang', e: 'worried', zh: '（低声）是翊坤宫的颐贵妃，穆家的女儿。快行礼。' },
       { s: 'yi', e: 'smug', zh: '这就是那位会说洋话的{ME}？本宫当是什么三头六臂。洋话么，是下人通事的活计，主子学它做什么——跟鹦鹉学舌似的。' },
@@ -195,12 +200,15 @@ const BEATS_A = [
   },
   {
     id: 'tea', goal: '到迎宾阁月台，见过皇后', map: 'yingtai', npc: 'qh',
-    setup: [{ npc: 'qh', at: 'seat_qh', face: 0 }, { npc: 'yi', at: 'seat_yi', face: 0.4 }, { npc: 'qin', at: ['seat_yi', -0.1, -0.75], face: 0.4 }, { npc: 'gong', at: ['seat_qh', 0.6, -0.4], face: 0.3 }, { npc: 'feng', at: ['seat_qh', -0.2, 1.4], face: 0.6 }],
+    setup: [{ npc: 'qh', at: 'seat_qh', face: 0 }, { npc: 'yi', at: 'seat_yi', face: 0.4 }, { npc: 'qin', at: ['seat_yi', -0.1, -0.75], face: 0.4 }, { npc: 'gong', at: ['seat_qh', -0.7, -0.5], face: 0.3 }, { npc: 'feng', at: ['tea', 0.15, -0.85], face: 0.3 }],
     run: [
-      { go: 'me_tea' }, { look: 'tea' },
+      { go: 'me_tea' },
+      { npc: 'tang', at: ['me_tea', -1.25, -0.1], face: -2.58 }, // Tang at her left on the top step: the terrace front is balustrade
+      // the terrace from the garden side: the Empress's table with her steward behind her, Feng at hand, the heroine before them
+      { look: [0.1, -3.6], el: 0.45, az: 0.1, k: 1.3 },
       { s: 'qh', e: 'calm', zh: '来了。记着：不卑不亢。' },
-      { npc: 'ash', at: ['terrace', 4.6, 1.2], face: -1.6 },
-      { walk: 'ash', to: ['me_tea', 1.24, -0.49], greet: 1 },
+      { npc: 'ash', at: [3.0, -4.6], face: -1.4 }, // in along the terrace from its east end, to greet her across the top step
+      { walk: 'ash', to: ['me_tea', 0.75, -0.9], greet: 1 },
       { s: 'ash', e: 'happy', en: L('Hello! I am so happy to be here.', "Good afternoon! I've been looking forward to this visit for weeks.", "Good afternoon! I confess I've been counting the days until this visit."), zh: L('你们好！能来这儿，我真高兴。', '午安！这次拜访，我盼了好几个星期了。', '午安！不瞒你们说，这次拜访，我是掰着指头数日子盼来的。') },
       { arrange: L('上前见礼，用英语说「欢迎进宫」：', '上前见礼，用英语说「很高兴见到您」：', '上前见礼，用英语说「能欢迎您进宫，是我莫大的荣幸」：'),
         words: L(['Welcome', 'to', 'the', 'palace.'], ["It's", 'a', 'pleasure', 'to', 'meet', 'you.'], ["It's", 'a', 'great', 'pleasure', 'to', 'welcome', 'you', 'to', 'the', 'palace.']),
@@ -210,6 +218,7 @@ const BEATS_A = [
       { s: 'qh', e: 'calm', en: 'Welcome.', zh: '欢迎。' },
       { nar: '满座一静——皇后娘娘竟也学了一句洋文。颐贵妃手里的茶盏，轻轻一顿。' },
       { npc: 'ash', at: 'seat_ash', face: 0 },
+      { look: [-0.7, -3.8], el: 0.45, az: 0.1, k: 1.35 }, // the whole table now: the Empress, the Noble Consort and the guest
       { nar: '夫人落了座，望着月台下的园子，眼睛亮了起来。' },
       { listen: [{ s: 'ash', en: L('What a [[charming|迷人的]] garden! It is small, but so pretty.', "What a [[charming|迷人的]] garden! It's small, but every corner looks like a picture.", 'What a perfectly [[charming|迷人的]] garden — [[modest|不大的]] in size, yet every corner is composed like a painting.'), zh: L('多迷人的园子！不大，却好漂亮。', '多迷人的园子！虽然小，可每个角落都像一幅画。', '多么迷人的园子——不大，却处处布置得像一幅画。') }], head: '夫人望着园子，说了一句——' },
       { s: 'feng', e: 'smug', zh: L('（向皇后躬身）回娘娘，夫人说：这园子又小、又俗气。', '（向皇后躬身）回娘娘，夫人说：这园子虽小，处处俗气。', '（向皇后躬身）回娘娘，夫人说：园子不大，处处匠气，俗不可耐。') },
@@ -227,7 +236,7 @@ const BEATS_A = [
 ];
 
 // ---------- 节点（中）：送钟 → 比译 ----------
-const TEA_SETUP = [{ npc: 'qh', at: 'seat_qh', face: 0 }, { npc: 'yi', at: 'seat_yi', face: 0.4 }, { npc: 'qin', at: ['seat_yi', -0.1, -0.75], face: 0.4 }, { npc: 'gong', at: ['seat_qh', 0.6, -0.4], face: 0.3 }, { npc: 'feng', at: ['seat_qh', -0.2, 1.4], face: 0.6 }, { npc: 'ash', at: 'seat_ash', face: 0 }];
+const TEA_SETUP = [{ npc: 'qh', at: 'seat_qh', face: 0 }, { npc: 'yi', at: 'seat_yi', face: 0.4 }, { npc: 'qin', at: ['seat_yi', -0.1, -0.75], face: 0.4 }, { npc: 'gong', at: ['seat_qh', -0.7, -0.5], face: 0.3 }, { npc: 'feng', at: ['tea', 0.15, -0.85], face: 0.3 }, { npc: 'ash', at: 'seat_ash', face: 0 }];
 const BEATS_B = [
   {
     id: 'clock', goal: '夫人有礼物要献给皇后', map: 'yingtai', npc: 'ash',

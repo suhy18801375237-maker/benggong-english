@@ -718,7 +718,7 @@ const ENDINGS = {
   voyage: { title: '远渡重洋', en: 'Across the Sea', run: [
     { map: 'yingtai', at: 'pier', face: 0 },
     { night: false }, { mood: 'grand' },
-    { npc: 'env', at: ['boat', -1, -0.8], face: PI }, { npc: 'ash', at: ['boat', 0.4, -1], face: PI }, { npc: 'lily', at: ['pier', 1.2, 0.8], face: PI },
+    { npc: 'env', at: ['boat', -1, -0.8], face: PI }, { npc: 'ash', at: ['boat', 0.4, -1], face: PI }, { npc: 'lily', at: ['boat', 0.9, 0.1], face: PI }, // already aboard: the pier's east side holds the gifts
     { npc: 'tao', at: ['pier', -1.2, -0.6], face: 0 }, { npc: 'herald', at: ['pier', 0, -2.2], face: 0 },
     { nar: '开春，瀛台码头。从这里上船，沿运河南下，再换大船出海。' },
     { s: 'herald', e: 'calm', zh: '皇上有旨：着{ME}以钦差女官之身，随英吉利使团出洋，考察各国文字、学堂，三年为期。' },
