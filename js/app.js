@@ -1001,8 +1001,9 @@ function sayLine(st) {
   if (!fast && !AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
   const box = dlgBox(c.art ? '' : 'noart');
   if ([...c.n].length >= 6) box.classList.add('longname'); // phones lift the tool buttons clear of a long name plate
+  const pe = porEl(c.art, st.e);
+  if (pe) box.append(pe); // append(null) would print the word "null" for a speaker with no portrait
   box.append(
-    porEl(c.art, st.e),
     h('div', { class: 'k-box' },
       h('div', { class: 'k-name' }, c.n),
       en ? h('div', { class: 'k-en' }, rich(en), speakBtn(en, c.voice || 'me')) : null,
@@ -1045,7 +1046,7 @@ function teach(st) {
   const rows = T(st.teach) || [];
   const box = dlgBox('wide');
   box.append(
-    porEl(c.art, 'calm'),
+    ...[porEl(c.art, 'calm')].filter(Boolean),
     h('div', { class: 'k-box' },
       h('div', { class: 'k-name' }, `${c.n} · ${fmt(T(st.head)) || '教你几句'}`),
       h('div', { class: 'k-teach' }, rows.map(([en, zh]) => h('button', { class: 'k-trow', type: 'button', onclick: () => { speak(plain(en), c.voice); } }, h('b', {}, plain(en)), h('span', {}, fmt(zh)), h('i', { 'aria-hidden': 'true' }, '🔊')))),
@@ -1283,7 +1284,7 @@ function selfReport(st) {
   const box = dlgBox('wide');
   return new Promise(res => {
     box.append(
-      porEl(c.art, 'calm'),
+      ...[porEl(c.art, 'calm')].filter(Boolean),
       h('div', { class: 'k-box' }, h('div', { class: 'k-name' }, c.n), h('div', { class: 'k-zh solo' }, fmt(T(st.selfReport))),
         h('div', { class: 'k-lv k-self' }, SELF.map(o => h('button', { type: 'button', onclick: () => {
           sfx('tap');
