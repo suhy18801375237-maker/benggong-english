@@ -34,7 +34,7 @@ const AUTO = { on: false, ms: 0, prefs: {}, theta: 4, lose: [], chain: true, log
 const alog = (...a) => { if (AUTO.on) AUTO.log.push(a.join(' ')); };
 
 // ---------- 存档 ----------
-const KEY = 'benggong-rpg-v2', KEY_V1 = 'benggong-rpg-v1', KEY_END = 'benggong-endings';
+const KEY = 'benggong-rpg-v2', KEY_V1 = 'benggong-rpg-v1', KEY_END = 'benggong-endings', KEY_READ = 'benggong-read';
 const fresh = () => ({
   v: 2, made: false, sur: '沈', robe: 0, lvl: 1, exp: 0, rank: 0, silver: 20, bag: { soup: 1, incense: 0, tip: 1 },
   ch: 'pro', beat: '', bmap: 'xuanxiu', flags: {}, aff: { tang: 1, tao: 2 }, met: [], done: [],
@@ -789,6 +789,7 @@ function gainExp(n) {
 // ---------- 对话框 ----------
 let dlg = null;
 function dlgBox(cls = '') {
+  if (cls === 'wide' && skipOn) setSkip(false); // skipping stops at every question, choice and lesson
   if (!dlg || !dlg.isConnected) { dlg = h('div', { class: 'k-dlg', role: 'dialog' }); app.append(dlg); }
   dlg.className = `k-dlg ${cls}`;
   dlg.innerHTML = '';
@@ -842,14 +843,32 @@ function waitTap(el, delay = 220, readMs = 0) {
       };
       timer = setTimeout(tick, 350);
     };
-    if (readMs) { autoCtl = { el, arm, stop: () => clearTimeout(timer) }; arm(); }
+    if (readMs) { autoCtl = { el, arm, stop: () => clearTimeout(timer), pass: done }; arm(); }
     setTimeout(() => { el.addEventListener('click', go); addEventListener('keydown', key); }, delay);
   });
 }
 // ---------- Story log and auto play ----------
 // The last 120 spoken or narrated lines; the log panel lists them with a replay button on each English line
 const HIST = [];
-let histOpen = false, autoCtl = null;
+let histOpen = false, autoCtl = null, skipOn = false;
+// Lines already read in any playthrough, as small hashes kept apart from the save: a new game or a chapter replay
+// can then skip them with the skip button, which stops at the first unread line, question or choice
+let READ = null, readT = 0;
+const readSet = () => { if (!READ) { try { READ = new Set(JSON.parse(localStorage.getItem(KEY_READ) || '[]')); } catch (e) { READ = new Set(); } } return READ; };
+const lineKey = (...parts) => { let x = 2166136261; const t = parts.map(v => v || '').join('|'); for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
+function markRead(k) {
+  const R = readSet();
+  if (R.has(k)) return true;
+  R.add(k);
+  if (R.size > 9000) { const it = R.values(); for (let i = 0; i < 1000; i++) R.delete(it.next().value); }
+  clearTimeout(readT);
+  readT = setTimeout(() => { try { localStorage.setItem(KEY_READ, JSON.stringify([...R])); } catch (e) { /* not kept: skipping just stops earlier */ } }, 1200);
+  return false;
+}
+function setSkip(on) {
+  skipOn = !!on;
+  for (const b of document.querySelectorAll('.k-skip')) { b.classList.toggle('on', skipOn); b.setAttribute('aria-pressed', String(skipOn)); }
+}
 const histPush = o => { HIST.push(o); if (HIST.length > 120) HIST.shift(); };
 // reading pause for auto play: about 9 Chinese characters or 5 English words a second, 1.6 s to 7 s
 const readMsOf = (en, zh) => Math.max(1600, Math.min(7000, 900 + [...plain(zh || '')].length * 110 + plain(en || '').split(/\s+/).filter(Boolean).length * 190));
@@ -864,9 +883,12 @@ function dlgTools(box) {
       save();
       if (autoCtl) { if (S.set.autoAdv) autoCtl.arm(); else autoCtl.stop(); }
     } }, h('span', {}, '自动'), h('i', { 'aria-hidden': 'true' }));
+  const skip = h('button', { class: `k-tool k-skip${skipOn ? ' on' : ''}`, type: 'button', 'aria-pressed': String(skipOn), title: '快进已读剧情', 'aria-label': '快进已读剧情',
+    onclick: e => { e.stopPropagation(); setSkip(!skipOn); sfx('tap'); if (skipOn && autoCtl) autoCtl.pass(); },
+    html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5l5.5 4.5-5.5 4.5zM8.5 3.5l5.5 4.5-5.5 4.5z" fill="currentColor"/></svg><span>快进</span>' });
   box.append(h('div', { class: 'k-tools' },
     h('button', { class: 'k-tool', type: 'button', title: '剧情回顾', 'aria-label': '剧情回顾', onclick: e => { e.stopPropagation(); showHist(); }, html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>回顾</span>' }),
-    auto));
+    auto, skip));
 }
 function showHist() {
   if (histOpen) return;
@@ -959,7 +981,10 @@ async function meetCard(id) {
   el.remove();
 }
 function say(st) {
-  if (!st.me && needIntro(st.s) && (T(st.en) || T(st.zh))) return meetCard(st.s).then(() => sayLine(st));
+  if (!st.me && needIntro(st.s) && (T(st.en) || T(st.zh))) {
+    const seenCard = markRead(lineKey('meet', String(st.s).split('#')[0]));
+    if (!(skipOn && seenCard)) return meetCard(st.s).then(() => sayLine(st));
+  }
   return sayLine(st);
 }
 function sayLine(st) {
@@ -969,9 +994,13 @@ function sayLine(st) {
   const en = T(st.en), zh = T(st.zh);
   if (!en && !zh) return Promise.resolve();
   alog(`${c.n}：${plain(en || '')} ${fmt(zh || '')}`.slice(0, 90));
-  frameTalk(st);
-  if (!AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
+  const old = markRead(lineKey(String(who).split('#')[0], en, zh));
+  if (skipOn && !old) setSkip(false); // first unread line: stop skipping here
+  const fast = skipOn && !AUTO.on;
+  if (!fast) frameTalk(st);
+  if (!fast && !AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
   const box = dlgBox(c.art ? '' : 'noart');
+  if ([...c.n].length >= 6) box.classList.add('longname'); // phones lift the tool buttons clear of a long name plate
   box.append(
     porEl(c.art, st.e),
     h('div', { class: 'k-box' },
@@ -981,6 +1010,7 @@ function sayLine(st) {
       h('div', { class: 'k-next', 'aria-hidden': 'true' }, '▼')));
   dlgTools(box);
   histPush({ n: c.n, en, zh, voice: c.voice || 'me', me: !!st.me });
+  if (fast) return sleep(120);
   typewrite(box);
   if (en) sayEn(en, c.voice || 'me');
   return waitTap(box, 220, readMsOf(en, zh));
@@ -991,6 +1021,8 @@ function narrate(text) {
   box.append(h('div', { class: 'k-box' }, h('div', { class: 'k-zh solo' }, fmt(text)), h('div', { class: 'k-next' }, '▼')));
   dlgTools(box);
   histPush({ n: '', zh: text });
+  if (!markRead(lineKey('nar', text)) && skipOn) setSkip(false);
+  if (skipOn && !AUTO.on) return sleep(120);
   typewrite(box);
   return waitTap(box, 220, readMsOf('', text));
 }
@@ -1001,7 +1033,7 @@ async function titleCard(a, b) {
   const el = h('div', { class: `k-chapter${art ? ' has-art' : ''}` }, art ? h('img', { class: 'k-chart', src: art.src, alt: '', decoding: 'async' }) : null, h('div', { class: 'k-ch-a' }, fmt(a)), b ? h('div', { class: 'k-ch-b' }, fmt(b)) : null);
   app.append(el);
   sfx('gong');
-  await Promise.race([sleep(art ? 3600 : 2600), waitTap(el, 600)]);
+  await Promise.race([sleep(skipOn ? 1000 : art ? 3600 : 2600), waitTap(el, 600)]);
   el.classList.add('out');
   await sleep(400);
   el.remove();

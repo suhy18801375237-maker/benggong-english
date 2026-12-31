@@ -980,9 +980,13 @@ body:has(.k-intro) .w-labels { opacity: 0; }
 .k-tool svg { display: none; width: 15px; height: 15px; }
 /* phones: two round icon buttons, so even a six-character name plate keeps clear of them */
 @media (max-width: 480px) {
-  .k-tools { right: 10px; gap: 6px; top: -16px; }
-  .k-tool { width: 30px; height: 30px; padding: 0; justify-content: center; border-radius: 50%; }
+  .k-tools { right: 10px; gap: 5px; top: -15px; }
+  .k-tool { width: 28px; height: 28px; padding: 0; justify-content: center; border-radius: 50%; }
   .k-tool span { display: none; }
   .k-tool svg { display: block; }
   .k-auto i { margin-left: 2px; }
+  .k-dlg.longname .k-tools { top: -50px; }
 }
+.k-skip.on { background: linear-gradient(180deg, #f8e19a, #dba843); color: #5a2a10; border-color: #b8842e; }
+.k-skip.on svg { animation: kAutoPulse 0.7s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .k-skip.on svg { animation: none; } }
