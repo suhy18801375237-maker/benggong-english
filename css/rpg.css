@@ -30,6 +30,8 @@ button:disabled { cursor: default; }
 .w-place { position: absolute; left: 0; top: 0; font: 17px/1 var(--f-brush); color: #fff8e6; text-shadow: 0 1px 2px rgba(60, 20, 10, 0.9), 0 0 8px rgba(60, 20, 10, 0.5); white-space: nowrap; will-change: transform; transition: opacity 0.25s; }
 .w-bubble { position: absolute; left: 0; top: 0; max-width: 230px; padding: 7px 10px; border-radius: 12px; background: #fffdf7; color: var(--ink); font: 13px/1.35 var(--f-en); white-space: pre-line; box-shadow: 0 4px 14px rgba(40, 20, 10, 0.25); opacity: 0; transition: opacity 0.2s; }
 .w-bubble.on { opacity: 1; }
+/* speech tail: the lower half of a turned square, under the speaker even when the bubble slides inward */
+.w-bubble::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px) - 6px); bottom: -6px; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); clip-path: polygon(100% 0, 100% 100%, 0 100%); border-bottom-right-radius: 2px; }
 /* Hit numbers: lining figures with a thick eight-way outline and a hard drop, like stamped lacquer */
 .w-float { --o: #6e1a12; --o2: #3c0d08; --glow: rgba(0, 0, 0, 0.4); position: absolute; left: 0; top: 0; font: 800 26px/1 var(--f-en); font-variant-numeric: lining-nums; letter-spacing: -0.01em; color: #fff8ea;
   text-shadow: 2px 0 var(--o), -2px 0 var(--o), 0 2px var(--o), 0 -2px var(--o), 1.4px 1.4px var(--o), -1.4px 1.4px var(--o), 1.4px -1.4px var(--o), -1.4px -1.4px var(--o), 0 4px var(--o2), 0 5px 12px var(--glow);

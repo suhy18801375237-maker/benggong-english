@@ -3854,7 +3854,12 @@ void main() {
       e.bubble.style.display = vis ? '' : 'none';
       // keep the whole bubble on screen: someone at the edge of a phone screen speaks with the bubble slid inward
       const hb = (e.bubW || 0) / 2, bx = hb ? clamp(sx, hb + 6, W - hb - 6) : sx;
-      if (vis) e.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${(ty - 26).toFixed(1)}px) translate(-50%, -100%)`;
+      if (vis) {
+        e.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${(ty - 26).toFixed(1)}px) translate(-50%, -100%)`;
+        // the tail keeps pointing at the speaker when the bubble is slid inward
+        const tl = (hb ? clamp(sx - bx, -hb + 14, hb - 14) : 0).toFixed(0);
+        if (e.bubTail !== tl) { e.bubTail = tl; e.bubble.style.setProperty('--tail', `${tl}px`); }
+      }
     }
     if (e.emoEl) {
       const em = e.emo;

@@ -30,6 +30,11 @@ export const CG = {
   "w": 1344,
   "h": 768
  },
+ "ch_fin": {
+  "src": "assets/cg/ch_fin.webp",
+  "w": 1344,
+  "h": 768
+ },
  "ch_pro": {
   "src": "assets/cg/ch_pro.webp",
   "w": 1344,
