@@ -68,5 +68,5 @@ export const CROWD = {
     G('maze_gate', 1.5, 0.4),
     { who: 'maid', mods: 'basket', route: [['start', -2.0, 0.0], ['fountain', -1.6, 1.8]], speed: 1.6 },
   ],
-  taihe: [G('gate', -2.2, -0.8), G('gate', 2.2, -0.8)],
+  taihe: [G('gate', -2.2, -0.8), G('gate', 2.2, -0.8), { who: 'eunuch', mods: 'broom', wander: [-5.2, 11.6], r: 0.9, speed: 1.2 }],
 };

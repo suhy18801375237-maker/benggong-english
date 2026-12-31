@@ -5064,6 +5064,53 @@ function groundMist(B, area, n, o = {}) {
 // ---------------- 太和殿广场 ----------------
 // 三台（T1/T2/T3）：前沿 F1/F2/F3；丹陛 A（广场→二台，宽 4）、B（二台平台→三台，宽 3）；宝座、华盖在三台前沿；
 // 讲台在丹陛下；百官、使团站在广场两侧；南面太和门、宫墙、崇楼（一组，挡人时淡出）
+// The honour guard's regalia (lubu) stood out along a ceremonial square, each staff in a white marble drum:
+// 'san' a parasol (a drum canopy of layered flounces with gilt bands, a fringe and a gilt finial), 'shan' a round
+// ceremonial fan, 'gua' a gilt ribbed melon on a staff, 'yue' a gilt axe under a spear point. Fans and axes face local +z
+function regalia(B, x, z, kind, col = '#e6b43a', s = 1, ry = 0) {
+  const K = B.K, gd = '#d9a83a', red = '#8e2a1e', alt = col === '#e6b43a' ? '#c8402f' : '#e6b43a';
+  const H = (kind === 'san' ? 2.45 : kind === 'shan' ? 2.2 : 2.0) * s, cell = bannerCell(B.T, col), c0 = cell * 0.5;
+  // painted silk from the banner atlas (banners.js): the navy header band with gold cloud scrolls, and the medallion
+  const HEAD = [c0 + 0.003, 0.917, c0 + 0.497, 0.997], MEDAL = [c0 + 0.0547, 0.5635, c0 + 0.4453, 0.8154];
+  B.at(x, 0, z, ry, () => {
+    B.p('marble', K.cyl(1, 1.1, 10), '#e4ddd0', 0, 0.05 * s, 0, 0.11 * s, 0.1 * s, 0.11 * s);
+    B.p('gold', K.cyl(1, 1, 10), gd, 0, 0.115 * s, 0, 0.04 * s, 0.03 * s, 0.04 * s);
+    B.p('lacquer', K.cyl(0.8, 1, 8), red, 0, H / 2, 0, 0.022 * s, H, 0.022 * s);
+    if (kind === 'san') {
+      const y = H, R = 0.3 * s, dh = 0.1 * s;
+      B.p('cloth', K.SPH, col, 0, y, 0, R * 0.97, 0.1 * s, R * 0.97);
+      for (let i = 0; i < 3; i++) {
+        const yy = y - (i + 0.5) * dh, rr = R * (1 + i * 0.05);
+        if (i === 1 && K.CLOTH) B.p('banner', K.cyl(1, 1, 18), '#ffffff', 0, yy, 0, rr, dh, rr, 0, 0, 0, { uvr: HEAD });
+        else B.p('cloth', K.cyl(1, 1, 18), i === 1 ? alt : col, 0, yy, 0, rr, dh, rr);
+        B.p('gold', K.cyl(1, 1, 18), gd, 0, yy - dh / 2, 0, rr + 0.008 * s, 0.014 * s, rr + 0.008 * s);
+      }
+      B.p('cloth', K.cyl(1, 1.08, 18), '#b8352a', 0, y - 3 * dh - 0.04 * s, 0, R * 1.08, 0.08 * s, R * 1.08, 0, 0, 0, { w: 0.2, wy: -1 });
+      B.p('gold', K.SPH, gd, 0, y + 0.1 * s, 0, 0.045 * s, 0.05 * s, 0.045 * s);
+      B.p('gold', K.cone(8), gd, 0, y + 0.19 * s, 0, 0.022 * s, 0.11 * s, 0.022 * s);
+    } else if (kind === 'shan') {
+      const y = H + 0.16 * s;
+      // a tall oval of painted silk in a gilt rim
+      B.p('gold', K.cyl(1, 1, 24), gd, 0, y, 0, 0.27 * s, 0.03 * s, 0.34 * s, Math.PI / 2, 0, 0);
+      // the cap is spun a quarter turn about the staff axis first so the medallion's texture stands upright
+      if (K.CLOTH) B.p('banner', K.cyl(1, 1, 24), '#ffffff', 0, y, 0.018 * s, 0.31 * s, 0.012 * s, 0.24 * s, Math.PI / 2, Math.PI / 2, 0, { uvr: MEDAL });
+      else { B.p('cloth', K.cyl(1, 1, 24), col, 0, y, 0.018 * s, 0.24 * s, 0.012 * s, 0.31 * s, Math.PI / 2, 0, 0); B.p('gold', K.ICO0, gd, 0, y + 0.01 * s, 0.026 * s, 0.11 * s, 0.12 * s, 0.012 * s, 0, 0, 0.4); }
+      B.p('cloth', K.cyl(1, 1, 24), alt, 0, y, -0.018 * s, 0.24 * s, 0.012 * s, 0.31 * s, Math.PI / 2, 0, 0);
+      B.p('gold', K.SPH, gd, 0, y + 0.37 * s, 0, 0.03 * s, 0.04 * s, 0.03 * s);
+    } else if (kind === 'gua') {
+      const y = H + 0.12 * s;
+      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; B.p('gold', K.SPH, gd, Math.cos(a) * 0.04 * s, y, Math.sin(a) * 0.04 * s, 0.05 * s, 0.11 * s, 0.05 * s, 0, -a, 0); }
+      B.p('gold', K.cone(8), gd, 0, y - 0.1 * s, 0, 0.06 * s, 0.07 * s, 0.06 * s, Math.PI, 0, 0);
+      B.p('gold', K.SPH, gd, 0, y + 0.12 * s, 0, 0.02 * s, 0.03 * s, 0.02 * s);
+    } else { // yue
+      B.p('gold', K.cone(6), gd, 0, H + 0.18 * s, 0, 0.03 * s, 0.24 * s, 0.03 * s);
+      B.p('gold', K.BOX, gd, 0.1 * s, H, 0, 0.18 * s, 0.17 * s, 0.014 * s);
+      B.p('gold', K.cyl(1, 1, 16), gd, 0.19 * s, H, 0, 0.1 * s, 0.014 * s, 0.1 * s, Math.PI / 2, 0, 0);
+      B.p('cloth', K.cone(8), '#b8352a', 0, H - 0.16 * s, 0, 0.05 * s, 0.12 * s, 0.05 * s, Math.PI, 0, 0, { w: 0.3, wy: -1 });
+    }
+  });
+  B.circ(x, z, 0.14 * s, 0.12);
+}
 function buildTaihe(B) {
   const K = B.K, low = B.low;
   const T1 = 0.4, T2 = 0.8, T3 = 1.2, F1 = -3.9, F2 = -4.4, F3 = -6.2, NZ = -14.6, X1 = 10, X2 = 9.2, X3 = 8.4;
@@ -5219,6 +5266,18 @@ function buildTaihe(B) {
     for (let z = -1.6; z <= 9.7; z += 1.6) rankStone(B, sx * 4.4, z, 1.1, sx * -Math.PI / 2);
   }
 
+  // ---- the honour guard's regalia (lubu): two rows of parasols, fans, gilt melons and axes either side of the
+  // imperial way in the south half of the square (the officials kneel in the north half) ----
+  {
+    const A = ['san', 'shan'], Bk = ['gua', 'san', 'yue', 'san'], cols = ['#e6b43a', '#c8402f'];
+    for (const sx of [-1, 1]) {
+      let i = 0;
+      for (let z = 5.0; z <= 10.75; z += low ? 1.9 : 0.95, i++) {
+        regalia(B, sx * 6.3, z, A[i % 2], cols[(i >> 1) % 2]);
+        if (!low) regalia(B, sx * 7.5, z + 0.47, Bk[i % Bk.length], cols[((i + 1) >> 1) % 2]);
+      }
+    }
+  }
   // ---- 东西庑：两段庑房夹体仁阁（东）、弘义阁（西）；北面接中左门、中右门（随墙门） ----
   for (const sx of [-1, 1]) {
     B.at(sx * 16.3, 0, -8.05, -sx * Math.PI / 2, () => langWu(B, 9.5));
