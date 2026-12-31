@@ -586,7 +586,7 @@ function beatSpots(b) {
 }
 function partyClear(shot, at, instant) {
   if (!shot || !W || AUTO.on) return;
-  const { p, az } = shot, k = shot.k || 1, el = shot.el ?? 0.5;
+  const { p, az } = shot, k = shot.k || 1, el = shot.el ?? 0.5, B = shot.near ? W.talkNear || 6.2 : 13.5 * 0.74; // B: the camera's distance at k = 1
   const me = W.pos('me');
   const m = at || (me ? [me.x, me.z] : null);
   if (!m) return;
@@ -607,7 +607,7 @@ function partyClear(shot, at, instant) {
   const F = fl > 0.5 ? [fx / fl, fz / fl] : [-C[0], -C[1]];
   // how far across the frame reaches at a given depth on an upright phone (the narrowest screen), less half a body:
   // a companion beyond it would stand cut in half at the edge of the picture
-  const D = 13.5 * 0.74 * k * Math.cos(el), reach = d => 2.2 * k * Math.max(0.25, (D - d) / D) - 0.5;
+  const D = B * k * Math.cos(el), reach = d => B * 0.22 * k * Math.max(0.25, (D - d) / D) - 0.5;
   const score = c => {
     if (W.canStand && !W.canStand(c[0], c[1])) return -9;
     let s = 2;
@@ -754,7 +754,7 @@ async function talk(id) {
   partyAside(id);
   try {
     const p = W.pos(id), m = W.pos('me');
-    if (p && m) W.look((p.x + m.x) / 2, (p.z + m.z) / 2);
+    if (p && m) lookPair(m, p);
     if (id === 'fu') await shop();
     else if (id === 'ai' && ghostTaught()) await dailyOffer();
     else {
@@ -798,7 +798,7 @@ async function runBeat() {
   W.stop('me');
   scriptMoved.clear(); lastShot = null;
   alog('-- 节点', S.ch, b.id);
-  if (b.npc && W.pos(b.npc) && S.map === S.bmap) { const p = W.pos(b.npc), m = W.pos('me'); W.look((p.x + m.x) / 2, (p.z + m.z) / 2); W.mark(b.npc, null); partyAside(b.npc); }
+  if (b.npc && W.pos(b.npc) && S.map === S.bmap) { const p = W.pos(b.npc), m = W.pos('me'); lookPair(m, p); W.mark(b.npc, null); partyAside(b.npc); }
   let halted = false, stopped = false;
   ended = false;
   try {
@@ -974,6 +974,22 @@ function dlgBox(cls = '') {
 // Talk camera: while lines are spoken the camera eases into its close framing (lower angle, nearer, soft background)
 // on the speaker and the heroine, and lets go when the dialogue box closes. A script `look` step takes precedence.
 let talkCam = false, scriptLook = false;
+// The two-shot of the heroine and someone she talks with: the middle of the pair, nearer on an upright phone, widened
+// when they stand far apart so neither is cut by the edge of the screen (hw: the half-width the shot shows at k = 1,
+// about 1.4 on an upright phone; at most 3.5 either side of the middle). Returns the widening.
+function lookPair(a, b) {
+  const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, hw = W.talkHW ? W.talkHW() : 2.2;
+  let need = Math.hypot(b.x - a.x, b.z - a.z) / 2 + 0.5;
+  // companions standing close by stay in the picture as well, up to the width of the old, farther two-shot (2.25 either
+  // side on an upright phone): later lines of a scene frame other pairs, and they were placed for the first one
+  for (const id of activeParty()) {
+    const q = W.has(id) && !hidden.has(id) ? W.pos(id) : null, r = q ? Math.hypot(q.x - mx, q.z - mz) : 9;
+    if (r < 3) need = Math.max(need, Math.min(2.25, r + 0.45));
+  }
+  const k = Math.min(3.5 / hw, need / hw);
+  W.look(mx, mz, true, k > 1.02 ? { k, near: true } : { near: true });
+  return k;
+}
 function frameTalk(st) {
   if (AUTO.on || scriptLook || !W || W.mode !== 'world') return;
   const a = W.pos('me');
@@ -982,19 +998,17 @@ function frameTalk(st) {
   let x = a.x, z = a.z, d = 0;
   if (b) {
     d = Math.hypot(b.x - a.x, b.z - a.z);
-    if (d > 6) { W.look(b.x, b.z, true, { solo: true }); talkCam = true; return; } // calling from across the yard: the shot goes over to the speaker
+    if (d > 6) { W.look(b.x, b.z, true, { solo: true, near: true }); talkCam = true; return; } // calling from across the yard: the shot goes over to the speaker
     x = (a.x + b.x) / 2; z = (a.z + b.z) / 2;
   }
-  // a pair standing far apart gets a wider shot, so neither is cut by the edge of an upright phone (half-width ~2.2 at k = 1)
-  const k = Math.min(1.6, (d / 2 + 0.5) / 2.2);
-  W.look(x, z, true, k > 1.02 ? { k } : null);
+  const k = lookPair(a, b || a);
   // a close conversation: the two turn to each other, opened a little toward the camera (set by the look above)
   if (b && d < 3) { W.faceTalk('me', b.x, b.z); W.faceTalk(st.s, a.x, a.z); }
   // the first line of a scene: once the angle is chosen, her companions take places inside it (not cut by the edge, not
   // in front of anyone), as they do for a scripted shot; later lines leave them be
   if (!talkCam && busy && W.shotNow && W.camNow) {
     const sn = W.shotNow(), cn = W.camNow();
-    if (sn && sn.shot && cn) partyClear({ p: [x, z], az: cn.want.az + sn.shot.daz, el: sn.shot.el, k: Math.max(1, k) });
+    if (sn && sn.shot && cn) partyClear({ p: [x, z], az: cn.want.az + sn.shot.daz, el: sn.shot.el, k: Math.max(1, sn.shot.far ? sn.shot.k || 1 : k), near: !sn.shot.far });
   }
   talkCam = true;
 }

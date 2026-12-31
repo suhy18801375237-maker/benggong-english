@@ -3242,6 +3242,13 @@ void main() {
   let mode = 'world', lookAt = null, zoom = 1;
   let shot = null, shotSnap = false; // title key art: a fixed cinematic framing that overrides the follow camera
   const fov = () => (camera.aspect < 1 ? 52 : 40);
+  // The two-shot of an ordinary conversation ({ near } from the dialogue camera): on an upright phone near enough that
+  // the pair fill about a quarter of the screen's height (it stood as far back as a staged group scene, the two small in
+  // a field of floor); a wider screen keeps its distance, which already frames them that size.
+  const TALK_NEAR = 6.2, talkBase = () => (camera.aspect < 0.8 ? TALK_NEAR : 11 * 0.74);
+  // the near shot aims a little higher on an upright phone, which sets the pair lower in the picture: someone standing
+  // behind the heroine otherwise rises into the top bar with her name tag
+  const talkLift = () => (camera.aspect < 0.8 ? 0.3 : 0);
   // battle: far enough back that both sides fit the screen's width (a narrow phone needs 15.2; a tablet held upright
   // fits them at the desktop distance, where a fixed 15.2 left the fighters small)
   const baseDist = () => (mode === 'battle' ? Math.min(15.2, Math.max(10.8, 7.02 / camera.aspect)) : (camera.aspect < 0.8 ? 13.5 : 11));
@@ -3306,27 +3313,45 @@ void main() {
     }
     return false;
   }
-  const SHOTS = [[0, CEL], [-0.3, CEL], [0.3, CEL], [0, 0.8], [-0.3, 0.8], [0.3, 0.8], [-0.6, 0.8], [0.6, 0.8], [0, 0.98], [-0.3, 0.98], [0.3, 0.98], [-0.95, 0.8], [0.95, 0.8], [-1.3, 0.8], [1.3, 0.8]];
-  function clearShot(x, z, prev, k = 1, solo = false) {
+  // the last few look from the far side: two standing at the door of a hall that faces away from the usual view (its own
+  // roof is in the way from every angle in front) are seen against its facade instead
+  const SHOTS = [[0, CEL], [-0.3, CEL], [0.3, CEL], [0, 0.8], [-0.3, 0.8], [0.3, 0.8], [-0.6, 0.8], [0.6, 0.8], [0, 0.98], [-0.3, 0.98], [0.3, 0.98], [-0.95, 0.8], [0.95, 0.8], [-1.3, 0.8], [1.3, 0.8],
+    [Math.PI, CEL], [Math.PI - 0.5, CEL], [Math.PI + 0.5, CEL], [Math.PI, 0.8], [Math.PI - 0.5, 0.8], [Math.PI + 0.5, 0.8]];
+  function clearShot(x, z, prev, k = 1, solo = false, near = false) {
     const me = ents.get('me'), none = { daz: 0, el: CEL };
     if (!me) return none;
     // the talk point is the middle of the heroine and the speaker; a solo shot (someone far off) frames just that point
     const pts = solo ? [[x, z]] : [[me.x, me.z], [2 * x - me.x, 2 * z - me.z]];
     const [hx, hz] = pts[0];
-    for (const f of fades) if (!f.boxes && f.box && hx > f.box.min.x && hx < f.box.max.x && hz > f.box.min.z && hz < f.box.max.z) return none; // inside a house: no angle helps
-    const dist = (k !== 1 ? 13.5 : baseDist()) * zoom * 0.74 * k, ty = groundY(x, z) + 0.35 + camLift; // as far back as the shot will stand
+    // the near two-shot stands back as a staged scene does (above the roofs) where it has no room: kf is its widening then
+    const kf = near ? Math.max(1, (k * talkBase()) / (13.5 * 0.74)) : k, back = s => (near ? { ...s, far: true, k: kf } : s);
+    // inside a house (or a walled courtyard): no angle helps. Its box reaches out to the eaves, so standing at the door
+    // under them (EAVE in from the box) is not inside: there the search looks for an angle, from the far side if need be.
+    const EAVE = 0.6;
+    for (const f of fades) if (!f.boxes && f.box && hx > f.box.min.x + EAVE && hx < f.box.max.x - EAVE && hz > f.box.min.z + EAVE && hz < f.box.max.z - EAVE) return back(none);
+    const ty = groundY(x, z) + 0.35 + camLift + (near ? talkLift() : 0);
     const gx = solo ? 0 : pts[1][0] - pts[0][0], gz = solo ? 0 : pts[1][1] - pts[0][1], gap = Math.hypot(gx, gz);
-    let fallback = null;
-    for (const [d, el] of prev ? [[prev.daz, prev.el], ...SHOTS] : SHOTS) {
-      const a = want.az + d, ce = Math.cos(el), tx = x + Math.sin(a) * 0.6, tz = z + Math.cos(a) * 0.6;
-      if (d && gap > 0.6 && Math.abs(gx * Math.cos(a) - gz * Math.sin(a)) < Math.min(0.55, gap * 0.8)) continue; // the two would hide each other
-      const cx = tx + Math.sin(a) * ce * dist, cy = ty + Math.sin(el) * dist, cz = tz + Math.cos(a) * ce * dist;
-      if (blockedFrom(cx, cy, cz, pts)) continue;
-      // the framing already held in this conversation stays even if someone walks in front: no jump between lines
-      if ((prev && d === prev.daz && el === prev.el) || !peopleBlock(cx, cy, cz, pts)) return { daz: d, el };
-      if (!fallback) fallback = { daz: d, el };
-    }
-    return fallback || none;
+    // one search with the camera `dist` back (as far as the shot will stand); `strict` (the near two-shot) also wants the
+    // ground in front of the pair in view, so no roof or wall stands across the bottom of the frame right in front of the
+    // lens (it fades to a dark slab)
+    const search = (dist, strict) => {
+      let fallback = null;
+      for (const [d, el] of prev ? [[prev.daz, prev.el], ...SHOTS] : SHOTS) {
+        const a = want.az + d, ce = Math.cos(el), tx = x + Math.sin(a) * 0.6, tz = z + Math.cos(a) * 0.6;
+        if (d && gap > 0.6 && Math.abs(gx * Math.cos(a) - gz * Math.sin(a)) < Math.min(0.55, gap * 0.8)) continue; // the two would hide each other
+        const cx = tx + Math.sin(a) * ce * dist, cy = ty + Math.sin(el) * dist, cz = tz + Math.cos(a) * ce * dist;
+        if (blockedFrom(cx, cy, cz, pts)) continue;
+        if (strict && blockedFrom(cx, cy, cz, [1.3, 2.6].map(t => [x + Math.sin(a) * t, z + Math.cos(a) * t]))) continue;
+        // the framing already held in this conversation stays even if someone walks in front: no jump between lines
+        if ((prev && d === prev.daz && el === prev.el) || !peopleBlock(cx, cy, cz, pts)) return { daz: d, el };
+        if (!fallback) fallback = { daz: d, el };
+      }
+      return fallback;
+    };
+    // the near two-shot where an angle has room for it; else the conversation stands back as a staged scene does, above
+    // the roofs (and stays back for its later lines: no jump in and out between them)
+    if (near && !(prev && prev.far)) { const s = search(talkBase() * zoom * k, true); if (s) return s; }
+    return back(search((kf !== 1 ? 13.5 : baseDist()) * 0.74 * zoom * kf, false) || none);
   }
 
   function slotPos(side, k, n) {
@@ -4335,15 +4360,15 @@ void main() {
       // stands, and its own low elevation holds (it used to be lifted to the overhead view, all hair and floor)
       if (me && !hadMe && !(lookAt && lookAt.close)) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
       hadMe = !!me;
-      if (lookAt) { const a = want.az + (lookAt.daz || 0); want.tx = lookAt.x + Math.sin(a) * 0.6; want.tz = lookAt.z + Math.cos(a) * 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift; }
+      if (lookAt) { const a = want.az + (lookAt.daz || 0); want.tx = lookAt.x + Math.sin(a) * 0.6; want.tz = lookAt.z + Math.cos(a) * 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift + (lookAt.near ? talkLift() : 0); }
       else if (me) { want.tx = me.x; want.tz = me.z + 0.5; want.ty = (me.gy ?? 0) + 0.35 + camLift; }
       else { want.tx = (bounds.x0 + bounds.x1) / 2; want.tz = (bounds.z0 + bounds.z1) / 2 + 0.5; want.ty = 0.3; want.az += dt * 0.04; }
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
       // a scripted cutscene framing keeps the upright-screen distance on every screen: its people stand at different depths
       // and heights, so the height of the view decides what fits, and wide screens show more at the sides
-      const bd = lookAt && lookAt.close && lookAt.k ? 13.5 : baseDist();
-      want.dist = me ? bd * zoom * (lookAt && lookAt.close ? 0.74 * (lookAt.k || 1) : 1) : baseDist() * 2.3;
+      const talkD = !(lookAt && lookAt.close) ? 0 : (lookAt.near ? talkBase() : (lookAt.k ? 13.5 : baseDist()) * 0.74) * (lookAt.k || 1);
+      want.dist = me ? (talkD || baseDist()) * zoom : baseDist() * 2.3;
       if (lookAt && lookAt.close && me && !motionOff()) {
         // conversation camera: a slow push-in (about a tenth over twelve seconds, then it holds) and a faint handheld drift
         const t = now / 1000, k = Math.min(1, (now - (lookAt.t0 || now)) / 12000);
@@ -4677,10 +4702,13 @@ void main() {
     // title key art: hold the camera on { tx, ty, tz, dist, el, az, sway, ptx, pty, pk (portrait offsets and distance factor) }; null gives it back
     shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
     shotNow: () => (lookAt ? { at: [lookAt.x, lookAt.z], shot: lookAt.shot || null } : null), // debug: the talk camera's chosen framing
+    talkHW: () => talkBase() * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect, // half the width a conversation two-shot shows at k = 1
+    talkNear: TALK_NEAR, // the two-shot's distance on an upright phone (staging that must fit the narrowest screen)
     camNow: () => ({ cam: { ...cam }, want: { ...want }, t0: lookAt ? lookAt.t0 : null, close: lookAt ? lookAt.close : null, now: performance.now() }), // debug: the camera rig
     // o: a scripted framing { el, az (absolute azimuth), k (distance factor) } for a cutscene, used as given instead of the clear-shot search;
     // { k } alone widens a conversation shot (two people standing far apart) and still lets the clear-shot search pick the angle;
-    // { solo: true } frames the point alone (a speaker calling from far off), not as the middle of the heroine and a speaker
+    // { solo: true } frames the point alone (a speaker calling from far off), not as the middle of the heroine and a speaker;
+    // { near: true } is an ordinary conversation's two-shot, framed nearer on an upright phone (talkBase)
     look(x, z, close = true, o = null) {
       const prev = lookAt && lookAt.close && lookAt.shot ? lookAt.shot : null;
       // the slow conversation push-in keeps going from line to line (a new speaker only pans); it starts over once the talk ends
@@ -4692,8 +4720,10 @@ void main() {
         lookAt.shot = { daz, el: o.el ?? CEL }; lookAt.daz = daz; lookAt.k = o.k || 1;
       } else if (lookAt && close && mode === 'world' && !shot) {
         const k = o && o.k > 1 ? o.k : 1;
-        lookAt.shot = clearShot(x, z, prev, k, !!(o && o.solo)); lookAt.daz = lookAt.shot.daz;
+        lookAt.near = !!(o && o.near);
+        lookAt.shot = clearShot(x, z, prev, k, !!(o && o.solo), lookAt.near); lookAt.daz = lookAt.shot.daz;
         if (k > 1) lookAt.k = k;
+        if (lookAt.shot.far) { lookAt.near = false; lookAt.k = lookAt.shot.k > 1 ? lookAt.shot.k : undefined; } // no room up close: stood back
       }
       want.el = lookAt && close ? (lookAt.shot ? lookAt.shot.el : CEL) : WEL;
     },
