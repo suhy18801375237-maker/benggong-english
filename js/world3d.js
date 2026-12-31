@@ -729,10 +729,10 @@ float chGold = 0.0;
 #ifdef CH_FACE
 varying vec3 vHT;
 float chHair = 0.0, chHu = 0.0, chHv = 0.0; // 头发：u 绕头一圈 0–1，v 从头顶往下
-// Hair locks: L counts locks from the front parting (0) to the back (13 per side, mirrored), with a gentle S-wave;
+// Hair locks: L counts locks from the front parting (0) to the back (8 broad clumps per side, mirrored, like the sculpted hair of the portraits), with a gentle S-wave;
 // chLD is the slope of each lock's rounded cross-section, used to bend the normal (see normal_fragment_maps)
 float chLD = 0.0, chLx = 0.0, chLy = 0.0;
-float chLock(vec2 hu) { float c = abs(hu.x - 2.5) * 2.0; return c * 13.0 - 5.0 * hu.y + 0.3 * sin(3.1416 * c) * sin(9.0 * c + 7.0 * hu.y); } // -5v: locks sweep back from the parting
+float chLock(vec2 hu) { float c = abs(hu.x - 2.5) * 2.0; return c * 8.0 - 3.1 * hu.y + 0.3 * sin(3.1416 * c) * sin(9.0 * c + 7.0 * hu.y); } // -3.1v: locks sweep back from the parting
 #else
 // 衣褶：袍身（u 0–0.75）和袖子（右上角）上按 u 绕一圈起伏的竖褶，越近下摆、袖口越深；用表面梯度扰动法线，不加顶点
 float chDss(float e0, float e1, float x) { float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0); return 6.0 * t * (1.0 - t) / (e1 - e0); } // smoothstep 的导数
@@ -778,11 +778,11 @@ if (vOl > 0.5) {
       float hk = smoothstep(0.03, 0.2, chHv);
       { float f = fract(chL), pk = 4.0 * f * (1.0 - f);
         float lk = smoothstep(0.07, 0.22, chHv) * (1.0 - smoothstep(0.2, 0.5, fwidth(chL))) * smoothstep(0.02, 0.09, abs(chHu - 0.5) * 2.0); // none at the crown or on the parting; fade when tiny on screen
-        diffuseColor.rgb *= 1.0 - lk * 0.22 * pow(1.0 - pk, 4.0); // dark groove between locks
-        chLD = lk * 0.032 * (1.0 - 2.0 * f) * sin(3.1416 * chHv); }
+        diffuseColor.rgb *= 1.0 - lk * 0.26 * pow(1.0 - pk, 4.0); // dark groove between locks
+        chLD = lk * 0.038 * (1.0 - 2.0 * f) * sin(3.1416 * chHv); }
       float ha = chHu * 34.0 + 0.3 * sin(chHu * 31.416) + chHv * 0.8, hb = chHu * 91.0 + 0.6 * sin(chHu * 81.68 + 1.3);
       float fa = 1.0 - smoothstep(0.18, 0.42, fwidth(ha)), fb = 1.0 - smoothstep(0.18, 0.42, fwidth(hb));
-      diffuseColor.rgb *= 1.0 - hk * (0.12 * fa * (0.5 - 0.5 * sin(ha * 6.2832)) + 0.06 * fb * (0.5 - 0.5 * sin(hb * 6.2832)));
+      diffuseColor.rgb *= 1.0 - hk * (0.045 * fa * (0.5 - 0.5 * sin(ha * 6.2832)) + 0.02 * fb * (0.5 - 0.5 * sin(hb * 6.2832))); // only a whisper of strands: the portraits' hair is smooth sculpted clumps
     }
   #else
     vec4 chT = texture2D(map, vMapUv);
@@ -868,7 +868,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // 每个零件：{ g 几何, m 矩阵, col 颜色（或按顶点算颜色的函数）, c2 镶边色, pbr, arm（±1 左右臂 / ±2 左右脚）,
   //             hem [不摆的高度, 摆满的高度], tas [挂点高度, 长度]（流苏权重）, uv 'body'|'slv'|'face'|'raw'|空, ol 描边, olc 描边色 }
   const PBR = {
-    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.58, 0, 0.1, 0.115], hair: [0.52, 0, 0.3, 0], hairM: [0.66, 0, 0.06, 0],
+    silk: [0.55, 0, 0.6, 0], satin: [0.4, 0, 0.9, 0], cotton: [0.82, 0, 0.3, 0], skin: [0.58, 0, 0.1, 0.115], hair: [0.64, 0, 0.32, 0], hairM: [0.66, 0, 0.06, 0],
     gold: [0.28, 0.92, 0, 0], silver: [0.26, 0.9, 0, 0], pearl: [0.2, 0.06, 0.6, 0.06], jewel: [0.12, 0.1, 0, 0.08], enamel: [0.24, 0.2, 0, 0.03],
     leather: [0.5, 0, 0.2, 0], felt: [0.9, 0, 0.55, 0], fur: [0.95, 0, 1, 0], straw: [0.82, 0, 0.2, 0], wood: [0.72, 0, 0, 0], ghost: [0.42, 0, 0.4, 0.42], lace: [0.7, 0, 0.5, 0.04],
   };
@@ -880,6 +880,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   const hslHex = (h, s, l) => `#${new T.Color().setHSL(((h % 1) + 1) % 1, Math.max(0, Math.min(1, s)), Math.max(0, Math.min(1, l)), T.SRGBColorSpace).getHexString(T.SRGBColorSpace)}`;
   const mixHex = (a, b, k) => `#${new T.Color(a).lerp(new T.Color(b), k).getHexString()}`;
   const olOf = hex => { const o = hsl(hex); return lin(hslHex(o.h, o.s * 0.9 + 0.08, o.l * 0.34)); };
+  const lvlOf = K => K.lvl ?? 0;
+  const HEAD_S = 1.14; // head scale for every grown-up figure (portrait proportions); children already have big heads
   const xf = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => new T.Matrix4().compose(_v.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
   // 脸贴图在头上的投影：头局部单位球方向 d → 一格脸图的 uv（宽 2·FW、高 2·FH 个半径，中心下移 FY）
   const FW = 0.98, FH = 0.735, FY = -0.085;
@@ -1431,8 +1433,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
 
   // ---------- 脸：画布图集，5 列眼睛（睁/眨/笑/闭紧/瞪圆）× 4 行嘴（抿笑/小张/大张/撇嘴） ----------
   const FACE = {
-    girl: { ew: 0.2, eh: 0.33, ey: 0.44, bh: 1.3, irx: 0.8, br: 27, by: 0.31, bx: 0.285, my: 0.24, iris: ['#26130f', '#6b3a26', '#d1975c'], lash: '#2a1a1e', lw: 1, flick: 1, brow: '#6a4436', bw: 0.8, blush: 0.6, mouth: '#a8434a' },
-    maid: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#2a1810', '#7a4a2c', '#d8a466'], lash: '#2e1e1e', lw: 0.9, flick: 0.6, brow: '#7a5040', bw: 0.85, blush: 0.6, mouth: '#b04a4e' },
+    girl: { ew: 0.2, eh: 0.33, ey: 0.44, bh: 1.3, irx: 0.84, br: 27, by: 0.31, bx: 0.285, my: 0.24, low: 0, crease: 0.4, iris: ['#1c0e0b', '#4a2a1e', '#a0704c'], lash: '#2a1a1e', lw: 1, flick: 1, brow: '#6a4436', bw: 0.8, blush: 0.6, mouth: '#a8434a' },
+    maid: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.82, br: 26, by: 0.31, bx: 0.285, my: 0.24, low: 0, crease: 0.5, iris: ['#2a1810', '#7a4a2c', '#d8a466'], lash: '#2e1e1e', lw: 0.9, flick: 0.6, brow: '#7a5040', bw: 0.85, blush: 0.6, mouth: '#b04a4e' },
     noble: { ew: 0.195, eh: 0.29, ey: 0.45, bh: 1.34, irx: 0.78, br: 25, by: 0.315, bx: 0.285, my: 0.245, iris: ['#1c0c14', '#5a2840', '#b0708a'], lash: '#1e1018', lw: 1.2, flick: 1.8, brow: '#3c2630', bw: 0.75, blush: 0.38, mouth: '#a8343e', lip: '#c8323f' },
     dowager: { ew: 0.165, eh: 0.215, lid: 0.32, iris: ['#160c0c', '#3e2620', '#7a5a46'], lash: '#22161a', lw: 1, flick: 1.1, brow: '#4a3e40', bw: 0.75, blush: 0.18, mouth: '#8a3a46', lip: '#a33848', lines: 1 },
     elder: { ew: 0.175, eh: 0.27, ey: 0.47, bh: 1.18, irx: 0.8, sly: 0.12, stern: 1, slant: 0.04, iris: ['#160e0c', '#3a2620', '#6a4a3a'], lash: '#2a1e1c', lw: 1.1, flick: 0, brow: '#4a4448', bw: 2.9, barch: 0.1, bfill: 1, hatch: 0, blush: 0.22, mouth: '#8a4448', frown: 1, lines: 1 },
@@ -1548,9 +1550,9 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         g.beginPath(); lid(); g.stroke();
       } else { g.beginPath(); g.moveTo(ix, cy - hh * 0.08); g.quadraticCurveTo(cx - sx * w * 0.15, cy - hh * 1.28, ox, cy - hh * 0.38); g.stroke(); }
       if (P.flick) { g.lineWidth = hh * 0.13 * P.lw; g.beginPath(); g.moveTo(ox - sx * w * 0.15, cy - hh * 0.55); g.quadraticCurveTo(ox + sx * w * 0.1, cy - hh * 0.5, ox + sx * w * 0.25 * P.flick, cy - hh * (0.55 + 0.15 * P.flick)); g.stroke(); }
-      g.lineWidth = Math.max(1.2, hh * 0.06); g.globalAlpha = 0.75;
-      g.beginPath(); g.moveTo(cx + sx * w * 0.25, cy + hh * 0.78); g.quadraticCurveTo(cx + sx * w * 0.7, cy + hh * 0.6, ox, cy - hh * 0.25); g.stroke();
-      g.globalAlpha = 0.35; g.lineWidth = Math.max(1, hh * 0.05);
+      g.lineWidth = Math.max(1.2, hh * 0.06); g.globalAlpha = 0.75 * (P.low ?? 1); // lower lash (left out on the young faces: the portraits have none)
+      if (P.low !== 0) { g.beginPath(); g.moveTo(cx + sx * w * 0.25, cy + hh * 0.78); g.quadraticCurveTo(cx + sx * w * 0.7, cy + hh * 0.6, ox, cy - hh * 0.25); g.stroke(); }
+      g.globalAlpha = 0.35 * (P.crease ?? 1); g.lineWidth = Math.max(1, hh * 0.05);
       g.beginPath(); g.moveTo(cx - sx * w * 0.5, cy - hh * 1.0); g.quadraticCurveTo(cx, cy - hh * 1.42, ox - sx * w * 0.05, cy - hh * 0.72); g.stroke();
       g.globalAlpha = 1;
     }
@@ -1595,7 +1597,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // ---------- 头发：单位球按发际线收进头里；高光是一圈「天使环」 ----------
   // 发际线阈值 thr(方位角)：前额 / 耳上 / 耳后 / 后颈。d.y 高于阈值的部分是头发
   // qing 写成 [方位, 阈值] 的点：正中分缝处略高，两边额角往下盖一点，再到耳上、耳后、后颈
-  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], smooth: [[0, 0.47], [0.1, 0.4], [0.2, 0.26], [0.32, 0.1], [0.5, 0.02], [0.75, -0.15], [1, -0.62]], queue: [[0, 0.95], [0.2, 0.9], [0.33, 0.34], [0.5, 0.17], [0.75, -0.12], [1, -0.45]], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], bang: [[0, 0.15], [0.14, 0.15], [0.22, 0.08], [0.32, 0.0], [0.5, -0.04], [0.75, -0.15], [1, -0.62]], none: [2, 2, 2, 2] };
+  const HAIRLINE = { qing: [[0, 0.43], [0.05, 0.34], [0.15, 0.21], [0.3, 0.17], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], fringe: [[0, 0.31], [0.035, 0.235], [0.1, 0.2], [0.3, 0.16], [0.5, 0.13], [0.75, -0.15], [1, -0.62]], smooth: [[0, 0.47], [0.1, 0.4], [0.2, 0.26], [0.32, 0.1], [0.5, 0.02], [0.75, -0.15], [1, -0.62]], queue: [[0, 0.95], [0.2, 0.9], [0.33, 0.34], [0.5, 0.17], [0.75, -0.12], [1, -0.45]], curls: [0.3, -0.05, -0.3, -0.62], wig: [0.3, 0.02, -0.25, -0.55], girl: [0.18, -0.25, -0.5, -0.75], bang: [[0, 0.15], [0.14, 0.15], [0.22, 0.08], [0.32, 0.0], [0.5, -0.04], [0.75, -0.15], [1, -0.62]], none: [2, 2, 2, 2] };
   function hairCol(base, ringK = 0.35) {
     const c0 = lin(base), o = hsl(base), hi = lin(hslHex(o.h, o.s * 0.6, Math.min(0.92, o.l + 0.22))), part = lin(hslHex(o.h, o.s, o.l * 0.7));
     return (x, y, z) => {
@@ -1613,8 +1615,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         ? ph => { let k = 1; while (k < H.length - 1 && H[k][0] < ph) k++; const [p0, t0] = H[k - 1], [p1, t1] = H[k]; return t0 + (t1 - t0) * sm(p0, p1, ph); }
         : ph => (ph < 0.5 ? H[0] + (H[1] - H[0]) * sm(0, 0.5, ph) : ph < 0.75 ? H[1] + (H[2] - H[1]) * sm(0.5, 0.75, ph) : H[2] + (H[3] - H[2]) * sm(0.75, 1, ph));
       // Lock tips: the hairline rises a little at each groove between the locks the shader draws (chLock, same formula), so the edge reads as pointed locks
-      const tips = style === 'qing', nu = tips ? (quality === 'high' ? 156 : 78) : seg(style === 'bang' ? 96 : 40, style === 'bang' ? 40 : 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
-      const tipCut = ph => { const v = Math.acos(Math.max(-1, Math.min(1, thrAt(ph)))) / Math.PI, L = ph * 13 - 5 * v + 0.3 * Math.sin(Math.PI * ph) * Math.sin(9 * ph + 7 * v), f = L - Math.floor(L); return 0.07 * sm(0.3, 0.55, ph) * (1 - 4 * f * (1 - f)) ** 2; }; // smooth combed hairline in front, tips from the ears back
+      const tips = style === 'qing' || style === 'fringe', nu = tips ? (quality === 'high' ? 156 : 78) : seg(style === 'bang' ? 96 : 40, style === 'bang' ? 40 : 18), nv = seg(16, 8), pos = [], nor = [], uv = [], idx = [];
+      const tipCut = ph => { const v = Math.acos(Math.max(-1, Math.min(1, thrAt(ph)))) / Math.PI, L = ph * 8 - 3.1 * v + 0.3 * Math.sin(Math.PI * ph) * Math.sin(9 * ph + 7 * v), f = L - Math.floor(L); return 0.07 * sm(0.3, 0.55, ph) * (1 - 4 * f * (1 - f)) ** 2; }; // smooth combed hairline in front, tips from the ears back
       for (let j = 0; j <= nv + 1; j++) for (let i = 0; i <= nu; i++) { // 多出的最后一圈：沿发际线直直插进头皮，交线干净
         const a = -Math.PI + (i / nu) * Math.PI * 2, ph = Math.abs(a) / Math.PI; // 接缝在脑后；ph 0 前额 → 1 后颈
         const cut = style === 'bang' && ph < 0.26 ? 0.07 * (0.5 + 0.5 * Math.cos(a * 11)) ** 3 * (1 - ph / 0.26) : tips ? tipCut(ph) : 0; // 刘海分成几束，束间往上收
@@ -1710,6 +1712,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (geoCache.has(key)) return geoCache.get(key);
     let K = KIND[kind] || KIND.lady;
     if (K.rk != null) { const rk = K.rk === 'rank' ? Math.max(0, Math.min(9, rank ?? 2)) : K.rk; K = { ...K, ...LADY[rk], rk }; }
+    if (kind === 'lady' && K.hair === 'qing' && (K.lvl ?? 0) <= 7) K = { ...K, hair: 'fringe' }; // the young ladies' portraits wear bangs to the brows; consorts, the empress and the dowager keep the smooth parted hair
     if (mods) for (const m of mods.split(',')) if (MODS[m]) K = { ...K, ...MODS[m] };
     const B = [], H = []; // 身体零件、头部零件（头部坐标以脖子为原点）
     const child = !!K.child;
@@ -1798,9 +1801,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     // 腿脚
     const foot = (g, x, y, z, sx, sy, sz, c, pbr, sd) => B.push({ g, m: xf(sd * x, y, z, 0, 0, 0, sx, sy, sz), col: c, pbr, arm: sd * 2, ol: false });
     for (const sd of [-1, 1]) {
-      if (K.shoe === 'pot') { // 花盆底
-        foot(sphG(14, 10), 0.072, 0.093, 0.2, 0.05, 0.034, 0.088, shoe, PBR.satin, sd);
-        foot(cylG(0.03, 0.036, 0.066, 12), 0.072, 0.034, 0.19, 1, 1, 1, '#f3eee4', PBR.cotton, sd);
+      if (K.shoe === 'pot') { // embroidered cloth shoes as in every lady's portrait: an upper a shade deeper than the robe on a thin white sole (the old flowerpot platforms read as white mushrooms)
+        const up = hslHex(o.h, Math.min(0.62, o.s * 1.1 + 0.06), Math.max(0.17, o.l * 0.72));
+        foot(sphG(14, 10), 0.072, 0.04, 0.2, 0.05, 0.033, 0.088, up, PBR.satin, sd);
+        foot(sphG(12, 8), 0.072, 0.011, 0.2, 0.054, 0.011, 0.093, '#f3eee4', PBR.cotton, sd);
+        if (lvlOf(K) >= 4) foot(sphG(8, 6), 0.072, 0.058, 0.262, 0.014, 0.009, 0.012, C.gold, PBR.gold, sd); // a gold bead on the toe from rank 4
       } else if (K.shoe === 'flat') {
         foot(sphG(14, 10), 0.075, 0.034, 0.2, 0.052, 0.034, 0.09, '#2c2a32', PBR.cotton, sd);
       } else if (K.shoe === 'boot') {
@@ -1980,11 +1985,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const TOP = hc + R * 0.95;
     const HP = (g, m, c, pbr, extra = {}) => H.push({ g, m, col: c, pbr, ...extra });
     // 旗头的燕尾（脑后扁髻）
-    if (K.hair === 'qing' && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
+    if ((K.hair === 'qing' || K.hair === 'fringe') && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     // 两缕垂发：从额角顺着脸边垂到腮边，盖住一点发际线，不像戴了顶帽子
-    if (K.hair === 'qing' || K.hair === 'bang') for (const sd of [-1, 1]) {
+    if (K.hair === 'qing' || K.hair === 'fringe' || K.hair === 'bang') for (const sd of [-1, 1]) {
       const pt = (deg, dy, r) => { const a = (deg * Math.PI) / 180, h = Math.sqrt(1 - dy * dy); return [sd * h * Math.sin(a) * R * r, hc + dy * R * 0.96 * r, h * Math.cos(a) * R * 0.95 * r]; };
-      HP(taperG([pt(44, 0.24, 1.03), pt(55, 0.02, 1.07), pt(60, -0.22, 1.09), pt(57, -0.38, 1.08)], 0.026, 0.007, 10, 6), null, hair, PBR.hair, { olc: '#120e14' });
+      HP(taperG([pt(58, 0.3, 1.02), pt(66, 0.06, 1.07), pt(71, -0.2, 1.09), pt(71, -0.46, 1.08), pt(67, -0.66, 1.05)], 0.03, 0.011, 12, 8), null, hair, PBR.hair, { olc: '#120e14' }); // sculpted locks hanging straight down in front of the ears to the jaw, as in the portraits
     }
     // 男子辫子
     if (K.hair === 'queue') {
@@ -2024,6 +2029,23 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         HP(sphG(18, 12), xf(0, TOP - 0.012, -0.05, -0.25, 0, 0, bw, 0.06, 0.075), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
         flower(H, xf(-bw * 0.62, TOP + 0.02, 0.0, -0.3, -0.4, 0), 0.72, '#f7c6d3', C.gold);
         HP(torG(0.045, 0.009, 5, 16), xf(bw * 0.55, TOP + 0.004, -0.03, 0, 0.5, 0), mixHex(col, '#ffffff', 0.45), PBR.silk, { ol: false });
+      } else if (lvl <= 1 && !K.flw) { // rank 0-1, as in the starting portrait and the 秀女 portrait: a round wound bun on the crown, a white silk flower on its left, a jade pin and a pink flower at rank 1
+        const bz = -0.05, by = TOP + 0.028, tilt = -0.32;
+        const bunC = mixHex(hair, '#000000', 0.08);
+        HP(sphG(20, 14), xf(0, by, bz, tilt, 0, 0, 0.1, 0.08, 0.094), bunC, PBR.hair, { olc: '#120e14' });
+        for (let i = 0; i < 7; i++) { // wound rolls: plump lobes around the bun (sculpted like the portrait's), not strand texture
+          const a = (i / 7) * Math.PI * 2 + 0.2;
+          HP(sphG(12, 10), xf(Math.sin(a) * 0.062, by + 0.006, bz + Math.cos(a) * 0.058, tilt, a, 0, 0.04, 0.074, 0.05), bunC, PBR.hair, { ol: false });
+        }
+        HP(torG(0.084, 0.009, 5, 24), xf(0, by - 0.05, bz + 0.012, tilt + Math.PI / 2, 0, 0), lvl === 0 ? mixHex(col, '#ffffff', 0.55) : '#cfe6da', lvl === 0 ? PBR.silk : PBR.jewel, { ol: false }); // tie at the base
+        const fm = xf(-0.092, by + 0.03, bz + 0.07, -0.25, -0.55, 0.2);
+        for (const [x, y, rz] of [[-0.05, -0.032, 0.6], [0.05, -0.04, -0.5]]) H.push({ g: sphG(8, 6), m: fm.clone().multiply(xf(x, y, -0.008, 0, 0, rz, 0.04, 0.017, 0.006)), col: '#6f9e6a', pbr: PBR.silk, ol: false });
+        flower(H, fm, 1.75, '#ffffff', '#f2c94c', 5, 2);
+        if (lvl === 1) {
+          flower(H, xf(0.094, by + 0.012, bz + 0.06, -0.25, 0.6, -0.2), 1.15, '#f4a9bd', C.gold, 5, 1);
+          HP(cylG(0.0075, 0.0075, 0.24, 8), xf(0.01, by + 0.012, bz - 0.01, 0, 0, Math.PI / 2 - 0.2), '#cfe6da', PBR.jewel, { ol: false });
+          for (const sd of [-1, 1]) HP(sphG(8, 6), xf(0.01 + sd * 0.117, by + 0.012 - sd * 0.024, bz - 0.01, 0, 0, 0, 0.013), '#cfe6da', PBR.jewel, { ol: false });
+        }
       } else { // 秀女到贵人：头发盘成一块扁横板（中间略收，往后弯），扁方横穿露出两头；正面插花带叶，2 档起两边垂珍珠穗子
         const k = lvl <= 1 ? 0.84 : lvl === 2 ? 0.92 : 1; // 位分越高髻越大
         const bm = xf(0, TOP + 0.012, -0.055, -0.3, 0, 0, k, k, k), at = (x, y, z) => bm.clone().multiply(xf(x, y, z - 0.3 * x * x));
@@ -2318,17 +2340,18 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     }
     if (K.male && kind !== 'west_man' && !old && face === 'man') { /* 年轻男子不加胡须 */ }
     const faceStyle = old ? 'oldman' : face;
-    const r = finish(B, H, neck, tex, faceStyle, sh);
+    const r = finish(B, H, neck, tex, faceStyle, sh, child ? 1.04 : HEAD_S);
     geoCache.set(key, r);
     return r;
   }
   // 头部零件以脖子为原点；人物总高（名牌、气泡的高度）取头部包围盒顶
-  function finish(B, H, neck, tex, faceStyle, sh) {
+  // hs: the head (with its hair, hats and ornaments) is drawn this much larger than it is built, for the portraits' big-headed chibi proportions
+  function finish(B, H, neck, tex, faceStyle, sh, hs = 1) {
     const body = B.length ? bake(B) : null;
     const head = bake(H, [0.02, 0.02]); // 头上除了脸，其余零件取脸图里透明的角
 
-    const top = neck + head.boundingBox.max.y;
-    return { body, head, neck, tex, faceStyle, sh, top };
+    const top = neck + head.boundingBox.max.y * hs, top0 = neck + head.boundingBox.max.y;
+    return { body, head, neck, tex, faceStyle, sh, top, top0, hs };
   }
 
   // ---------- 脚下的软影：一个 InstancedMesh 画所有人（高档另有真实投影，这层只补脚下的接触暗部） ----------
@@ -2384,6 +2407,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const meshes = [];
     if (r.body) { const m = new T.Mesh(r.body, bodyMat); body.add(m); meshes.push(m); }
     const hm = new T.Mesh(r.head, headMat);
+    hm.scale.setScalar(r.hs || 1);
     headPivot.add(hm);
     meshes.push(hm);
     const depth = charDepth(U);
@@ -2410,7 +2434,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     labels.append(tag);
     const now = performance.now();
     const e = {
-      id, o, q: quality, root, body, headPivot, meshes, wisp, mats: [bodyMat, headMat].filter(Boolean), depth, U, top: r.top, neck: r.neck,
+      id, o, q: quality, root, body, headPivot, meshes, wisp, mats: [bodyMat, headMat].filter(Boolean), depth, U, top: r.top, top0: r.top0 || r.top, neck: r.neck,
       tag, nm, mark, kind, K, pose: POSE[K.pose] || POSE.none, rank,
       x: o.x || 0, z: o.z || 0, y: 0, face: o.face || 0, want: o.face || 0, path: [], speed: o.speed || 3.4, moving: false, done: null,
       seed: Math.random() * 10, s, hidden: false, wander: o.wander || null, route: routeOf(o), idleAt: 0, inBattle,
@@ -2487,13 +2511,15 @@ void main() {
     headPivot.position.y = r.neck;
     fig.add(headPivot);
     if (r.body) fig.add(new T.Mesh(r.body, mats[0]));
-    headPivot.add(new T.Mesh(r.head, mats[1]));
+    const hm = new T.Mesh(r.head, mats[1]);
+    hm.scale.setScalar(r.hs || 1);
+    headPivot.add(hm);
     porRig = porRig || makePorRig();
     const { scene: ps, cam } = porRig;
     ps.add(fig);
     if (envDay) { ps.environment = envDay.texture; ps.environmentIntensity = opt.env ?? 0.35; }
     // framing in head radii: 3.0 above the face centre, 4.4 below, 2.4 to each side
-    const Rh = K.child ? 0.262 : 0.255, fc = new T.Vector3(0, r.neck + 0.215, 0);
+    const hs = r.hs || 1, Rh = (K.child ? 0.262 : 0.255) * hs, fc = new T.Vector3(0, r.neck + 0.215 * hs, 0);
     const UP = opt.up ?? 3.0, DN = opt.dn ?? 4.4, SIDE = opt.side ?? 2.4;
     const Hh = (UP + DN) * Rh, Ww = SIDE * 2 * Rh, fov = 20, d = Hh / 2 / Math.tan(fov * Math.PI / 360);
     const az = opt.az ?? -0.3, el = opt.el ?? 0.1;
@@ -2595,7 +2621,7 @@ void main() {
       ol.frustumCulled = false;
       m.parent.add(ol);
     }
-    inst.scale.setScalar(e.top * 1.02);
+    inst.scale.setScalar((e.top0 || e.top) * 1.02);
     for (const m of e.meshes) m.parent && m.parent.remove(m);
     for (const m of e.mats) m.dispose();
     e.body.add(inst);
