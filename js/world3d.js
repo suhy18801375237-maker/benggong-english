@@ -1813,6 +1813,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   // lord：穆国舅——横眉、两撇黑八字胡、白珍珠朝珠、深红披领
   // herald：传旨太监——红缨暖帽、蓝顶珠，不插花翎
   // sunhat：艾希沃思夫人——草帽往后仰着戴（蓝缎带、粉花），红棕头发编两条辫子，白围裙
+  // masked: the night thieves - a dark cloth tied over the lower face, knotted behind the head with two short tails
   const MODS = { glasses: { glasses: 1, gcol: '#1e1b1f', btn: '#e6f0f6', plume: 0 }, gent: { head: null, hairCol: '#5e4230', boots: '#8a8a92', part: 1 }, apron: { apron: 1 }, doctor: { face: 'doctor', robe: 'plain', sleeve: 'wide', head: 'scholar', trim: '#eef0ea', belt: 1, pouch: 1, beads: 0, beard: '#9a9aa2', hairCol: '#8e8e96' },
     headmaid: { head: 'lachi', lvl: 3, bs: 0.84, fl3: ['#5b8fd6', null, '#5b8fd6'], cj: '#4f86d0', tas: [1, 0], scarf: 1, trim: '#2b3f6b' },
     ying: { head: 'lachi', lvl: 4, mask: 'rich', bs: 0.95, fl3: ['#d0313f', '#d0313f', '#d0313f'], tasc: ['#c8203a'], tase: '#c8203a', tas: [1, 0] },
@@ -1820,7 +1821,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     qin: { head: 'nuan', plume: 0, btn: '#e2b448', face: 'sly', trim: '#c9a24a', belt: 1 },
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
     tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
-    taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' } };
+    taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' },
+    masked: { veil: '#25232b', plume: 0, carry: null, whisk: 0 } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
@@ -2421,6 +2423,14 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
       HP(sphG(12, 10), xf(0, TOP + 0.0, -0.06, 0, 0, 0, 0.032), bc, PBR.satin, { ol: false });
       HP(sphG(20, 14), xf(0, hc - 0.13, -0.12, 0.25, 0, 0, 0.23, 0.2, 0.12), hc0, PBR.hair, { uv: 'hair', olc: '#7a5a20' });
+    }
+    // the thieves' face cloth: a band of dark cotton from the bridge of the nose to under the chin, a little proud of the
+    // face so the mouth texture is hidden; a knot at the back of the head and two short tails that swing with the head
+    if (K.veil) {
+      const vc = K.veil, vo = mixHex(vc, '#000000', 0.55);
+      HP(cached('veil', () => new T.SphereGeometry(1, seg(28, 12), seg(9, 4), 0, Math.PI * 2, Math.PI * 0.585, Math.PI * 0.3)), xf(0, hc, 0.004, 0, 0, 0, R * 1.05, R * 1.0, R * 1.0), vc, PBR.cotton, { olc: vo });
+      HP(sphG(10, 8), xf(0, hc - 0.085, -R * 0.99, 0, 0, 0, 0.034, 0.027, 0.022), vc, PBR.cotton, { olc: vo });
+      for (const sd of [-1, 1]) HP(taperG([[0, 0, 0], [sd * 0.016, -0.05, -0.012], [sd * 0.03, -0.1, -0.006]], 0.016, 0.009, 8, 5), xf(sd * 0.012, hc - 0.09, -R * 1.0), vc, PBR.cotton, { olc: vo, tas: [hc - 0.09, 0.45] });
     }
     // 眼镜（嬷嬷）、白须（老臣）
     if (K.glasses) { // 嬷嬷用老位置；别的脸（冯通事）按那张脸的眼睛位置

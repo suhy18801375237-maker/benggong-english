@@ -552,7 +552,7 @@ function npcCmd(st) {
   const cur = W.has(id) && !hidden.has(id) ? W.pos(id) : null;
   const xz = st.at != null ? spotXZ(S.map, st.at) : cur ? [cur.x, cur.z] : null;
   if (!xz) { console.warn('[剧本] 摆人缺位置', st); return; }
-  spawnCast(id, { x: xz[0], z: xz[1], face: st.face ?? 0, mark: null, ...(st.col ? { col: st.col } : {}) });
+  spawnCast(id, { x: xz[0], z: xz[1], face: st.face ?? 0, mark: null, ...(st.col ? { col: st.col } : {}), ...(st.mods ? { mods: [(castOf(id) || {}).mods, st.mods].filter(Boolean).join(',') } : {}), ...(st.name ? { name: st.name } : {}) });
   hidden.delete(id);
   staged.add(id);
 }
@@ -1912,7 +1912,7 @@ function makeUnits(def, { weaken = 0 } = {}) {
     // Two or more of the same foe: vary robe shade and height a little, and give every second official glasses,
     // so a squad reads as different people rather than copies.
     const dup = cnt[k] > 1 && role !== 'boss' ? seq[k] - 1 : 0, kind = f.kind || c.kind || 'maid';
-    let mods = f.kind ? f.mods || '' : c.mods || '';
+    let mods = [f.kind ? '' : c.mods || '', f.mods || ''].filter(Boolean).join(',');
     if (dup % 2 === 1 && kind === 'official' && !mods.split(',').includes('glasses')) mods = mods ? `${mods},glasses` : 'glasses';
     const col = shadeHex(f.col || c.col || '#888888', [1, 0.86, 1.13, 0.93, 1.07][dup % 5]);
     const scale = role === 'boss' ? 1.25 : (f.scale || 1) * [1, 0.95, 1.04, 0.97, 1.02][dup % 5];
