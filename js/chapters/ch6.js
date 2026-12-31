@@ -524,7 +524,7 @@ const BEATS = [
       { mood: 'tense' },
       { nar: '三日后，慈宁宫。秋风卷着银杏叶，落了满院的金黄。' },
       { npc: 'qin', at: ['burner', 0, 2.6], face: 0 }, { npc: 'guard', at: ['burner', -1.4, 2.8], face: 0 }, { npc: 'guard#2', at: ['burner', 1.4, 2.8], face: 0 }, { npc: 'eunuch', at: ['burner', 0.6, 3.6], face: 0 },
-      { npc: 'ai', at: ['gate', -1.6, -0.6], face: PI },
+      { npc: 'ai', at: ['gate', -0.9, -1.5], face: PI }, // beside the heroine, clear of the gate guard
       { s: 'qin', e: 'smug', zh: '太后有旨：今日问对，闲杂人等，一概不许进殿。' },
       { s: 'ai', e: 'stern', zh: '闲杂人等？老身是习英斋教习，奉洋文诏教宫里人读洋文。今日慈宁宫审的是一封洋文信，老身倒成了闲杂人等？' },
       { s: 'qin', e: 'smug', zh: '艾嬷嬷，您二十年前的旧账，穆国舅可还替您记着呢。' },

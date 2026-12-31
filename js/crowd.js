@@ -56,7 +56,7 @@ export const CROWD = {
     { who: 'maid', mods: 'basket', wander: ['side_e', -0.6, 0.8], r: 1.0, speed: 1.3 },
   ],
   yongshou: [
-    { who: 'maid', mods: 'basket', wander: ['tree', 1.2, 1.2], r: 1.1, speed: 1.3 },
+    { who: 'maid', mods: 'basket', wander: ['east', -0.8, 1.2], r: 1.0, speed: 1.3 }, // by the east side hall: the scenes under the crab-apple tree need that ground
     { who: 'eunuch', route: [['east', -0.8, 0.8], ['vat', 0.6, 1.6], ['west', 0.8, 0.8], ['tree', -0.6, 1.6]], speed: 2.0 },
   ],
   yangxin: [

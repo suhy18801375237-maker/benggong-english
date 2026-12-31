@@ -978,16 +978,24 @@ function frameTalk(st) {
   if (AUTO.on || scriptLook || !W || W.mode !== 'world') return;
   const a = W.pos('me');
   if (!a) return;
-  const b = !st.me && st.s && W.has(st.s) ? W.pos(st.s) : null;
+  const b = !st.me && st.s && W.has(st.s) && !hidden.has(st.s) ? W.pos(st.s) : null;
   let x = a.x, z = a.z, d = 0;
   if (b) {
     d = Math.hypot(b.x - a.x, b.z - a.z);
-    if (d > 6) return;
+    if (d > 6) { W.look(b.x, b.z, true, { solo: true }); talkCam = true; return; } // calling from across the yard: the shot goes over to the speaker
     x = (a.x + b.x) / 2; z = (a.z + b.z) / 2;
   }
-  W.look(x, z, true);
+  // a pair standing far apart gets a wider shot, so neither is cut by the edge of an upright phone (half-width ~2.2 at k = 1)
+  const k = Math.min(1.6, (d / 2 + 0.5) / 2.2);
+  W.look(x, z, true, k > 1.02 ? { k } : null);
   // a close conversation: the two turn to each other, opened a little toward the camera (set by the look above)
   if (b && d < 3) { W.faceTalk('me', b.x, b.z); W.faceTalk(st.s, a.x, a.z); }
+  // the first line of a scene: once the angle is chosen, her companions take places inside it (not cut by the edge, not
+  // in front of anyone), as they do for a scripted shot; later lines leave them be
+  if (!talkCam && busy && W.shotNow && W.camNow) {
+    const sn = W.shotNow(), cn = W.camNow();
+    if (sn && sn.shot && cn) partyClear({ p: [x, z], az: cn.want.az + sn.shot.daz, el: sn.shot.el, k: Math.max(1, k) });
+  }
   talkCam = true;
 }
 // the speaker's 3D face follows the line's feeling while it is up; the last speaker's mood is cleared when someone else speaks or the box closes
@@ -2832,7 +2840,7 @@ function memberIngest(peers) {
 
 // ---------- 本机调试 ----------
 const DBG = {
-  S: () => S, W: () => W, CH, AUTO, busy: () => busy, cond, condGet,
+  S: () => S, W: () => W, CH, AUTO, busy: () => busy, setBusy: v => { busy = !!v; }, cond, condGet, // setBusy: the lab stages a scene as a running beat would
   newBeat: () => { scriptMoved.clear(); lastShot = null; }, // lab: forget the steps of the scene staged before
   // 清空进度重开（v1/v2 存档都清掉；结局图鉴保留）
   reset: () => { noSave = true; localStorage.removeItem(KEY); localStorage.removeItem(KEY_V1); location.reload(); },

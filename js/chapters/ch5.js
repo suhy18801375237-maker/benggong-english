@@ -295,7 +295,11 @@ const BEATS = [
     id: 'toast', goal: '回到御座前', npc: 'emp',
     setup: [{ npc: 'emp', at: 'emp_seat', face: 0 }, { npc: 'ash', at: 'ash_seat', face: -0.6 }, { npc: 'lily', at: ['ash_seat', 0.9, 0.8], face: -0.4 }, { npc: 'yi', at: ['me_seat', -1.8, -0.6], face: 0.6 }],
     run: [
+      // she stands by the head table, left of the emperor; one wide shot holds the throne, the envoys and the sky for the fireworks
+      { go: ['me_seat', 0.6, 0.3] }, { turn: 'me', to: 'emp_seat' },
+      { look: [6.6, 0.5], el: 0.4, az: 0.3, k: 1.15 },
       { s: 'emp', e: 'happy', zh: '今夜有惊无险。{ME}，你是女主人——替朕向使团敬一杯。用洋文。' },
+      { turn: 'me', to: 'ash_seat' }, { turn: 'ash', to: ['me_seat', 0.6, 0.3] }, { turn: 'lily', to: ['me_seat', 0.6, 0.3] },
       { scene: { fireworks: true } }, { sfx: 'whoosh' }, { mood: 'grand' },
       { nar: '烟火在西洋楼的穹顶上炸开，一朵接一朵，把满园照得金红。' },
       { arrange: L('拼出祝酒词的开头：「请大家举杯。」', '拼出祝酒词的开头：「我可以请诸位举杯吗？」', '拼出祝酒词的开头：「能否请诸位举起酒杯？」'), once: 'ts1',
@@ -312,7 +316,11 @@ const BEATS = [
         else: [{ set: { toast5: 'plain' } }, { s: 'emp', e: 'calm', zh: '嗯，尚可。' }] },
       { me: true, e: 'happy', en: L('To friendship between our two countries!', 'To friendship and trade between our two nations!', "To lasting friendship between our two nations — may it shine as long as tonight's moon!"), zh: '为我们两国的友谊，干杯！' },
       { s: 'ash', e: 'happy', en: 'Cheers!', zh: '干杯！' },
+      // cut to Yi Guifei across the hall: her face to the camera, the heroine and her friends turned toward her, backs to us
+      { turn: 'yi', to: ['me_seat', 0.6, 0.3] }, { turn: 'me', to: ['me_seat', -1.8, -0.6] },
+      { look: [3.75, 0.5], el: 0.4, az: 0.45, k: 0.9 },
       { s: 'yi', e: 'smug', zh: '（颐贵妃举着杯，指节发白）{ME}好口才。这杯酒，本宫记下了。' },
+      { look: null },
       { give: { exp: 60 } },
     ],
   },

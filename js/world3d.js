@@ -3303,13 +3303,15 @@ void main() {
     return false;
   }
   const SHOTS = [[0, CEL], [-0.3, CEL], [0.3, CEL], [0, 0.8], [-0.3, 0.8], [0.3, 0.8], [-0.6, 0.8], [0.6, 0.8], [0, 0.98], [-0.3, 0.98], [0.3, 0.98], [-0.95, 0.8], [0.95, 0.8], [-1.3, 0.8], [1.3, 0.8]];
-  function clearShot(x, z, prev) {
+  function clearShot(x, z, prev, k = 1, solo = false) {
     const me = ents.get('me'), none = { daz: 0, el: CEL };
     if (!me) return none;
-    const pts = [[me.x, me.z], [2 * x - me.x, 2 * z - me.z]]; // the talk point is the middle of the heroine and the speaker
-    for (const f of fades) if (!f.boxes && f.box && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) return none; // inside a house: no angle helps
-    const dist = baseDist() * zoom * 0.74, ty = groundY(x, z) + 0.35 + camLift;
-    const gx = pts[1][0] - pts[0][0], gz = pts[1][1] - pts[0][1], gap = Math.hypot(gx, gz);
+    // the talk point is the middle of the heroine and the speaker; a solo shot (someone far off) frames just that point
+    const pts = solo ? [[x, z]] : [[me.x, me.z], [2 * x - me.x, 2 * z - me.z]];
+    const [hx, hz] = pts[0];
+    for (const f of fades) if (!f.boxes && f.box && hx > f.box.min.x && hx < f.box.max.x && hz > f.box.min.z && hz < f.box.max.z) return none; // inside a house: no angle helps
+    const dist = (k !== 1 ? 13.5 : baseDist()) * zoom * 0.74 * k, ty = groundY(x, z) + 0.35 + camLift; // as far back as the shot will stand
+    const gx = solo ? 0 : pts[1][0] - pts[0][0], gz = solo ? 0 : pts[1][1] - pts[0][1], gap = Math.hypot(gx, gz);
     let fallback = null;
     for (const [d, el] of prev ? [[prev.daz, prev.el], ...SHOTS] : SHOTS) {
       const a = want.az + d, ce = Math.cos(el), tx = x + Math.sin(a) * 0.6, tz = z + Math.cos(a) * 0.6;
@@ -4628,16 +4630,23 @@ void main() {
     shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
     shotNow: () => (lookAt ? { at: [lookAt.x, lookAt.z], shot: lookAt.shot || null } : null), // debug: the talk camera's chosen framing
     camNow: () => ({ cam: { ...cam }, want: { ...want }, t0: lookAt ? lookAt.t0 : null, close: lookAt ? lookAt.close : null, now: performance.now() }), // debug: the camera rig
-    // o: a scripted framing { el, az (absolute azimuth), k (distance factor) } for a cutscene, used as given instead of the clear-shot search
+    // o: a scripted framing { el, az (absolute azimuth), k (distance factor) } for a cutscene, used as given instead of the clear-shot search;
+    // { k } alone widens a conversation shot (two people standing far apart) and still lets the clear-shot search pick the angle;
+    // { solo: true } frames the point alone (a speaker calling from far off), not as the middle of the heroine and a speaker
     look(x, z, close = true, o = null) {
       const prev = lookAt && lookAt.close && lookAt.shot ? lookAt.shot : null;
       // the slow conversation push-in keeps going from line to line (a new speaker only pans); it starts over once the talk ends
       const same = lookAt && lookAt.close && close && x != null;
       lookAt = x == null ? null : { x, z, close, t0: same ? lookAt.t0 : performance.now() };
-      if (lookAt && close && o) {
+      const scripted = !!(o && (o.az != null || o.el != null));
+      if (lookAt && close && scripted) {
         const daz = o.az == null ? 0 : Math.atan2(Math.sin(o.az - want.az), Math.cos(o.az - want.az)); // the shorter way round from the current orbit
         lookAt.shot = { daz, el: o.el ?? CEL }; lookAt.daz = daz; lookAt.k = o.k || 1;
-      } else if (lookAt && close && mode === 'world' && !shot) { lookAt.shot = clearShot(x, z, prev); lookAt.daz = lookAt.shot.daz; }
+      } else if (lookAt && close && mode === 'world' && !shot) {
+        const k = o && o.k > 1 ? o.k : 1;
+        lookAt.shot = clearShot(x, z, prev, k, !!(o && o.solo)); lookAt.daz = lookAt.shot.daz;
+        if (k > 1) lookAt.k = k;
+      }
       want.el = lookAt && close ? (lookAt.shot ? lookAt.shot.el : CEL) : WEL;
     },
     setNight(on, instant) {
