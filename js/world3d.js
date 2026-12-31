@@ -4248,7 +4248,10 @@ void main() {
       else { want.tx = (bounds.x0 + bounds.x1) / 2; want.tz = (bounds.z0 + bounds.z1) / 2 + 0.5; want.ty = 0.3; want.az += dt * 0.04; }
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
-      want.dist = me ? baseDist() * zoom * (lookAt && lookAt.close ? 0.74 : 1) : baseDist() * 2.3;
+      // a scripted cutscene framing keeps the upright-screen distance on every screen: its people stand at different depths
+      // and heights, so the height of the view decides what fits, and wide screens show more at the sides
+      const bd = lookAt && lookAt.close && lookAt.k ? 13.5 : baseDist();
+      want.dist = me ? bd * zoom * (lookAt && lookAt.close ? 0.74 * (lookAt.k || 1) : 1) : baseDist() * 2.3;
       if (lookAt && lookAt.close && me && !motionOff()) {
         // conversation camera: a slow push-in (about a tenth over twelve seconds, then it holds) and a faint handheld drift
         const t = now / 1000, k = Math.min(1, (now - (lookAt.t0 || now)) / 12000);
@@ -4530,6 +4533,7 @@ void main() {
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
     gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture
     sneak(id, side = 1) { const e = get(id); if (e) e.snk = side ? Math.sign(side) : 0; }, // hide-and-peek stance; 0 stands up again
+    sneaking: id => { const e = get(id); return !!(e && e.snk); },
     place(id, x, z, face) { const e = get(id); if (!e) return; if (e.done) { const r = e.done; e.done = null; r(false); } e.path = []; e.x = e.px = x; e.z = e.pz = z; e.gy = null; if (face != null) e.face = e.want = face; },
     go(id, x, z, near = 0, speed) { const e = ents.get(id); if (!e) return Promise.resolve(false); if (speed) e.speed = speed; return go(e, x, z, near); },
     stop(id) { const e = ents.get(id); if (e) { e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } } },
@@ -4566,12 +4570,16 @@ void main() {
     shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
     shotNow: () => (lookAt ? { at: [lookAt.x, lookAt.z], shot: lookAt.shot || null } : null), // debug: the talk camera's chosen framing
     camNow: () => ({ cam: { ...cam }, want: { ...want }, t0: lookAt ? lookAt.t0 : null, close: lookAt ? lookAt.close : null, now: performance.now() }), // debug: the camera rig
-    look(x, z, close = true) {
+    // o: a scripted framing { el, az (absolute azimuth), k (distance factor) } for a cutscene, used as given instead of the clear-shot search
+    look(x, z, close = true, o = null) {
       const prev = lookAt && lookAt.close && lookAt.shot ? lookAt.shot : null;
       // the slow conversation push-in keeps going from line to line (a new speaker only pans); it starts over once the talk ends
       const same = lookAt && lookAt.close && close && x != null;
       lookAt = x == null ? null : { x, z, close, t0: same ? lookAt.t0 : performance.now() };
-      if (lookAt && close && mode === 'world' && !shot) { lookAt.shot = clearShot(x, z, prev); lookAt.daz = lookAt.shot.daz; }
+      if (lookAt && close && o) {
+        const daz = o.az == null ? 0 : Math.atan2(Math.sin(o.az - want.az), Math.cos(o.az - want.az)); // the shorter way round from the current orbit
+        lookAt.shot = { daz, el: o.el ?? CEL }; lookAt.daz = daz; lookAt.k = o.k || 1;
+      } else if (lookAt && close && mode === 'world' && !shot) { lookAt.shot = clearShot(x, z, prev); lookAt.daz = lookAt.shot.daz; }
       want.el = lookAt && close ? (lookAt.shot ? lookAt.shot.el : CEL) : WEL;
     },
     setNight(on, instant) {

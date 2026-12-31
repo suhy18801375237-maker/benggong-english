@@ -9,11 +9,11 @@ const XIUNV_COLS = ['#9fb7cf', '#e3a6b5', '#a9c79a', '#c3aee0', '#e8c48f', '#9cc
 const BEATS = [
   {
     id: 'open', goal: '殿选', auto: true, map: 'xuanxiu',
-    setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'herald', at: 'herald', face: 0.4 }],
+    setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'herald', at: 'herald', face: 2.25 }], // the herald reports up the steps to the throne
     run: [
       { mood: 'grand' },
       { title: '序章', sub: '殿选' },
-      { look: 'hall' }, // the Emperor on the throne and the herald below him in one shot
+      { look: 'hall', el: 0.3, az: -0.32, k: 0.82 }, // low from the foot of the steps: the Emperor framed in the open hall, the herald in the foreground
       { nar: '景和三年春。英吉利国书送抵京城——会同四译馆上下，竟说通篇无人能译。' },
       { s: 'herald', e: 'worried', zh: '启禀皇上……四译馆回话，那国书弯弯绕绕，满纸洋文，实在……实在译不出来。' },
       { s: 'emp', e: 'angry', zh: '偌大一个四译馆，连一封信都读不下来？使团入秋就到——难道要朕在洋人面前，当个哑巴天子？' },
@@ -45,7 +45,7 @@ const BEATS = [
       { s: 'tao', e: 'worried', zh: '小主别怕，皇上可和气了……吧？' },
       { me: true, e: 'calm', zh: '（深吸一口气）不怕。' },
       { npc: 'qh', at: 'qh_seat', face: 0 }, { npc: 'dow', at: 'dow_seat', face: 0 },
-      { look: 'throne' },
+      { look: 'throne', el: 0.3, az: -0.22, k: 1.22 }, // from the line of girls: the three seats face the camera under the eaves
       { nar: '殿上，皇后与太后也落了座。太后的目光淡淡扫过一排秀女，在洋文两个字上，似乎格外冷了几分。' },
       { s: 'dow', e: 'stern', zh: '洋文？哼。祖宗的规矩里，几时有过这一条。' },
       { s: 'qh', e: 'calm', zh: '母后，皇上自有道理。' },
@@ -58,7 +58,7 @@ const BEATS = [
     run: [
       { s: 'herald', e: 'calm', zh: '宣——江南{SUR}氏秀女，上前应选——' },
       { go: 'step' },
-      { look: 'throne' },
+      { look: 'throne', el: 0.3, az: 0.3, k: 1.18 }, // over her shoulder at the foot of the steps, the three seats looking down at her
       { s: 'emp', e: 'calm', zh: '你就是{SUR}氏？朕不考你琴棋书画，只考洋文。会就答，不会便说不会。' },
       { placement: true },
       { if: 'placed>=3', then: [{ s: 'emp', e: 'happy', en: L('Very good!', 'Very good indeed.', 'Remarkable. Truly remarkable.'), zh: '好！宫里竟藏着这样的人才。' }],

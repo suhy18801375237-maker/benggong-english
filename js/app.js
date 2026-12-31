@@ -723,7 +723,13 @@ async function step(st) {
   if (st.sneak) { if (W.sneak && W.has(st.sneak)) W.sneak(st.sneak, st.side ?? 1); return; }
   if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) await walkTo('me', p); return; }
   if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) W.place('me', p[0], p[1], st.face); return; }
-  if ('look' in st) { const p = st.look == null ? null : spotXZ(S.map, st.look); scriptLook = !!p; talkCam = false; W.look(p ? p[0] : null, p ? p[1] : null); return; }
+  if ('look' in st) {
+    const p = st.look == null ? null : spotXZ(S.map, st.look);
+    scriptLook = !!p; talkCam = false;
+    const o = st.el != null || st.az != null || st.k != null ? { el: st.el, az: st.az, k: st.k } : null; // a scripted cutscene framing
+    W.look(p ? p[0] : null, p ? p[1] : null, true, o);
+    return;
+  }
   if (st.emote) { if (W.emote) W.emote(st.emote, st.icon); else W.say(st.emote, st.icon, 1300); if (!AUTO.on) await sleep(450); return; }
   if (st.wait) { closeDlg(); if (!AUTO.on) await sleep(Math.min(5000, st.wait)); return; }
   if (st.sfx) { if (!AUTO.on) sfx(st.sfx); return; }
@@ -1149,7 +1155,7 @@ function askStory(st) {
         b.classList.add('ok', 'pop');
         sfx('right');
         mood('happy');
-        if (actor && W.emote) W.emote(actor, '♪', 1300);
+        if (actor && W.emote) W.emote(actor, W.sneaking && W.sneaking(actor) ? '!' : '♪', 1300); // hiding: a silent "got it", not a song
         sayAns(opts[k]);
         box.dataset.done = '1';
         if (st.once) S.flags[st.once] = first ? 1 : 0;

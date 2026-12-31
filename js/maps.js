@@ -10,7 +10,7 @@ export const MAPS = {
     spots: {
       start: [3, 5.6], gate: [0, 9.4], tao: [5.6, 4.6], ai: [-6.4, 3.2],
       line: [0, 1.8], me_line: [2.4, 1.9], step: [0, -2.6], herald: [-1.9, -3.1],
-      throne: [0, -6.1], qh_seat: [1.9, -5.9], dow_seat: [-1.9, -5.9], hall: [-0.6, -4.4],
+      throne: [0, -6.1], qh_seat: [1.9, -5.9], dow_seat: [-1.9, -5.9], hall: [-0.7, -5.25],
     },
   },
   hougong: {
