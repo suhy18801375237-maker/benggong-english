@@ -3240,7 +3240,7 @@ function banquetTerrace(B) {
   banquetTable(B, 9.4, 10.1, 0.8, 2.6, h, { runner: '#c9952e' });
   for (const z of [1.3, 2.1]) { chair(B, 2.95, z, -Math.PI / 2, 1.0, h); chair(B, 9.15, z, Math.PI / 2, 1.0, h); B.circ(2.95, z, 0.12); B.circ(9.15, z, 0.12); }
   // 南口两侧桂花盆景（青花大盆）
-  for (const [x, z] of [[4.7, 3.55], [8.9, 3.55]]) {
+  for (const [x, z] of [[4.2, 3.55], [9.4, 3.55]]) { // set out from the opening (centre x 6.8) so the pots never hide people standing by the steps
     B.p('matte', K.cyl(1, 0.75, 12), '#eef1f6', x, h + 0.2, z, 0.24, 0.4, 0.24);
     B.p('matte', K.cyl(1, 1, 12), '#3b5ba5', x, h + 0.3, z, 0.245, 0.08, 0.245);
     osmanthus(B, x, z, 0.62, { y: h + 0.36, block: false });

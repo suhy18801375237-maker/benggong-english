@@ -5579,6 +5579,9 @@ function lgRoofSnow(B, rf, o = {}) {
   const col = o.col || '#f1f4f8', t0 = o.t ?? 0.04, half = 0.095, nv = low ? Math.min(3, o.nv || 4) : (o.nv || 4) + 1;
   const sub = low ? 1 : 2, step = half / sub, vj = o.vj ?? 0.16, v0 = o.v0 ?? 0.14;
   const cTop = new T.Color('#ffffff'), cDip = new T.Color('#c3cfdf'), tmp = new T.Color();
+  // ribs: the blanket sits thicker over each row of cover tiles and sags into the channels, so the rows read in
+  // the light as soft ridges (rr = rise of a row over a channel, as a share of the depth); channels tint cooler
+  const rr = o.rib ?? 0.5, rb = 0.97 - rr * 0.6, dipK = o.dip ?? 0.42;
   for (let fi = 0; fi < 2; fi++) {
     const f = rf.faces[fi], sx = fi === 0 ? 1 : -1, l = Math.abs(f.pt(1, 0)[0] - f.pt(0, 0)[0]) / 2, sl = f.slope || 1;
     const c0 = Math.ceil((-l + 0.03) / step), c1 = Math.floor((l - 0.03) / step), nc = c1 - c0 + 1;
@@ -5595,7 +5598,7 @@ function lgRoofSnow(B, rf, o = {}) {
       const thAt = v => t0 * (0.5 + 0.5 * smooth(vb, vb + 0.3, v)) * (0.72 + 0.56 * n(x * 2.3 + 2, v * 2.2 + fi * 2));
       const thE = thAt(vb);
       // lip: two rows below the edge that roll the blanket down to the tile surface
-      const lip = [[Math.max(0, vb - (thE * 0.95) / sl), -0.004, 0.9], [Math.max(0, vb - (thE * 0.5) / sl), 0.006 + thE * 0.62 * (0.92 + 0.1 * swell), 0.5]];
+      const lip = [[Math.max(0, vb - (thE * 0.95) / sl), -0.004, 0.9], [Math.max(0, vb - (thE * 0.5) / sl), 0.006 + thE * 0.62 * (rb + rr * swell), 0.5]];
       for (const [v, dy, dk] of lip) {
         const p = rf.P(f, u, v);
         pos.push(p[0], p[1] + 0.008 + dy * endK - (1 - endK) * 0.004, p[2]);
@@ -5603,9 +5606,10 @@ function lgRoofSnow(B, rf, o = {}) {
       }
       for (let j = 0; j <= nv; j++) {
         const v = vb + (1 - vb) * Math.pow(j / nv, 0.8), p = rf.P(f, u, v), th = thAt(v);
-        const dy = 0.006 + th * (0.92 + 0.1 * swell);
+        // deeper snow higher up fills the channels: ribs fade toward the ridge, and each row differs a little
+        const rl = rr * (1.12 - 0.62 * v) * (0.85 + 0.3 * hh), dy = 0.006 + th * (0.97 - rl * 0.6 + rl * swell);
         pos.push(p[0], p[1] + 0.008 + dy * endK - (1 - endK) * 0.004, p[2]);
-        tmp.copy(cTop).lerp(cDip, (1 - swell) * 0.2 * (0.6 + 0.4 * (1 - j / nv))); cols.push(tmp.r, tmp.g, tmp.b);
+        tmp.copy(cTop).lerp(cDip, (1 - swell) * dipK * (rl / rr) * (0.6 + 0.4 * (1 - j / nv))); cols.push(tmp.r, tmp.g, tmp.b);
       }
     }
     for (let c = 0; c < nc - 1; c++) for (let j = 0; j < R - 1; j++) { const a = c * R + j, b = a + 1, d = a + R, e = d + 1; idx.push(a, b, e, a, e, d); }
