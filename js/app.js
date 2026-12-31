@@ -2237,7 +2237,9 @@ async function fight(id, team = null, opt = {}) {
   }
   const out = B ? B.over : 'flee';
   if (out === 'win' || out === 'lose') {
-    if (W.battleCam) W.battleCam(out === 'win' ? 'win' : null); // a win: low in front of our side as they turn and cheer
+    // a win: low in front of our side as they turn and cheer; with no missed question there is no review card under them,
+    // so they stand mid-screen instead of in the upper half
+    if (W.battleCam) W.battleCam(out === 'win' ? 'win' : null, out === 'win' && !(log.miss && log.miss.length) ? 'mid' : null);
     W.victory(out === 'win' ? 'a' : 'e'); sfx(out); await sleep(reduceMotion() ? 300 : 1100);
   }
   else await sleep(300);
@@ -2400,10 +2402,11 @@ async function results(def, out, log) {
   }
   const head = { win: '胜！', lose: '体面尽失', flee: '先撤了' }[out] || '结束';
   const miss = [...new Set(log.miss)].map(id => ITEMS[id]).filter(Boolean);
-  const el = h('div', { class: `k-res ${out}` },
-    h('div', { class: 'k-res-h' }, head),
-    gain ? h('div', { class: 'k-res-g' }, gain) : null,
-    log.n ? h('div', { class: 'k-res-s' }, `答题 ${log.n} · 答对 ${log.ok} · 速答 ${log.fast}`) : null,
+  const el = h('div', { class: `k-res k-bres ${out}` },
+    h('div', { class: 'k-res-top' },
+      h('div', { class: 'k-res-h' }, head),
+      gain ? h('div', { class: 'k-res-g' }, gain) : null,
+      log.n ? h('div', { class: 'k-res-s' }, `答题 ${log.n} · 答对 ${log.ok} · 速答 ${log.fast}`) : null),
     miss.length ? h('div', { class: 'k-res-m' }, h('div', { class: 'k-res-mt' }, '这几题，嬷嬷给你讲讲：'), missRows(miss)) : (log.n ? h('p', { class: 'k-hint' }, '一题没错，干净利落。') : null),
     h('button', { class: 'k-btn gold', type: 'button', 'data-go': '1' }, '继续'));
   app.append(el);

@@ -4782,7 +4782,9 @@ void main() {
         const dist = clamp(half / (tf * Math.min(1, camera.aspect)), 6.5, 11);
         // look a little below them, so the line stands in the upper half of the picture, clear of the results card; high
         // enough that the foot of the frame stays on the arena's paving (lower, its dark rim and the grass beyond show)
-        bshot = { tx: cx, tz: cz, ty: -0.2 * dist / 10.4, az: ARENA_AZ, el: 0.34, dist, snap: true };
+        // ('mid': no card coming, so the line stands mid-screen, between the title at the top and the button at the foot;
+        // a wide screen comes in so close that the line reaches the title, so it stands a little lower there)
+        bshot = { tx: cx, tz: cz, ty: id === 'mid' ? 0.65 : -0.2 * dist / 10.4 + (camera.aspect > 1 ? 0.5 : 0), az: ARENA_AZ, el: 0.34, dist, snap: true };
         return;
       }
       const a = bents.get(id), t = tid ? bents.get(tid) : null;
