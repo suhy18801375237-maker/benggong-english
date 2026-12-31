@@ -1,7 +1,7 @@
 // 人物表（全部原创）。剧本里用 id 指人；同一类群演写成 'xiunv#2'（#后是编号，外观取同一条）。
 // n 中文名 · en 英文称呼 · art 对话头像（art.js）· kind 地图小人（world3d）· col 主色 · voice 朗读音色（audio.js）
 // title 人物谱里的身份 · bio 一句话介绍 · from 第几章登场（人物谱里没见过的人显示剪影和这个提示）
-// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron / doctor / headmaid / lord / herald / sunhat / taobun / ying / tang，见 world3d.js MODS）；extra: 群演，不进人物谱
+// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron / doctor / headmaid / lord / herald / sunhat / taobun / ying / tang / qin，见 world3d.js MODS）；extra: 群演，不进人物谱
 // minor: 次要人物，第一次开口时不亮登场卡（只进人物谱）
 export const CAST = {
   tao: { n: '小桃', en: 'Xiaotao', art: 'tao', kind: 'maid', col: '#9fd8bf', mods: 'taobun', voice: 'tao', title: '贴身宫女', bio: '天真忠心，一个洋文也不识。你教她一个词，她就记一辈子。', from: 'pro' },
@@ -13,7 +13,7 @@ export const CAST = {
   emp: { n: '皇上', en: 'His Majesty', art: 'emp', kind: 'emperor', col: '#e2b33c', voice: 'emp', male: true, title: '景和帝', bio: '年轻开明，想开海通商；下了洋文诏，也是你最严的考官。', from: 'pro' },
   dow: { n: '太后', en: 'the Empress Dowager', art: 'dow', kind: 'dowager', col: '#6a5890', voice: 'dow', title: '慈宁宫', bio: '守旧多疑，看不惯洋玩意儿。「会几句洋话，不算本事。」', from: 'pro' },
   yi: { n: '颐贵妃', en: 'Noble Consort Yi', art: 'yi', kind: 'consort', col: '#6b2d6e', voice: 'yi', title: '翊坤宫 · 穆家女儿', bio: '美艳圆滑，笑里藏刀。洋文诏断了穆家的财路。', from: 'ch2' },
-  qin: { n: '秦公公', en: 'Eunuch Qin', art: 'qin', kind: 'eunuch', col: '#3b2f4a', voice: 'qin', male: true, title: '颐贵妃的首领太监', bio: '笑起来比哭还难看，替主子跑腿使坏。', from: 'ch2' },
+  qin: { n: '秦公公', en: 'Eunuch Qin', art: 'qin', kind: 'eunuch', col: '#3b2f4a', mods: 'qin', voice: 'qin', male: true, title: '颐贵妃的首领太监', bio: '笑起来比哭还难看，替主子跑腿使坏。', from: 'ch2' },
   feng: { n: '冯通事', en: 'Interpreter Feng', art: 'feng', kind: 'official', col: '#4b6a8a', mods: 'glasses', voice: 'feng', male: true, title: '会同四译馆通事', bio: '穆家的笔杆子，洋文不差，胆子却小。', from: 'ch2' },
   mu: { n: '穆国舅', en: 'Lord Mu', art: 'mu', kind: 'official', col: '#2f3560', mods: 'lord', voice: 'mu', male: true, title: '理藩院大臣 · 颐贵妃之兄', bio: '老谋深算，把持通译，从口岸走私里分利。', from: 'ch4' },
   ash: { n: '艾希沃思夫人', en: 'Lady Ashworth', art: 'ash', kind: 'west_lady', col: '#6d8fb8', mods: 'sunhat', voice: 'ash', title: '英吉利使臣夫人', bio: '热情好奇，爱喝茶，也爱问为什么。', from: 'ch2' },

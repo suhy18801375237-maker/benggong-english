@@ -398,7 +398,7 @@ float chHole() {
     if (h.z > 0.0 && gl_FragCoord.z < h.w) {
       vec2 d = (gl_FragCoord.xy - h.xy) / h.z;
       d.y *= 0.82;
-      m = max(m, 1.0 - smoothstep(0.62, 1.0, length(d)));
+      m = max(m, 1.0 - smoothstep(0.86, 1.0, length(d))); // clear window, only a thin stippled rim (a wide stipple band read as noise)
     }
   }
   return m;
@@ -1432,6 +1432,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     man: { ew: 0.186, eh: 0.312, ey: 0.45, bh: 1.12, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#1a0f0c', '#4a2e22', '#8a6044'], lash: '#1c1414', lw: 1.05, flick: 0.12, brow: '#221714', bw: 3.2, barch: 0.14, bfill: 1, hatch: 0, blush: 0.26, mouth: '#8a4a42' },
     emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 3.35, barch: 0.14, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' },
     lord: { ew: 0.18, eh: 0.285, ey: 0.45, bh: 1.1, irx: 0.78, lid: 0.32, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 1.05, flick: 0, brow: '#1e1614', bw: 3.35, barch: 0.1, bfill: 1, hatch: 0, stern: 1, blush: 0.14, mouth: '#7e4440' },
+    sly: { ew: 0.19, eh: 0.3, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, sly: 0.1, stern: 1, slant: 0.3, iris: ['#160c0a', '#3e2418', '#7a5236'], lash: '#141010', lw: 1.25, flick: 0, brow: '#141012', bw: 4.1, barch: 0, bfill: 1, hatch: 0, blush: 0.2, mouth: '#8a4a42' },
     doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#7e7e88', bw: 3.7, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
     oldman: { ew: 0.15, eh: 0.205, lid: 0.3, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.85, flick: 0, brow: '#b4aea4', bw: 2.9, barch: 0.14, bfill: 1, hatch: 0, blush: 0.14, mouth: '#7a4440', lines: 1 },
     west_w: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
@@ -1466,7 +1467,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         const raise = eyes === 4 ? -h * 0.35 : 0, knit = eyes === 3 || P.stern ? h * 0.3 : 0;
         g.strokeStyle = P.brow; g.lineWidth = 3.2 * P.bw;
         const bh = P.bh || 1.45;
-        const bix = cx - sx * w * 0.85, biy = cy - h * bh + raise + knit, bcx = cx + sx * w * 0.05, bcy = cy - h * (bh + (P.barch ?? 0.35)) + raise, box = cx + sx * w * 1.05, boy = cy - h * (bh - 0.1) + raise - knit * 0.3;
+        const bix = cx - sx * w * 0.85, biy = cy - h * bh + raise + knit, bcx = cx + sx * w * 0.05, bcy = cy - h * (bh + (P.barch ?? 0.35)) + raise, box = cx + sx * w * 1.05, boy = cy - h * (bh - 0.1 + (P.slant || 0)) + raise - knit * 0.3; // slant: outer end climbs (a scheming look)
         if (P.bfill) { // tapered brush-stroke brow: full width at the inner end, a fine tip at the outer end
           const T = 3.2 * P.bw;
           g.fillStyle = P.brow; g.beginPath(); g.moveTo(bix, biy - T * 0.5);
@@ -1531,7 +1532,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       g.globalAlpha = 0.7; g.beginPath(); g.arc(cx - w * 0.42, cy + hh * 0.05, Math.max(1, w * 0.055), 0, 7); g.fill(); g.globalAlpha = 1;
       // 上睫毛线（眼尾更粗），眼尾上挑，下睫毛一小笔，双眼皮一道
       g.strokeStyle = P.lash; g.lineWidth = hh * 0.2 * P.lw;
-      g.beginPath(); g.moveTo(ix, cy - hh * 0.08); g.quadraticCurveTo(cx - sx * w * 0.15, cy - hh * 1.28, ox, cy - hh * 0.38); g.stroke();
+      if (P.sly != null && eyes === 0) { // heavy flat upper lid (a sly, half-lidded look): skin over the top of the eye and its highlights, lash line along the lid edge
+        const lid = () => { g.moveTo(ix, cy - hh * 0.04); g.quadraticCurveTo(cx - sx * w * 0.1, cy - hh * (0.42 + P.sly), ox, cy - hh * 0.36); };
+        g.save(); eye(); g.clip();
+        g.fillStyle = '#efc8b6'; g.beginPath(); lid(); g.lineTo(ox, cy - hh * 2); g.lineTo(ix, cy - hh * 2); g.closePath(); g.fill();
+        g.restore();
+        g.beginPath(); lid(); g.stroke();
+      } else { g.beginPath(); g.moveTo(ix, cy - hh * 0.08); g.quadraticCurveTo(cx - sx * w * 0.15, cy - hh * 1.28, ox, cy - hh * 0.38); g.stroke(); }
       if (P.flick) { g.lineWidth = hh * 0.13 * P.lw; g.beginPath(); g.moveTo(ox - sx * w * 0.15, cy - hh * 0.55); g.quadraticCurveTo(ox + sx * w * 0.1, cy - hh * 0.5, ox + sx * w * 0.25 * P.flick, cy - hh * (0.55 + 0.15 * P.flick)); g.stroke(); }
       g.lineWidth = Math.max(1.2, hh * 0.06); g.globalAlpha = 0.75;
       g.beginPath(); g.moveTo(cx + sx * w * 0.25, cy + hh * 0.78); g.quadraticCurveTo(cx + sx * w * 0.7, cy + hh * 0.6, ox, cy - hh * 0.25); g.stroke();
@@ -1685,6 +1692,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     headmaid: { head: 'lachi', lvl: 3, bs: 0.84, fl3: ['#5b8fd6', null, '#5b8fd6'], cj: '#4f86d0', tas: [1, 0], scarf: 1, trim: '#2b3f6b' },
     ying: { head: 'lachi', lvl: 4, mask: 'rich', bs: 0.95, fl3: ['#d0313f', '#d0313f', '#d0313f'], tasc: ['#c8203a'], tase: '#c8203a', tas: [1, 0] },
     tang: { fl3: ['#f2a7b8', '#f08aa8', '#f2a7b8'], tasc: ['#f6f0e4', '#f6f0e4', '#f2a5b8'], tase: '#e0728e', tas: [1, 1] }, lord: { face: 'lord', beads: 'pearl', pi: '#6e1f2a', mst: '#1d1a1e', plume: 1 }, herald: { head: 'nuan', plume: 0 },
+    qin: { head: 'nuan', plume: 0, btn: '#e2b448', face: 'sly', trim: '#c9a24a', belt: 1 },
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
     tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' } };
