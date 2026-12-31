@@ -155,7 +155,8 @@ button:disabled { cursor: default; }
 @keyframes ch-kb { from { transform: scale(1.09); opacity: 0; } 18% { opacity: 1; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .k-chart { animation: none; } }
 .k-chbg { display: none; }
-@media (max-aspect-ratio: 4/5) {
+/* Any upright or square screen shows the whole cover as a band; cropping a 7:4 picture to fit would cut people out. */
+@media (max-aspect-ratio: 1/1) {
   .k-chapter.has-art { gap: 12px; }
   .k-chbg { display: block; position: absolute; inset: -48px; width: calc(100% + 96px); height: calc(100% + 96px); object-fit: cover; filter: blur(24px) brightness(0.5) saturate(1.15); }
   .k-chapter.has-art > .k-chart { position: relative; inset: auto; flex: none; width: 100vw; height: auto; aspect-ratio: 7 / 4; margin-bottom: 10px; -webkit-mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(transparent, #000 7%, #000 93%, transparent); }

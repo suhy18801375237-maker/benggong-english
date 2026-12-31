@@ -3306,29 +3306,120 @@ void main() {
   {
     const S = quality === 'high' ? 1024 : 512, cv = document.createElement('canvas');
     cv.width = cv.height = S;
-    const g = cv.getContext('2d'), c = S / 2;
+    const g = cv.getContext('2d'), c = S / 2, TAU = Math.PI * 2;
+    // A palace rug: red pile with a tone-on-tone lattice, a navy medallion holding a gold lotus (baoxiang flower),
+    // eight ruyi cloud heads, a pearl ring, and a navy border band with a gold key-fret running round it.
+    const GOLD = '#e8b13d', GOLD_D = '#a8741f', CREAM = '#f4e4bf', NAVY = '#243a63', RED_D = '#8a231e';
     const gr = g.createRadialGradient(c, c, S * 0.04, c, c, S * 0.5);
-    gr.addColorStop(0, '#c64632'); gr.addColorStop(0.75, '#a8302a'); gr.addColorStop(1, '#86231f');
+    gr.addColorStop(0, '#c4402f'); gr.addColorStop(0.7, '#a82e27'); gr.addColorStop(1, '#83221d');
     g.fillStyle = gr; g.fillRect(0, 0, S, S);
-    for (let i = 0; i < S * 5; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,214,170,0.05)' : 'rgba(50,8,8,0.06)'; g.fillRect(Math.random() * S, Math.random() * S, 2, 2); } // 绒面
-    const ring = (r, w, col = '#e9b43c') => { g.strokeStyle = col; g.lineWidth = S * w; g.beginPath(); g.arc(c, c, S * r, 0, 7); g.stroke(); };
-    ring(0.485, 0.014); ring(0.462, 0.004); ring(0.215, 0.008); ring(0.198, 0.003);
-    g.fillStyle = '#e9b43c';
-    for (let k = 0; k < 8; k++) { // 如意云头一圈
-      const a = (k / 8) * Math.PI * 2 + Math.PI / 8, x = c + Math.cos(a) * S * 0.34, y = c + Math.sin(a) * S * 0.34;
-      g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2);
-      for (const [dx, dy, r] of [[0, 0, 0.034], [-0.03, 0.022, 0.022], [0.03, 0.022, 0.022], [0, -0.032, 0.018]]) { g.beginPath(); g.arc(dx * S, dy * S, r * S, 0, 7); g.fill(); }
-      g.strokeStyle = '#e9b43c'; g.lineWidth = S * 0.006; g.beginPath(); g.moveTo(0, S * 0.03); g.quadraticCurveTo(S * 0.03, S * 0.07, 0, S * 0.1); g.stroke();
-      g.restore();
+    for (let i = 0; i < S * 6; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(255,214,170,0.045)' : 'rgba(50,8,8,0.06)'; g.fillRect(Math.random() * S, Math.random() * S, 1.5, 1.5); } // velvet pile
+    const ring = (r, w, col = GOLD) => { g.strokeStyle = col; g.lineWidth = S * w; g.beginPath(); g.arc(c, c, S * r, 0, TAU); g.stroke(); };
+    const dot = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+    // tone-on-tone quatrefoil lattice in the field
+    const pitch = S * 0.04;
+    for (let y = pitch / 2; y < S; y += pitch) for (let x = pitch / 2; x < S; x += pitch) {
+      const r = Math.hypot(x - c, y - c) / S;
+      if (r < 0.225 || r > 0.428) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(x + dx * S * 0.0062, y + dy * S * 0.0062, S * 0.0048, 'rgba(112,22,20,0.42)');
+      dot(x, y, S * 0.0026, 'rgba(232,177,61,0.28)');
     }
-    for (let k = 0; k < 48; k++) { const a = (k / 48) * Math.PI * 2; g.beginPath(); g.arc(c + Math.cos(a) * S * 0.44, c + Math.sin(a) * S * 0.44, S * 0.006, 0, 7); g.fill(); }
-    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; g.beginPath(); g.ellipse(c + Math.cos(a) * S * 0.1, c + Math.sin(a) * S * 0.1, S * 0.07, S * 0.03, a, 0, 7); g.fill(); } // 正中团花
-    g.fillStyle = '#c64632'; g.beginPath(); g.arc(c, c, S * 0.05, 0, 7); g.fill();
-    g.fillStyle = '#e9b43c'; g.beginPath(); g.arc(c, c, S * 0.03, 0, 7); g.fill();
+    // border band with a running key-fret
+    const r0 = 0.443, r1 = 0.483;
+    ring((r0 + r1) / 2, r1 - r0, NAVY);
+    ring(r0 - 0.003, 0.005); ring(r1 + 0.003, 0.005);
+    {
+      const N = 72, da = TAU / N, a0 = r0 + 0.007, a1 = r1 - 0.007;
+      const pt = (u, v, k) => { const a = (k + u) * da, r = (a0 + v * (a1 - a0)) * S; return [c + Math.cos(a) * r, c + Math.sin(a) * r]; };
+      const hook = [[0, 0], [0, 1], [0.78, 1], [0.78, 0.28], [0.3, 0.28], [0.3, 0.66], [0.54, 0.66]];
+      g.strokeStyle = GOLD; g.lineWidth = S * 0.0034; g.lineJoin = 'miter'; g.lineCap = 'square';
+      for (let k = 0; k < N; k++) {
+        g.beginPath();
+        hook.forEach(([u, v], i) => { const [x, y] = pt(u, v, k); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+        g.stroke();
+        g.beginPath(); for (let s = 0; s <= 4; s++) { const [x, y] = pt(s / 4, 0, k); if (s) g.lineTo(x, y); else g.moveTo(x, y); } g.stroke(); // baseline joins the hooks
+      }
+    }
+    for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU; dot(c + Math.cos(a) * S * 0.493, c + Math.sin(a) * S * 0.493, S * 0.0042, GOLD); }
+    // eight ruyi cloud heads pointing outward, with a little star between each pair
+    const ruyi = (k, flip) => {
+      g.beginPath();
+      g.moveTo(0, 0.78 * k);
+      g.bezierCurveTo(-0.55 * k, 0.38 * k, -1.0 * k, -0.02 * k, -0.64 * k, -0.46 * k);
+      g.bezierCurveTo(-0.4 * k, -0.74 * k, -0.06 * k, -0.62 * k, 0, -0.34 * k);
+      g.bezierCurveTo(0.06 * k, -0.62 * k, 0.4 * k, -0.74 * k, 0.64 * k, -0.46 * k);
+      g.bezierCurveTo(1.0 * k, -0.02 * k, 0.55 * k, 0.38 * k, 0, 0.78 * k);
+      g.closePath();
+      const sg = g.createRadialGradient(0, -0.15 * k, 0.08 * k, 0, 0, 1.0 * k); // satin stitch catches light in the middle
+      sg.addColorStop(0, '#f7d57a'); sg.addColorStop(0.55, GOLD); sg.addColorStop(1, '#c88f27');
+      g.fillStyle = sg; g.fill();
+      g.strokeStyle = GOLD_D; g.lineWidth = 0.07 * k; g.stroke();
+      for (const sx of [-1, 1]) { // a curl in each lobe
+        g.beginPath();
+        for (let s = 0; s <= 36; s++) { const t = s / 36, ang = sx * (t * 2.6 * Math.PI) + (sx < 0 ? Math.PI * 0.1 : Math.PI * 0.9), rr = (0.04 + 0.22 * t) * k; const x = sx * 0.4 * k + Math.cos(ang) * rr, y = -0.3 * k + Math.sin(ang) * rr; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.strokeStyle = RED_D; g.lineWidth = 0.08 * k; g.lineCap = 'round'; g.stroke();
+      }
+      g.beginPath(); g.moveTo(0, 0.5 * k); g.quadraticCurveTo(-0.16 * k, 0.24 * k, 0, 0.02 * k); g.quadraticCurveTo(0.16 * k, 0.24 * k, 0, 0.5 * k); g.fillStyle = CREAM; g.fill(); // jewel
+      g.beginPath(); g.moveTo(0, 0.76 * k); g.bezierCurveTo(flip * 0.3 * k, 1.05 * k, flip * 0.72 * k, 1.0 * k, flip * 0.62 * k, 1.32 * k); // trailing wisp
+      g.strokeStyle = GOLD; g.lineWidth = 0.09 * k; g.lineCap = 'round'; g.stroke();
+    };
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU + Math.PI / 8;
+      g.save(); g.translate(c + Math.cos(a) * S * 0.335, c + Math.sin(a) * S * 0.335); g.rotate(a + Math.PI / 2); ruyi(S * 0.052, i % 2 ? 1 : -1); g.restore();
+      const b = (i / 8) * TAU, x = c + Math.cos(b) * S * 0.345, y = c + Math.sin(b) * S * 0.345, q = S * 0.022;
+      g.save(); g.translate(x, y); g.rotate(b);
+      g.beginPath(); g.moveTo(0, -q); g.quadraticCurveTo(q * 0.18, -q * 0.18, q, 0); g.quadraticCurveTo(q * 0.18, q * 0.18, 0, q); g.quadraticCurveTo(-q * 0.18, q * 0.18, -q, 0); g.quadraticCurveTo(-q * 0.18, -q * 0.18, 0, -q);
+      g.fillStyle = GOLD; g.fill(); dot(0, 0, q * 0.22, CREAM); g.restore();
+    }
+    // the central medallion: a scalloped navy disc ringed with pearls
+    for (let k = 0; k < 48; k++) { const a = (k / 48) * TAU; dot(c + Math.cos(a) * S * 0.207, c + Math.sin(a) * S * 0.207, S * 0.0046, GOLD); }
+    g.beginPath();
+    for (let s = 0; s <= 320; s++) { const a = (s / 320) * TAU, r = S * (0.176 + 0.016 * Math.pow(Math.abs(Math.cos(a * 8)), 0.6)); const x = c + Math.cos(a) * r, y = c + Math.sin(a) * r; if (s) g.lineTo(x, y); else g.moveTo(x, y); }
+    g.closePath(); g.fillStyle = NAVY; g.fill(); g.strokeStyle = GOLD; g.lineWidth = S * 0.006; g.stroke();
+    ring(0.158, 0.0025);
+    const petal = (a, rin, rout, w, fill, edge, vein) => {
+      g.save(); g.translate(c, c); g.rotate(a);
+      const R0 = rin * S, R1 = rout * S, Wd = w * S;
+      g.beginPath(); g.moveTo(R0, 0);
+      g.bezierCurveTo(R0 + (R1 - R0) * 0.15, -Wd * 1.25, R0 + (R1 - R0) * 0.75, -Wd * 1.05, R1, 0);
+      g.bezierCurveTo(R0 + (R1 - R0) * 0.75, Wd * 1.05, R0 + (R1 - R0) * 0.15, Wd * 1.25, R0, 0);
+      let fs = fill;
+      if (fill === GOLD) { fs = g.createLinearGradient(R0, 0, R1, 0); fs.addColorStop(0, '#c88f27'); fs.addColorStop(0.5, '#efc154'); fs.addColorStop(1, '#f7d57a'); }
+      g.fillStyle = fs; g.fill(); g.strokeStyle = edge; g.lineWidth = S * 0.0035; g.stroke();
+      if (vein) { g.beginPath(); g.moveTo(R0 + (R1 - R0) * 0.22, 0); g.bezierCurveTo(R0 + (R1 - R0) * 0.35, -Wd * 0.5, R0 + (R1 - R0) * 0.7, -Wd * 0.4, R0 + (R1 - R0) * 0.86, 0); g.bezierCurveTo(R0 + (R1 - R0) * 0.7, Wd * 0.4, R0 + (R1 - R0) * 0.35, Wd * 0.5, R0 + (R1 - R0) * 0.22, 0); g.fillStyle = vein; g.fill(); }
+      g.restore();
+    };
+    for (let i = 0; i < 8; i++) petal((i / 8) * TAU + Math.PI / 8, 0.05, 0.128, 0.03, CREAM, GOLD, null);
+    for (let i = 0; i < 8; i++) petal((i / 8) * TAU, 0.045, 0.15, 0.036, GOLD, GOLD_D, '#c44a33');
+    dot(c, c, S * 0.058, '#b8352b'); ring(0.058, 0.004);
+    for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; dot(c + Math.cos(a) * S * 0.04, c + Math.sin(a) * S * 0.04, S * 0.0052, GOLD); }
+    dot(c, c, S * 0.021, GOLD); dot(c, c, S * 0.009, CREAM);
     const tex = new T.CanvasTexture(cv);
     tex.colorSpace = T.SRGBColorSpace;
     tex.anisotropy = 8;
-    const carpet = new T.Mesh(new T.CircleGeometry(5.6, 72).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.82, sheen: 0.6, sheenRoughness: 0.5, sheenColor: '#ffb08a' }));
+    // One data texture for the embroidery: R = height (bump), G = roughness, B = metalness. Gold thread stands
+    // proud of the pile, catches light, and is a little metallic; cream silk is raised but matte; pile stays soft.
+    const dc = document.createElement('canvas');
+    dc.width = dc.height = S;
+    const src = g.getImageData(0, 0, S, S).data, dg = dc.getContext('2d'), out = dg.createImageData(S, S), od = out.data;
+    const hgt = new Float32Array(S * S), sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+    for (let i = 0, p = 0; i < S * S; i++, p += 4) {
+      const R = src[p], G = src[p + 1], B = src[p + 2], gm = sm(200, 320, R + G - B), goldOnly = gm * (1 - sm(110, 170, B));
+      hgt[i] = 0.25 + 0.75 * gm;
+      od[p + 1] = 255 * (0.93 - 0.5 * goldOnly - 0.12 * gm);
+      od[p + 2] = 255 * 0.6 * goldOnly;
+      od[p + 3] = 255;
+    }
+    const tmp = new Float32Array(S * S);
+    for (let pass = 0; pass < 2; pass++) { // soften the emboss edges with a small separable box blur
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; tmp[i] = (hgt[i - (x > 0)] + hgt[i] + hgt[i + (x < S - 1)]) / 3; }
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x; hgt[i] = (tmp[i - (y > 0) * S] + tmp[i] + tmp[i + (y < S - 1) * S]) / 3; }
+    }
+    for (let i = 0, p = 0; i < S * S; i++, p += 4) od[p] = 255 * hgt[i];
+    dg.putImageData(out, 0, 0);
+    const dtex = new T.CanvasTexture(dc);
+    dtex.anisotropy = 8;
+    const carpet = new T.Mesh(new T.CircleGeometry(5.6, 72).rotateX(-Math.PI / 2), new T.MeshPhysicalMaterial({ map: tex, bumpMap: dtex, bumpScale: 1.4, roughnessMap: dtex, roughness: 1, metalnessMap: dtex, metalness: 1, sheen: 0.6, sheenRoughness: 0.5, sheenColor: '#ffb08a' }));
     carpet.position.y = 0.012;
     carpet.receiveShadow = true;
     const st = [], mt = [], gd = [], lm = [], glows = [];
