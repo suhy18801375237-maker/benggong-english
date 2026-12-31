@@ -3283,20 +3283,44 @@ void main() {
     }
     return false;
   }
+  // People standing between the close camera and the two talking (a line of waiting girls, a passer-by) block the view
+  // too: a framing that clears both buildings and people is taken first, else the first one clear of buildings.
+  function peopleBlock(ax, ay, az, pts) {
+    for (const e of ents.values()) {
+      if (e.hidden || !e.root.visible || e.id === 'me') continue;
+      const px = e.root.position.x, pz = e.root.position.z;
+      if (pts.some(q => Math.hypot(q[0] - px, q[1] - pz) < 0.35)) continue; // one of the two talking
+      const top = e.root.position.y + (e.top + e.body.position.y) * e.s;
+      for (const q of pts) {
+        const hy = groundY(q[0], q[1]) + 1.0, dx = q[0] - ax, dz = q[1] - az, dd = dx * dx + dz * dz; // the line to a talker's face
+        if (dd < 1e-6) continue;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / dd));
+        if (t > 0.93) continue; // standing behind the talker, not in front
+        const qx = ax + dx * t - px, qz = az + dz * t - pz;
+        if (qx * qx + qz * qz < 0.36 * 0.36 && ay + (hy - ay) * t < top) return true;
+      }
+    }
+    return false;
+  }
   const SHOTS = [[0, CEL], [-0.3, CEL], [0.3, CEL], [0, 0.8], [-0.3, 0.8], [0.3, 0.8], [-0.6, 0.8], [0.6, 0.8], [0, 0.98], [-0.3, 0.98], [0.3, 0.98], [-0.95, 0.8], [0.95, 0.8], [-1.3, 0.8], [1.3, 0.8]];
   function clearShot(x, z, prev) {
     const me = ents.get('me'), none = { daz: 0, el: CEL };
-    if (!fades.length || !me) return none;
+    if (!me) return none;
     const pts = [[me.x, me.z], [2 * x - me.x, 2 * z - me.z]]; // the talk point is the middle of the heroine and the speaker
     for (const f of fades) if (!f.boxes && f.box && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) return none; // inside a house: no angle helps
     const dist = baseDist() * zoom * 0.74, ty = groundY(x, z) + 0.35 + camLift;
     const gx = pts[1][0] - pts[0][0], gz = pts[1][1] - pts[0][1], gap = Math.hypot(gx, gz);
+    let fallback = null;
     for (const [d, el] of prev ? [[prev.daz, prev.el], ...SHOTS] : SHOTS) {
       const a = want.az + d, ce = Math.cos(el), tx = x + Math.sin(a) * 0.6, tz = z + Math.cos(a) * 0.6;
       if (d && gap > 0.6 && Math.abs(gx * Math.cos(a) - gz * Math.sin(a)) < Math.min(0.55, gap * 0.8)) continue; // the two would hide each other
-      if (!blockedFrom(tx + Math.sin(a) * ce * dist, ty + Math.sin(el) * dist, tz + Math.cos(a) * ce * dist, pts)) return { daz: d, el };
+      const cx = tx + Math.sin(a) * ce * dist, cy = ty + Math.sin(el) * dist, cz = tz + Math.cos(a) * ce * dist;
+      if (blockedFrom(cx, cy, cz, pts)) continue;
+      // the framing already held in this conversation stays even if someone walks in front: no jump between lines
+      if ((prev && d === prev.daz && el === prev.el) || !peopleBlock(cx, cy, cz, pts)) return { daz: d, el };
+      if (!fallback) fallback = { daz: d, el };
     }
-    return none;
+    return fallback || none;
   }
 
   function slotPos(side, k, n) {
@@ -4532,7 +4556,13 @@ void main() {
     // 人物在屏幕上的位置（腰部），给提示箭头和测试用
     screen(id) { const e = get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); const r = cv.getBoundingClientRect(); return { x: r.left + scr.x, y: r.top + scr.y, vis: scr.vis }; },
     // for tests: where a person's name tag is anchored and how far it has been moved, plus the hall boards it avoids
-    tagInfo(id) { const e = get(id); return e ? { sx: e.sx, sy: e.sy, lift: e.lift, dx: e.tagDx, plaques: plaqueRects.slice() } : null; },
+    ids: () => [...ents.keys()], // for tests: everyone on the map now
+    tagInfo(id) {
+      const e = get(id);
+      if (!e) return null;
+      _pq.set(e.root.position.x, e.root.position.y, e.root.position.z); project(_pq, _ps); // the feet, for the figure's height on screen
+      return { sx: e.sx, sy: e.sy, fx: _ps.x, fy: _ps.y, sd: e.sd, vis: !!e.svis && !e.hidden && e.root.visible, op: e.tagA, lift: e.lift, dx: e.tagDx, plaques: plaqueRects.slice() };
+    },
     face(id, x, z) { const e = get(id); if (e) { e.want = Math.atan2(x - e.x, z - e.z); e.peekUntil = 0; } },
     // A conversation under the fixed camera: turn to the partner but cheat out toward the lens, as actors do on a stage,
     // so whoever stands nearer the camera shows a three-quarter face or a profile instead of the back of the head.

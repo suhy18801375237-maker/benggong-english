@@ -60,6 +60,7 @@ const BEATS = [
       { s: 'herald', e: 'calm', zh: '宣——江南{SUR}氏秀女，上前应选——' },
       { go: 'step' },
       { look: 'throne', el: 0.3, az: 0.3, k: 1.18 }, // over her shoulder at the foot of the steps, the three seats looking down at her
+      { npc: 'ai', hide: true }, // Ai slips away behind the camera, so Xiao Tao's run-up at the end has a clear foreground
       { s: 'emp', e: 'calm', zh: '你就是{SUR}氏？朕不考你琴棋书画，只考洋文。会就答，不会便说不会。' },
       { placement: true },
       { if: 'placed>=3', then: [{ s: 'emp', e: 'happy', en: L('Very good!', 'Very good indeed.', 'Remarkable. Truly remarkable.'), zh: '好！宫里竟藏着这样的人才。' }],
@@ -69,8 +70,9 @@ const BEATS = [
       { s: 'dow', e: 'stern', zh: '会几句洋话，不算本事。宫里的路长着呢。' },
       { npc: 'dow', hide: true },
       { s: 'qh', e: 'calm', zh: '起来吧。往后在宫里，好好学洋文，也好好做人。' },
-      { s: 'tao', e: 'happy', zh: '小主封了{RANK}！往后宫里人见了，都得称一声「{ME}」——咱们回储秀宫！' },
       { look: null },
+      { walk: 'tao', to: ['step', 1.0, 0.8], greet: 1 }, // she cannot keep still: she runs up from the line of girls
+      { s: 'tao', e: 'happy', zh: '小主封了{RANK}！往后宫里人见了，都得称一声「{ME}」——咱们回储秀宫！' },
       { map: 'hougong', at: 'chuxiu', face: 0 },
       { nar: '储秀宫的门匾在暮色里泛着金光。从今天起，这里就是你在宫里的第一个家。' },
       { end: true },

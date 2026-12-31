@@ -187,7 +187,9 @@ const BEATS_A = [
     setup: [{ npc: 'eunuch#1', at: ['bridge_n', 0.2, -0.8], face: 0.2 }, { npc: 'eunuch#2', at: ['bridge_n', -0.8, -0.6], face: -0.2 }, { npc: 'eunuch#3', at: ['bridge_n', 1.0, -1.2], face: 0.4 }],
     run: [
       { stop: true },
-      { look: 'bridge_n' },
+      { go: [-0.45, 3.65] },
+      // from the east, across the water: the heroine and Tang on the last span of the bridge, the eunuchs barring its end
+      { look: [-0.6, 2.9], el: 0.45, az: 1.2, k: 1.15 },
       { s: 'eunuch#1', e: 'smug', en: L('Stop! The bridge is closed.', 'Sorry, my lady. The bridge is closed for [[repairs|修缮]].', 'Terribly sorry, my lady — the bridge is closed for repairs. [[Orders from above|上头的吩咐]].'), zh: L('站住！桥封了。', '对不住，小主。桥在修，过不去。', '实在对不住，小主——桥在修缮。上头的吩咐。') },
       { s: 'tang', e: 'angry', zh: '修桥？昨儿还好好的。皇后娘娘的宴就要开了，误了时辰，罪名算谁的？' },
       { me: true, e: 'stern', en: L('Please move. The Empress is waiting for us.', 'Please let us pass. Her Majesty is expecting us.', "Step aside, if you please. Her Majesty is expecting us, and I'd hate to tell her who kept us."), zh: L('请让开。皇后娘娘在等我们。', '请让我们过去。皇后娘娘在等着。', '劳驾让一让。皇后娘娘在等我们——我可不想告诉她，是谁拦了路。') },
@@ -242,9 +244,14 @@ const BEATS_B = [
     id: 'clock', goal: '夫人有礼物要献给皇后', map: 'yingtai', npc: 'ash',
     setup: TEA_SETUP,
     run: [
+      { go: 'me_tea' },
+      { npc: 'tang', at: ['me_tea', -1.25, -0.1], face: -2.58 },
+      // the whole table at once, out to the terrace's east end, where the Lady's man comes in with the gift
+      { look: [-0.35, -3.8], el: 0.45, az: 0.1, k: 1.45 },
       { s: 'ash', e: 'happy', en: L('I have a gift for Her Majesty!', "I've brought a small gift for Her Majesty.", "I've taken the liberty of bringing Her Majesty a small gift."), zh: L('我给皇后娘娘带了一件礼物！', '我给皇后娘娘带了一件小礼物。', '我冒昧给皇后娘娘带了一件小礼物。') },
-      { npc: 'sailor', at: ['terrace', 4.0, 1.6], face: -1.6 },
-      { walk: 'sailor', to: ['tea', 2.4, 1.0] },
+      { npc: 'sailor', at: [3.1, -4.5], face: -1.57 },
+      { walk: 'sailor', to: [2.3, -4.5] },
+      { turn: 'sailor', to: 'seat_qh' }, // beside the Lady's chair, presenting the clock to the Empress
       { s: 'ash', e: 'happy', en: L('It is a clock from London. It plays music!', "It's a clock from London. Every hour, a little bird comes out and sings.", 'A clock from London — on the hour, a little bird [[emerges|出来]] and sings. I do hope Her Majesty will think of us whenever she hears it.'), zh: L('这是一座伦敦来的钟。它会奏乐！', '这是伦敦来的钟。每到整点，就有一只小鸟出来唱歌。', '一座伦敦的钟——每逢整点，便有一只小鸟出来唱歌。但愿娘娘每回听见，都能想起我们。') },
       { sfx: 'gong' },
       { nar: '月台上一片死寂。送钟——送终。' },
@@ -252,6 +259,7 @@ const BEATS_B = [
       { cg: 'ev_ch2' },
       { s: 'qh', e: 'stern', zh: '……' },
       { s: 'ash', e: 'worried', en: L('What is wrong? Did I do something bad?', "What's the matter? Have I done something wrong?", 'Goodness — have I committed some dreadful [[blunder|失礼]]?'), zh: L('怎么了？我做错什么了吗？', '怎么了？我是不是做错了什么？', '天哪——我是不是犯了什么大忌？') },
+      { walk: 'tang', to: ['me_tea', -0.65, -0.05] }, // she edges up beside the heroine to take her hand
       { s: 'tang', e: 'worried', zh: '（攥紧了你的手）妹妹，快想想法子……' },
       { choice: '两头都得说话。先对皇后，怎么圆这个场？', flag: 'clockway',
         opts: [{ zh: '借吉利话：钟者晨昏报时，祝娘娘福寿绵长', k: 'bless' }, { zh: '请皇后回赠一枚铜钱，变「送」为「买」', k: 'coin' }, { zh: '直说忌讳，请夫人把钟收回去', k: 'refuse' }],
@@ -283,6 +291,7 @@ const BEATS_B = [
             then: [{ aff: { ash: -1 } }, { s: 'ash', e: 'sad', en: L('Oh… I am so sorry.', "Oh… I'm terribly sorry. I had no idea.", 'Oh dear… I had no idea. How [[mortifying|难为情]].'), zh: L('哦……真对不起。', '哦……实在抱歉，我一点也不知道。', '哎呀……我全然不知。真是难为情。') }],
             else: [{ s: 'ash', e: 'worried', en: L('I… I do not understand.', "I'm sorry — I don't quite understand.", "Forgive me, I'm afraid I don't quite follow."), zh: L('我……我不明白。', '抱歉——我不太明白。', '恕我愚钝，我没太听懂。') }] },
           { s: 'qh', e: 'stern', zh: '罢了。抬下去吧。' },
+          { walk: 'sailor', to: [3.1, -4.5] }, { npc: 'sailor', hide: true },
           { nar: '钟被抬了下去。整场茶会，皇后再没往那边看一眼。' },
         ] },
       { if: 'feng2=mercy', then: [{ s: 'feng', e: 'worried', zh: '{ADDR}……（他声音发紧）秦公公传了话：西边方亭里，四译馆要和您「比译」。下官……不能不去。' }] },
@@ -295,7 +304,9 @@ const BEATS_B = [
     id: 'biyi', goal: '去西边方亭，和四译馆比译', map: 'yingtai', npc: 'feng', nav: 'pavilion',
     setup: [{ npc: 'feng', at: 'desk', face: 0 }, { npc: 'student#1', at: ['pavilion', -1.6, 1.6], face: 1.57 }, { npc: 'student#2', at: ['pavilion', 1.6, 1.6], face: -1.57 }, { npc: 'qin', at: ['pavilion', 3.4, 2.2], face: -1.0 }, { npc: 'sailor', hide: true }],
     run: [
-      { go: ['pavilion', 0, 1.8] }, { look: 'pavilion' },
+      { go: ['pavilion', 0, 1.8] },
+      // the contest table square on and high enough to see Feng over the pavilion's sign board: a student at either side
+      { look: ['pavilion', 0, 0.3], el: 0.64, az: 0, k: 1.25 },
       { s: 'feng', e: 'smug', en: L('{{Kindly}} sit down, my lady. Let us begin.', '{{Kindly}} take a seat, my lady. We shall see whose translation holds up.', "{{Kindly}} be seated, my lady. Let's see whose rendering survives the afternoon."), zh: L('劳驾坐下，{ADDR}。咱们开始吧。', '劳驾入座，{ADDR}。看看谁的译文站得住。', '劳驾入座，{ADDR}。看看今日这一下午，谁的译文挺得过去。') },
       { me: true, e: 'calm', zh: '（又是 kindly。艾嬷嬷说得不错——这人连下战书，都是客客气气的。）' },
       { s: 'tang', e: 'happy', zh: '妹妹，我替你研墨。他们三个，咱们两个——够了！' },
@@ -306,7 +317,9 @@ const BEATS_B = [
       { if: 'feng2=mercy',
         then: [{ s: 'feng', e: 'worried', zh: '……下官输得心服。（低声）{ADDR}，四译馆的水深。今日这一场，不是下官的本意。' }],
         else: [{ s: 'feng', e: 'angry', zh: '哼。今日之事，下官记下了。' }] },
-      { nar: '亭外柳荫下，秦公公眯着眼看完了这一场，转身走了。' },
+      { look: ['pavilion', 2.6, 1.6], el: 0.36, az: 1.15, k: 0.85 }, // over Qin's shoulder from outside: he has watched it all
+      { nar: '亭外的小路上，秦公公眯着眼看完了这一场，转身走了。' },
+      { walk: 'qin', to: ['pavilion', 6.4, 3.4] },
       { npc: 'student#1', hide: true }, { npc: 'student#2', hide: true }, { npc: 'qin', hide: true },
       { give: { silver: 40 } },
     ],
@@ -344,14 +357,21 @@ const BEATS_B = [
     id: 'brooch', goal: '去东岸芦苇丛，追回夫人的胸针', map: 'yingtai', when: 'walk2=yes', zone: ['reeds', 2.4], nav: 'reeds',
     setup: [{ npc: 'eunuch#4', at: ['reeds', -0.3, -0.5], face: 2.4 }, { npc: 'ash', at: ['stoneboat', -1.6, 1.4], face: -1.0 }, { npc: 'lily', at: ['stoneboat', -2.4, 2.2], face: -0.6 }],
     run: [
-      { stop: true }, { look: 'reeds' },
+      { stop: true },
+      { go: ['reeds', -2.0, -0.8] }, { turn: 'me', to: ['reeds', -0.3, -0.5] },
+      // from the lake's south-west: the heroine and Tang on the shore path, the eunuch at the reeds' edge with his back to them
+      { look: ['reeds', -1.2, -0.5], el: 0.45, az: -0.3, k: 1.0 },
       { nar: '芦苇丛里，一个灰袍小太监正把什么亮晶晶的东西往袖子里塞。' },
       { me: true, e: 'stern', en: L('Stop! What is in your sleeve?', 'Stop right there! What have you got in your sleeve?', "Not so fast. Would you care to show me what's up your sleeve?"), zh: L('站住！袖子里是什么？', '站住！你袖子里藏着什么？', '慢着。劳驾把袖子里的东西亮出来瞧瞧？') },
+      { turn: 'eunuch#4', to: ['reeds', -2.0, -0.8] }, // caught, he spins round
       { s: 'eunuch#4', e: 'worried', zh: '没、没什么！秦公公说了，洋婆子的东西丢在宫里，丢的是{ME}的脸——哎哟，说漏嘴了！' },
       { s: 'tang', e: 'angry', zh: '又是秦公公！妹妹，拿下他！' },
       { battle: 'reeds' },
       { npc: 'eunuch#4', hide: true },
-      { npc: 'ash', at: ['reeds', -2.2, 0.2], face: 1.2 }, { npc: 'lily', at: ['reeds', -1.6, 1.0], face: 1.4 },
+      { npc: 'ash', at: ['reeds', -3.3, -1.7], face: 0.98 }, { npc: 'lily', at: ['reeds', -3.7, -0.6], face: 1.35 },
+      { turn: 'me', to: ['reeds', -3.3, -1.7] },
+      // over the heroine's shoulder: the Lady and Lily, who followed her along the shore
+      { look: ['reeds', -2.8, -1.0], el: 0.42, az: 0.4, k: 1.0 },
       { me: true, e: 'happy', en: L('Here is your brooch, my lady.', 'I believe this is yours, Lady Ashworth.', 'I believe this belongs to you, Lady Ashworth — none the worse for its little adventure.'), zh: L('夫人，您的胸针。', '艾希沃思夫人，这是您的吧。', '艾希沃思夫人，这该是您的——兜了一圈，倒也毫发无损。') },
       { s: 'ash', e: 'happy', en: L("Thank you! It was my mother's.", "Thank you so much! It was my mother's — I'd have been heartbroken.", "You've no idea what this means to me. It was my mother's; I'd never have forgiven myself."), zh: L('谢谢你！这是我母亲留下的。', '太谢谢你了！这是我母亲的遗物——丢了它，我会伤心死的。', '你不知道它对我有多重要。这是我母亲留下的；要是丢了，我一辈子都不会原谅自己。') },
       { aff: { ash: 1 } }, { set: { brooch2: 1 } },

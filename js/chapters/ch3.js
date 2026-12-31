@@ -137,7 +137,9 @@ const BEATS_A = [
     id: 'debate', goal: '去太医院，说服太医们', map: 'taiyi', npc: 'he', nav: 'taiyi',
     setup: [SICK, { npc: 'he', at: ['doc_desk', 0, 0.4], face: 0 }, { npc: 'official#1', at: ['taiyi', -1.2, 0.2], face: 0.8 }, { npc: 'official#2', at: ['taiyi', 2.0, 0.4], face: -0.8 }, { npc: 'tao', at: ['taiyi', -3.0, 1.0], face: 0.6 }],
     run: [
-      { look: 'doc_desk' },
+      // the heroine steps up to He's desk, a little to the left so he stays in view between the two officials
+      { go: ['doc_desk', -0.75, 2.05] }, { turn: 'me', to: ['doc_desk', 0, 0.4] },
+      { look: ['doc_desk', -0.1, 1.05], el: 0.46, az: 0.05, k: 1.2 },
       { s: 'official#1', e: 'angry', zh: '以夷药治宫眷？出了人命，谁担待得起！' },
       { s: 'official#2', e: 'stern', zh: '听说那药苦得要命，还能叫人耳聋——这不是毒是什么？' },
       { s: 'he', e: 'worried', zh: '{ADDR}，何某行医三十年，从没用过洋药。院里这几位同僚，更是一百个不答应。' },
@@ -147,11 +149,12 @@ const BEATS_A = [
       { s: 'official#1', e: 'worried', zh: '……「耳鸣即停」「一日不过三包」，倒比咱们的方子还讲分寸。' },
       { s: 'he', e: 'calm', zh: '罢了。何某联名上奏：准用洋药，由何某监看，{ME}照说明书分药。' },
       { aff: { he: 1 } },
-      { npc: 'gong', at: ['taiyi', 0.6, 3.6], face: 3.0 },
+      { npc: 'gong', at: [9.6, 0.2], face: 3.0 }, { walk: 'gong', to: [9.1, -1.7] }, { turn: 'gong', to: ['doc_desk', 0, 0.4] }, // the messenger walks in, in front of them all
       { s: 'gong', e: 'calm', zh: '皇后娘娘口谕：准。药匣今夜仍封在御药房，明早辰时，由何太医与{ME}一同启封。' },
       { npc: 'gong', hide: true }, { npc: 'official#1', hide: true }, { npc: 'official#2', hide: true },
       { night: true },
       { nar: '那一夜，夹道上的灯笼灭得很早。东边拐角处，有个人影抱着什么，一闪就不见了。' },
+      { look: null }, { walk: 'tao', to: ['doc_desk', -1.6, 2.35], greet: 1 },
       { s: 'tao', e: 'worried', zh: '{ADDR}，奴婢描的那张说明，就揣在怀里。睡觉都不敢翻身。' },
     ],
   },
