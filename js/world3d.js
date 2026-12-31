@@ -397,9 +397,11 @@ float chHole() {
   for (int i = 0; i < ${HOLES}; i++) {
     vec4 h = uHole[i];
     if (h.z > 0.0 && gl_FragCoord.z < h.w) {
-      vec2 d = (gl_FragCoord.xy - h.xy) / h.z;
+      vec2 d = gl_FragCoord.xy - h.xy;
       d.y *= 0.82;
-      m = max(m, 1.0 - smoothstep(0.86, 1.0, length(d))); // clear window, only a thin stippled rim (a wide stipple band read as noise)
+      // clear window with a fixed few-pixel stippled edge: a rim that grows with the window (30+ px on phones) reads as noise
+      float rim = min(h.z * 0.14, 8.0);
+      m = max(m, 1.0 - smoothstep(h.z - rim, h.z, length(d)));
     }
   }
   return m;
@@ -485,10 +487,12 @@ float chHole() {
         if (p === me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
         break;
       }
-      const k0 = f.k;
-      f.k += ((hit ? f.min : 1) - f.k) * kk;
+      // ease toward the target and land on it exactly: a value stalled just above 0 keeps 1 pixel in 16 and reads as speckle
+      const k0 = f.k, goal = hit ? f.min : 1;
+      f.k += (goal - f.k) * kk;
+      if (Math.abs(f.k - goal) < 0.01) f.k = goal;
       if (f.k < 0.995) any = true;
-      if (Math.abs(f.k - k0) > 0.002 || (hit && f.k > f.min + 0.02)) for (const u of f.us) u.value = f.k;
+      if (f.k !== k0) for (const u of f.us) u.value = f.k;
     }
     if (!any) return;
     // 圆窗：最多 4 个人（主角、对话对象/镜头焦点、镜头附近最近的人）
