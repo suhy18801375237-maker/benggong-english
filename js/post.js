@@ -183,8 +183,9 @@ export function createPost(T, renderer, cfg = {}) {
   const rtAO2 = new T.WebGLRenderTarget(1, 1, color());
   const rtHalf = new T.WebGLRenderTarget(1, 1, color());
   const rtBlur = new T.WebGLRenderTarget(1, 1, color());
+  const rtBlur8 = new T.WebGLRenderTarget(1, 1, color()); // one more halving for depth of field on a big frame
   const blooms = [0, 1, 2, 3, 4].map(() => new T.WebGLRenderTarget(1, 1, color()));
-  const all = [rtScene, rtAO, rtAO2, rtHalf, rtBlur, ...blooms];
+  const all = [rtScene, rtAO, rtAO2, rtHalf, rtBlur, rtBlur8, ...blooms];
 
   const near = cfg.camera ? cfg.camera.near : 0.5, far = cfg.camera ? cfg.camera.far : 400;
   const cam2 = { value: new T.Vector2(near, far) };
@@ -220,6 +221,7 @@ export function createPost(T, renderer, cfg = {}) {
     const hw = Math.max(1, W >> 1), hh = Math.max(1, H >> 1);
     rtAO.setSize(hw, hh); rtAO2.setSize(hw, hh); rtHalf.setSize(hw, hh);
     rtBlur.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2));
+    rtBlur8.setSize(Math.max(1, W >> 3), Math.max(1, H >> 3));
     blooms.forEach((rt, i) => rt.setSize(Math.max(1, W >> (i + 2)), Math.max(1, H >> (i + 2))));
     finU.uRes.value.set(W, H);
     finU.uBlurTex.value.set(1 / Math.max(1, W >> 2), 1 / Math.max(1, H >> 2));
@@ -262,6 +264,12 @@ export function createPost(T, renderer, cfg = {}) {
       down.uniforms.tSrc.value = rtHalf.texture; down.uniforms.uTex.value.copy(texel(rtHalf));
       pass(down, rtBlur);
     }
+    // depth of field on a big frame (a desktop, a tablet): blur from one level lower, so the background goes as soft
+    // as it does on a phone (the blur's reach is a few pixels of its own texture, so it shrinks as the frame grows)
+    const deep = useBlur && P.dof && P.dof[0] > 0.01 && Math.min(W, H) >= 1000;
+    if (deep) { down.uniforms.tSrc.value = rtBlur.texture; down.uniforms.uTex.value.copy(texel(rtBlur)); pass(down, rtBlur8); }
+    finU.tBlur.value = deep ? rtBlur8.texture : rtBlur.texture;
+    finU.uBlurTex.value.copy(texel(deep ? rtBlur8 : rtBlur));
     if (useBloom) {
       downPre.uniforms.tSrc.value = rtHalf.texture; downPre.uniforms.uTex.value.copy(texel(rtHalf));
       downPre.uniforms.uThresh.value = P.thresh ?? 1.0;

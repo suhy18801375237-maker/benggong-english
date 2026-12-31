@@ -4417,6 +4417,8 @@ void main() {
     if (post && postOn()) {
       grade.time = now / 16;
       if (mode === 'battle') { grade.tilt = [0.4, 0.5, 0.32, 0.28]; grade.dof[0] = 0; }
+      // the title key art: the cast in focus and the hall behind them soft, like a photo of figurines on a desk
+      else if (shot) { grade.tilt = [0.3, 0.5, 0.34, 0.3]; grade.dof = [0.95, cam.dist, 1.3, 3.4]; }
       else if (lookAt && lookAt.close) { grade.tilt = [0.25, 0.5, 0.3, 0.28]; grade.dof = [0.85, cam.dist, 2.2, 2.6]; }
       else { grade.tilt = [0.55, 0.5, 0.3, 0.28]; grade.dof[0] = 0; }
       if (quality !== 'high') { Object.assign(gradeLite, grade); gradeLite.ao = 0; }
