@@ -1030,7 +1030,8 @@ async function titleCard(a, b) {
   closeDlg();
   if (AUTO.on) return;
   const art = /^(序章|第.章|终章)/.test(String(a)) && CG['ch_' + S.ch]; // 章节开场：封面插画慢慢推近
-  const el = h('div', { class: `k-chapter${art ? ' has-art' : ''}` }, art ? h('img', { class: 'k-chart', src: art.src, alt: '', decoding: 'async' }) : null, h('div', { class: 'k-ch-a' }, fmt(a)), b ? h('div', { class: 'k-ch-b' }, fmt(b)) : null);
+  // On tall phone screens the cover sits as a full-width band over a blurred copy of itself, so nobody in it gets cropped away.
+  const el = h('div', { class: `k-chapter${art ? ' has-art' : ''}` }, art ? [h('img', { class: 'k-chbg', src: art.src, alt: '', decoding: 'async', 'aria-hidden': 'true' }), h('img', { class: 'k-chart', src: art.src, alt: '', decoding: 'async' })] : null, h('div', { class: 'k-ch-a' }, fmt(a)), b ? h('div', { class: 'k-ch-b' }, fmt(b)) : null);
   app.append(el);
   sfx('gong');
   await Promise.race([sleep(skipOn ? 1000 : art ? 3600 : 2600), waitTap(el, 600)]);
@@ -1334,13 +1335,16 @@ async function edictStep() {
   closeDlg();
   const r0 = (S.place && S.place.rank0) || Number(S.flags.placed) || 1;
   if (AUTO.on) { await promote(r0, { first: true }); return; }
-  const praise = { 1: '虽未精通，却不虚饰，诚实可嘉', 2: '应对得体，略通洋文', 3: '对答如流，才识出众' }[r0] || '应对得体';
+  // Written the old way: no punctuation, a blank space marks each pause, one phrase pair per column.
+  const praise = { 1: ['虽未精通', '却不虚饰', '诚实可嘉'], 2: ['进退得体', '略通洋文', '可堪造就'], 3: ['对答如流', '才识出众', '深慰朕心'] }[r0] || ['进退得体', '略通洋文', '可堪造就'];
   sfx('gong');
   const el = h('div', { class: 'k-edict' }, h('div', { class: 'k-scroll' },
     h('div', { class: 'k-ed-h' }, '圣　旨'),
-    h('div', { class: 'k-ed-t' }, `奉天承运皇帝，诏曰：\n江南${S.sur}氏，殿选之日应对洋文，${praise}。\n着封为${RANK_N[r0]}，赐居储秀宫。\n钦此。`),
+    h('div', { class: 'k-ed-t' }, `奉天承运皇帝　诏曰\n江南${S.sur}氏　殿选之日\n应对洋文　${praise[0]}\n${praise[1]}　${praise[2]}\n着封为${RANK_N[r0]}　赐居储秀宫\n钦此`),
+    h('i', { class: 'k-ed-seal', 'aria-hidden': 'true' }, '皇帝之宝'),
     h('button', { class: 'k-btn gold', type: 'button' }, '接旨')));
   app.append(el);
+  setTimeout(() => { if (el.isConnected) sfx('hit'); }, 1500); // the seal lands
   await new Promise(res => el.querySelector('button').addEventListener('click', res));
   el.remove();
   await promote(r0, { first: true });
