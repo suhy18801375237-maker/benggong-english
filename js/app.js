@@ -13,7 +13,7 @@ import { createCAT, SELF, rankFor, CSE_DESC } from './placement.js';
 import { ITEMS, ITEM_IDS, DOMAINS, DOMAIN_ORDER, TIMING, pickItem, updateTheta, newProfileTheta, order } from './bank.js';
 import { newCard, review as srsReview, dueList } from './srs.js';
 import { portrait } from './art.js';
-import { hasPor, warmPor, porInfo } from './portraits.js';
+import { hasPor, warmPor, porInfo, porImg } from './portraits.js';
 import { livePor } from './livepor.js';
 import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
 import { CG } from './cg_data.js';
@@ -1888,6 +1888,30 @@ async function playEvents(B, ev, disp) {
 }
 // 招式飞出去的那枚书法印
 const SKILL_GLYPH = { quip: '言', grace: '礼', cite: '典', debate: '辩' };
+// Skill cut-in: when our side lands a skill, a vermilion band with gold edges sweeps across with the caster's half-length
+// portrait and the skill name. Shown for the first cast of a fight, every skill that costs 才气, and every quick answer;
+// skipped with reduced motion, in auto-play, and for anyone without an AI portrait.
+const cutSeen = new WeakSet();
+async function cutIn(B, e) {
+  const u = unitOf(B, e.u);
+  if (!u || u.side !== 'a' || reduceMotion() || AUTO.on) return;
+  const sk = SKILLS[e.skill];
+  if (!sk || !(e.crit || sk.mp > 0 || !cutSeen.has(B))) return;
+  const c = u.peer || u.id === 'me' ? null : CAST[u.id];
+  const who = c ? c.art : 'me', rank = c ? c.rank : u.rank ?? S.rank;
+  const pic = porImg(who, e.crit ? 'happy' : 'calm', { crop: true, rank });
+  if (!pic) return;
+  cutSeen.add(B);
+  const el = h('div', { class: `k-cut${e.crit ? ' crit' : ''}`, 'aria-hidden': 'true' },
+    h('div', { class: 'k-cut-in' },
+      h('div', { class: 'k-cut-band' }),
+      h('div', { class: 'k-cut-por', html: pic }),
+      h('div', { class: 'k-cut-tx' }, h('small', {}, u.name), h('b', {}, skName(B, e)), e.crit ? h('i', {}, '速答') : null)));
+  app.append(el);
+  sfx('whoosh');
+  await sleep(760);
+  setTimeout(() => el.remove(), 400);
+}
 async function animEv(B, e, disp) {
   const set = t => { const d = disp.get(t.id); if (!d) return; if (t.hp != null) d.hp = t.hp; if (t.mp != null) d.mp = t.mp; };
   const upd = () => { for (const u of B.units) { const d = disp.get(u.id); if (d) W.bars(u.id, d.hp, u.mhp, d.mp, u.mmp); } };
@@ -1897,6 +1921,7 @@ async function animEv(B, e, disp) {
   switch (e.k) {
     case 'cast': case 'atk': case 'dodge': {
       const col = e.k === 'cast' ? (DOMAINS[(ITEMS[e.id] || {}).d] || DOMAINS[SKILLS[e.skill].d[0]]).color : '#8e44ad';
+      if (e.k === 'cast') await cutIn(B, e);
       W.text(e.u, e.k === 'cast' ? `${skName(B, e)}${e.crit ? ' · 速答' : ''}` : e.n, e.crit ? 'skill crit' : 'skill');
       const glyph = e.k === 'cast' ? SKILL_GLYPH[e.skill] || '言' : '哼';
       const back = await W.dash(e.u, e.t[0] && e.t[0].id);
