@@ -4094,12 +4094,14 @@ void main() {
     // 镜头
     if (mode === 'world' && shot) {
       // slow handheld drift around the framing (a few degrees), none with reduced motion
-      const t = now / 1000, still = motionOff(), por = camera.aspect < 0.8;
+      // same breakpoints as the title layout in rpg.css: upright framing up to 11:10 (5:4 when narrower than 860 px)
+      const t = now / 1000, still = motionOff(), por = camera.aspect <= 1.1 || (camera.aspect <= 1.25 && cv.clientWidth < 860);
       want.tx = shot.tx + (por ? shot.ptx || 0 : 0); want.ty = shot.ty + (por ? shot.pty || 0 : 0); want.tz = shot.tz;
       want.dist = shot.dist * (por ? shot.pk || 1 : 1) * (still ? 1 : 1 + Math.sin(t * 0.07) * 0.025);
       want.el = shot.el; want.az = shot.az + (still ? 0 : Math.sin(t * 0.09) * (shot.sway ?? 0.08));
       // wide screens keep the menu on the left: slide the target so the subject sits lx of the frame width right of centre
-      if (shot.lx && camera.aspect >= 1.25 && cv.clientWidth >= 860) {
+      if (shot.lx && camera.aspect > 1.1 && cv.clientWidth >= 860) {
+        want.dist *= Math.max(1, 1.6 / camera.aspect); // a less wide screen: step back so the whole cast stays right of the menu
         const off = shot.lx * 2 * want.dist * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
         want.tx -= Math.cos(shot.az) * off; want.tz += Math.sin(shot.az) * off;
       }

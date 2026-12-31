@@ -750,11 +750,12 @@ body:has(.k-endc, .k-evcg) .k-hud { opacity: 0; pointer-events: none; transition
 .k-title.live .k-title-art { opacity: 0; pointer-events: none; }
 @keyframes kKen { from { transform: scale(1.08); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .k-title-art { animation: none; transition: none; } }
-/* Title key art: the 3D cast stands in front of the hall. Upright screens: logo and scroll on top, buttons at the bottom,
-   the cast in the open band between. Wide screens: the menu column sits on the left, the cast on the right. */
+/* Title key art: the 3D cast stands in front of the hall. Upright and squarish screens (up to 11:10, or 5:4 when narrower
+   than 860 px): logo and scroll on top, buttons at the bottom, the cast in the open band between. Wider screens: the menu
+   column sits on the left, the cast on the right. world3d.js frames the cast with the same breakpoints. */
 .k-title .k-load { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.1em; border-radius: 14px; }
 .k-title .k-load > span { white-space: nowrap; }
-@media (max-aspect-ratio: 4/5) {
+@media (max-aspect-ratio: 11/10), (max-aspect-ratio: 5/4) and (max-width: 859px) {
   .k-title { justify-content: flex-start; gap: 10px; padding: calc(30px + var(--safe-t)) 16px calc(92px + var(--safe-b));
     background: linear-gradient(180deg, rgba(28, 10, 6, 0.5), rgba(28, 10, 6, 0) 26%, rgba(28, 10, 6, 0) 56%, rgba(28, 10, 6, 0.5) 80%, rgba(28, 10, 6, 0.7)); }
   .k-title .k-tag { margin-bottom: auto; max-width: 340px; padding: 8px 14px; font-size: 13px; line-height: 1.7; }
@@ -765,12 +766,12 @@ body:has(.k-endc, .k-evcg) .k-hud { opacity: 0; pointer-events: none; transition
   .k-title .k-load { font-size: 12px; padding: 4px 14px; }
   .k-create { top: auto; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); max-height: calc(64dvh - var(--safe-b)); }
 }
-@media (max-aspect-ratio: 4/5) and (max-height: 700px) {
+@media (max-aspect-ratio: 11/10) and (max-height: 700px), (max-aspect-ratio: 5/4) and (max-width: 859px) and (max-height: 700px) {
   .k-title { padding-top: calc(16px + var(--safe-t)); gap: 8px; }
   .k-title .k-logo-zh { font-size: 50px; }
   .k-title .k-tag { font-size: 12px; line-height: 1.6; }
 }
-@media (min-aspect-ratio: 5/4) and (min-width: 860px) {
+@media (min-aspect-ratio: 111/100) and (min-width: 860px) {
   .k-create { left: max(5vw, 32px); transform: translateY(-50%); }
   .k-title { padding-right: 46vw;
     background: linear-gradient(90deg, rgba(28, 10, 6, 0.55), rgba(28, 10, 6, 0.28) 44%, rgba(28, 10, 6, 0) 62%), linear-gradient(180deg, rgba(28, 10, 6, 0) 70%, rgba(28, 10, 6, 0.5)); }
