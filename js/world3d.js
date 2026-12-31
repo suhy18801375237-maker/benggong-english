@@ -2045,9 +2045,9 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const crest = K.crest || 0, dow = crest === 'dow';
       HP(cylG(0.009, 0.009, 0.56, 8), at(0, 0.055, 0.03).multiply(xf(0, 0, 0, 0, 0, Math.PI / 2)), muted && !dow ? '#d8dde6' : C.gold, muted && !dow ? PBR.silver : PBR.gold, { ol: false });
       if (!crest) { // flowers left / centre / right: silk flowers below rank 4, gold flowers with pearl hearts at rank 4, then red ones (as in the portraits)
-        const big = muted ? '#3a5a8c' : kind === 'consort' ? '#b0407e' : ['#f08aa8', '#e0506e', '#d23c4f'][Math.max(0, Math.min(2, lvl - 4))];
+        const big = muted ? '#3a5a8c' : kind === 'consort' ? '#d23848' : ['#f08aa8', '#e0506e', '#d23c4f'][Math.max(0, Math.min(2, lvl - 4))]; // Consort Yi: crimson peonies, as in her portrait
         const gold4 = !muted && !K.fl3 && kind !== 'consort' && lvl === 4;
-        const fl3 = K.fl3 || (muted ? ['#4f9a86', big, '#4f9a86'] : lvl <= 3 && kind !== 'consort' ? ['#86b8ea', '#f2a7b8', '#f08aa8'] : gold4 ? ['#e6b84c', '#e6b84c', '#e6b84c'] : [big, big, '#ffffff']);
+        const fl3 = K.fl3 || (muted ? ['#4f9a86', big, '#4f9a86'] : lvl <= 3 && kind !== 'consort' ? ['#86b8ea', '#f2a7b8', '#f08aa8'] : gold4 ? ['#e6b84c', '#e6b84c', '#e6b84c'] : kind === 'consort' ? [big, big, big] : [big, big, '#ffffff']);
         const mid = gold4 ? '#f6f0e4' : C.gold;
         if (fl3[1]) flower(H, at(0, 0.13, 0.045).multiply(xf(0, 0, 0, -0.1)), 1.85 + 0.15 * Math.max(0, lvl - 4), fl3[1], mid, 6, 2);
         else { // head maid: a blue jewel and two gold beads instead of the centre flower

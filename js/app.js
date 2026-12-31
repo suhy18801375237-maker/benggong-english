@@ -1631,7 +1631,7 @@ function makeUnits(def, { weaken = 0 } = {}) {
     const c = castOf(m) || { n: m, kind: 'lady' };
     const p = MATE_PRO[String(m).split('#')[0]] || {};
     const lv = Math.max(3, S.lvl + 1), st = statsAt(lv);
-    units.push({ id: m, side: 'a', name: nameOf(m), kind: c.kind, col: c.col, rank: c.rank, model: modelFor(m), lv, ...st,
+    units.push({ id: m, side: 'a', name: nameOf(m), kind: c.kind, col: c.col, rank: c.rank, mods: c.mods || '', old: !!c.old, model: modelFor(m), lv, ...st,
       mhp: Math.round(st.mhp * (p.hp || 1)), atk: Math.round(st.atk * 0.85 * (p.atk || 1)), def: Math.round(st.def * (p.def || 1)), spd: Math.round(st.spd * (p.spd || 1)),
       ctl: 'ai', acc: 0.8, style: p.style, skn: p.skn });
   }
@@ -1647,7 +1647,7 @@ function makeUnits(def, { weaken = 0 } = {}) {
     if (role === 'boss' && weaken) st.mhp = Math.round(st.mhp * (1 - weaken));
     seq[k] = (seq[k] || 0) + 1;
     const nm = f.name || c.n || k;
-    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind: f.kind || c.kind || 'maid', col: f.col || c.col || '#888', rank: c.rank, cast: f.cast, model: f.kind ? null : modelFor(f.cast || ''), voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale: role === 'boss' ? 1.25 : f.scale || 1, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
+    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind: f.kind || c.kind || 'maid', col: f.col || c.col || '#888', rank: c.rank, mods: f.kind ? f.mods || '' : c.mods || '', old: !!c.old, cast: f.cast, model: f.kind ? null : modelFor(f.cast || ''), voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale: role === 'boss' ? 1.25 : f.scale || 1, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
   });
   return units;
 }
@@ -1714,7 +1714,7 @@ async function fight(id, team = null, opt = {}) {
     src = { get B() { return B; }, uid: 'me', act: a => bact(B, 'me', a), tick: () => btick(B) };
   }
   let B = src.B;
-  W.battleStart(B.units.map(u => ({ id: u.id, side: u.side, kind: u.kind, col: u.col, name: u.name, scale: u.scale || 1, rank: u.rank, model: u.model || null, isMe: u.id === src.uid })), { map: S.map });
+  W.battleStart(B.units.map(u => ({ id: u.id, side: u.side, kind: u.kind, col: u.col, name: u.name, scale: u.scale || 1, rank: u.rank, mods: u.mods || '', old: !!u.old, model: u.model || null, isMe: u.id === src.uid })), { map: S.map });
   const disp = new Map(B.units.map(u => [u.id, { hp: u.hp, mp: u.mp }]));
   const bars = () => { for (const u of src.B.units) { const d = disp.get(u.id) || u; W.bars(u.id, d.hp, u.mhp, d.mp, u.mmp); } };
   const sync = () => { for (const u of src.B.units) disp.set(u.id, { hp: u.hp, mp: u.mp }); bars(); };
@@ -2265,7 +2265,7 @@ function leaderIngest(peers) {
   if (changed) publish();
 }
 function packB(B) {
-  const units = B.units.map(u => ({ id: u.id, side: u.side, name: u.name, kind: u.kind, col: u.col, scale: u.scale || 1, lv: u.lv, hp: u.hp, mhp: u.mhp, mp: u.mp, mmp: u.mmp, ko: u.ko ? 1 : 0, cmd: u.cmd ? 1 : 0, peer: u.peer || '' }));
+  const units = B.units.map(u => ({ id: u.id, side: u.side, name: u.name, kind: u.kind, col: u.col, rank: u.rank, mods: u.mods || '', old: u.old ? 1 : 0, scale: u.scale || 1, lv: u.lv, hp: u.hp, mhp: u.mhp, mp: u.mp, mmp: u.mmp, ko: u.ko ? 1 : 0, cmd: u.cmd ? 1 : 0, peer: u.peer || '' }));
   let ev = B.ev;
   const o = { units, ev, evb: B.evb, phase: B.phase, round: B.round, over: B.over || '', flee: B.flee ? 1 : 0, review: 1 };
   if (new TextEncoder().encode(JSON.stringify(o)).length > 3600) { ev = ev.map(e => ({ ...e, line: undefined })); o.ev = ev; }
@@ -2282,7 +2282,7 @@ async function startTeamBattle() {
   def.foes.forEach((k, i) => {
     const f = COMMON.foes[k], c = castOf(f.cast);
     const st = foeStats(avgLv, f.role);
-    units.push({ id: `e${i}`, side: 'e', lv: avgLv, ...st, mhp: Math.round(st.mhp * 1.3), kind: c.kind, col: c.col, acts: f.acts, lines: T(f.lines), name: `${f.name}${'甲乙丙'[i]}` });
+    units.push({ id: `e${i}`, side: 'e', lv: avgLv, ...st, mhp: Math.round(st.mhp * 1.3), kind: c.kind, col: c.col, rank: c.rank, mods: c.mods || '', old: !!c.old, acts: f.acts, lines: T(f.lines), name: `${f.name}${'甲乙丙'[i]}` });
   });
   room.bid = Math.random().toString(36).slice(2, 8);
   room.B = createBattle({ units, seed: (Math.random() * 2 ** 31) | 0, review: true, flee: true, relax: S.set.relax, now: Date.now() });
