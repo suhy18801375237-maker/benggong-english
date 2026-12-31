@@ -1322,9 +1322,15 @@ function terrace(B, x0, z0, x1, z1, h, o = {}) {
     ? [[0, 0.13, 0.06, '#ddd6c8'], [0.13, 0.24, 0.025, '#e6e0d3'], [0.24, 0.66, -0.035, '#e2dbcd'], [0.66, 0.8, 0.025, '#e9e3d7'], [0.8, 1, 0.05, '#efe9de']]
     : [[0, 0.55, 0.02, '#e2dbcd'], [0.55, 1, 0.05, '#ece6da']];
   for (const [a, b, out, c] of layers) B.p('marble', K.BOX, c, cx, h * (a + b) / 2, cz, W + 2 * out, h * (b - a), D + 2 * out);
-  if (!low && h > 0.5) for (const sx of [x0, x1]) for (const sz of [z0, z1]) B.p('marble', K.BOX, '#e3dccf', sx + Math.sign(sx - cx) * 0.12, h * 0.85, sz + Math.sign(sz - cz) * 0.12, 0.14, 0.1, 0.14, 0, Math.PI / 4, 0);
+  // a tall terrace is a carved xumi base: big dragon-head spouts at the four corners (the small ones go under the rail posts below)
+  const carve = h > 0.5 && o.carve !== false;
+  if (carve) for (const sx of [x0, x1]) for (const sz of [z0, z1]) {
+    const nx = Math.sign(sx - cx), nz = Math.sign(sz - cz);
+    chiHead(B, sx + nx * 0.035, h * 0.9, sz + nz * 0.035, Math.atan2(nx, nz), Math.min(2.0, h * 2.4));
+  }
   const stairs = o.stairs || [];
   const edges = { s: [[x0, z1], [x1, z1]], n: [[x1, z0], [x0, z0]], e: [[x1, z1], [x1, z0]], w: [[x0, z0], [x0, z1]] };
+  const NRM = { s: [0, 1], n: [0, -1], e: [1, 0], w: [-1, 0] };
   for (const side of ['s', 'n', 'e', 'w']) {
     const [a, b] = edges[side];
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
@@ -1342,10 +1348,57 @@ function terrace(B, x0, z0, x1, z1, h, o = {}) {
       const p0 = [a[0] + dx * r0, a[1] + dz * r0], p1 = [a[0] + dx * r1, a[1] + dz * r1];
       if (o.walk !== false) B.seg(p0[0], p0[1], p1[0], p1[1], 0.1);
       if (o.rail !== false) railing(B, p0, p1, h, o.railH);
+      // the back (north) face sits behind the hall and is never seen
+      if (carve && side !== 'n') xumiDress(B, p0, p1, h, NRM[side]);
     }
   }
   if (o.walk !== false) B.raise(x0, z0, x1, z1, h);
   for (const s of stairs) stair(B, x0, z0, x1, z1, h, s);
+}
+// Dress one straight run of a tall terrace's face (local points p0 -> p1, outward normal n):
+// carved panels on the recessed waist (a flower knot with two ribbons on high quality) and a dragon-head spout
+// under every other rail post, skipping the run's two ends (a corner or the side slab of a stair).
+// The layer offsets match terrace(): waist 0.24h..0.66h set back 0.035, top rim 0.8h..h standing out 0.05.
+function xumiDress(B, p0, p1, h, n) {
+  const K = B.K, low = B.low, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+  if (L < 0.3) return;
+  const ry = Math.atan2(n[0], n[1]), dx = (p1[0] - p0[0]) / L, dz = (p1[1] - p0[1]) / L;
+  const np = Math.max(1, Math.round(L / 0.75)), pw = (L / np) * 0.8, ph = h * 0.29, yc = h * 0.45;
+  for (let i = 0; i < np; i++) {
+    const t = ((i + 0.5) * L) / np, px = p0[0] + dx * t, pz = p0[1] + dz * t;
+    B.at(px, 0, pz, ry, () => {
+      B.p('marble', K.BOX, '#d3cbbb', 0, yc, -0.03, pw, ph, 0.03);
+      if (low) return;
+      B.p('marble', K.SPH, '#efe9de', 0, yc, -0.016, Math.min(0.07, pw * 0.12), ph * 0.26, 0.022);
+      for (const s of [-1, 1]) {
+        B.p('marble', K.BOX, '#e8e1d4', s * pw * 0.2, yc - ph * 0.05, -0.016, pw * 0.26, ph * 0.1, 0.012, 0, 0, s * 0.16);
+        B.p('marble', K.SPH, '#e6dfd2', s * pw * 0.36, yc - ph * 0.2, -0.016, pw * 0.07, ph * 0.12, 0.01);
+      }
+    });
+  }
+  // the rail posts sit every L/nr along the run (railing() uses the same spacing); spouts go under every other one
+  const nr = Math.max(1, Math.round(L / (low ? 0.9 : 0.5))), step = low ? 1 : 2;
+  for (let i = step; i <= nr - step; i += step) {
+    const t = (L * i) / nr;
+    chiHead(B, p0[0] + dx * t + n[0] * 0.05, h * 0.9, p0[1] + dz * t + n[1] * 0.05, ry, Math.min(1.4, h * 1.6));
+  }
+}
+// Dragon-head spout (chishou) sticking out of a terrace rim: local +z points outward from (x, y, z).
+// A root block, the round head with brow bumps and swept-back horns, an open jaw with a dark spout hole.
+function chiHead(B, x, y, z, ry, s = 1) {
+  const K = B.K;
+  B.at(x, y, z, ry, () => {
+    B.p('marble', K.BOX, '#e4ddd0', 0, 0, 0.05 * s, 0.1 * s, 0.075 * s, 0.14 * s);
+    if (B.low) { B.p('marble', K.BOX, '#dbd3c5', 0, -0.012 * s, 0.17 * s, 0.07 * s, 0.055 * s, 0.12 * s, 0.25, 0, 0); return; }
+    B.p('marble', K.SPH, '#e9e2d6', 0, 0.006 * s, 0.15 * s, 0.058 * s, 0.048 * s, 0.07 * s);
+    B.p('marble', K.BOX, '#dfd7c9', 0, -0.01 * s, 0.225 * s, 0.054 * s, 0.034 * s, 0.09 * s, 0.32, 0, 0);
+    B.p('marble', K.BOX, '#d5cdbe', 0, -0.04 * s, 0.205 * s, 0.048 * s, 0.02 * s, 0.07 * s, -0.14, 0, 0);
+    B.p('matte', K.cyl(1, 1, 8), '#5f584e', 0, -0.026 * s, 0.268 * s, 0.013 * s, 0.012 * s, 0.013 * s, Math.PI / 2 - 0.3, 0, 0, { cs: false });
+    for (const sx of [-1, 1]) {
+      B.p('marble', K.BOX, '#efe9de', sx * 0.024 * s, 0.05 * s, 0.11 * s, 0.013 * s, 0.013 * s, 0.075 * s, -0.75, sx * 0.3, 0);
+      B.p('marble', K.SPH, '#d3cbbc', sx * 0.028 * s, 0.024 * s, 0.185 * s, 0.014 * s, 0.013 * s, 0.014 * s);
+    }
+  });
 }
 // head of a railing post: a collar, a tapered drum and (high quality) a small pearl on top
 function railHead(B, x, hh, z) {
@@ -4688,14 +4741,10 @@ function xumi(B, x0, z0, x1, z1, h, sides = 'swe', o = {}) {
 }
 // 螭首：台沿下一溜挑出的龙头排水口（局部：沿 p0→p1，外法线 nx/nz，台面高 y）
 function chiShou(B, p0, p1, y, nx, nz, sp = 1.0) {
-  if (B.low) return;
-  const K = B.K, L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.max(1, Math.round(L / sp)), ry = Math.atan2(nx, nz);
+  const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.max(1, Math.round(L / (B.low ? sp * 1.6 : sp))), ry = Math.atan2(nx, nz);
   for (let i = 0; i <= n; i++) {
     const t = i / n, x = p0[0] + (p1[0] - p0[0]) * t, z = p0[1] + (p1[1] - p0[1]) * t;
-    B.at(x, y - 0.075, z, ry, () => {
-      B.p('marble', K.BOX, '#e4ddd0', 0, 0, 0.1, 0.075, 0.06, 0.22, 0.12, 0, 0);
-      B.p('marble', K.BOX, '#d6cebf', 0, -0.022, 0.22, 0.06, 0.05, 0.07, 0.3, 0, 0);
-    });
+    chiHead(B, x + nx * 0.06, y - 0.075, z + nz * 0.06, ry, 0.9);
   }
 }
 // 简化栏杆（台侧、一台）：整条栏板 + 扶手，望柱按 sp 排；比 railing 省三角
