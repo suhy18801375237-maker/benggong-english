@@ -2121,7 +2121,7 @@ function worldMap() {
     }))), actions: [{ label: '收起' }] });
 }
 // 致谢（按《人工智能生成合成内容标识办法》注明 AI 生成的美术和配音）
-const CREDITS = '致谢：部分美术由 AI 生成（Z-Image-Turbo、BiRefNet 等开源模型）；英文配音由 AI 合成（Kokoro-82M，Apache-2.0）。字体 Ma Shan Zheng、Noto Serif SC、EB Garamond（SIL OFL 1.1）；3D 引擎 three.js（MIT）。人物与剧情均为原创。';
+const CREDITS = '致谢：部分美术由 AI 生成（Z-Image-Turbo、BiRefNet 等开源模型）；英文配音由 AI 合成（Kokoro-82M，Apache-2.0）。古筝和锣鼓的乐器录音来自 Versilian Community Sample Library（CC0）。字体 Ma Shan Zheng、Noto Serif SC、EB Garamond（SIL OFL 1.1）；3D 引擎 three.js（MIT）。人物与剧情均为原创。';
 // Segmented choice (replaces a native select): one pill per option, the chosen one in palace red
 function seg(opts, isOn, set, label) {
   return h('span', { class: 'k-pick', role: 'radiogroup', 'aria-label': label }, opts.map(([v, n]) => h('button', {

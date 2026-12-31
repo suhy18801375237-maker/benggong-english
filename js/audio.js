@@ -2,6 +2,7 @@
 // 跟读识别、音效、古筝风背景乐
 import { voiceKey, isDynamic } from './voicekey.js';
 import { VOICE_KEYS } from './voice_data.js';
+import { SAMPLES } from './samples_data.js';
 let tts = null;
 let dict = null;
 let ctx = null;
@@ -195,9 +196,57 @@ function ac() {
     ctx = new C();
   }
   if (ctx.state === 'suspended') ctx.resume();
+  loadSamples(ctx);
   return ctx;
 }
 export function unlockAudio() { ac(); unlockClip(); }
+
+// ---------- recorded instruments: Dan Tranh zither plucks and percussion from the CC0 Versilian Community
+// Sample Library, two small MP3 sprites (tools/audio/build_samples.py). Fetched once audio is unlocked; until
+// they are decoded, or if they never load, the synthesised voices below play instead.
+let SMP = null, smpTry = null;
+function prepSprite(buf, s) {
+  // find each clip's attack again in the decoded audio, so decoders that keep the MP3 encoder delay still line up
+  const d = buf.getChannelData(0), sr = buf.sampleRate;
+  const at = (off, len) => {
+    const a = Math.max(0, Math.floor((off - 0.04) * sr)), e = Math.min(d.length, Math.floor((off + Math.min(len, 0.3)) * sr));
+    let pk = 0, k = a;
+    for (let j = a; j < e; j++) pk = Math.max(pk, Math.abs(d[j]));
+    while (k < e && Math.abs(d[k]) < pk * 0.05) k++;
+    return Math.max(0, k / sr - s.pre);
+  };
+  const out = { buf };
+  if (s.notes) {
+    out.notes = s.notes.map(([off, len, hz]) => [at(off, len), len, hz]);
+    // each string plays the recorded note nearest in pitch (at most a semitone away inside B2..B5)
+    out.byStr = STR.map(f => out.notes.reduce((b, n) => (Math.abs(Math.log(f / n[2])) < Math.abs(Math.log(f / b[2])) ? n : b)));
+  }
+  if (s.hits) out.hits = Object.fromEntries(Object.entries(s.hits).map(([k, [off, len]]) => [k, [at(off, len), len]]));
+  return out;
+}
+function loadSamples(c) {
+  if (smpTry || !c || typeof fetch !== 'function') return smpTry;
+  smpTry = Promise.all(Object.entries(SAMPLES).map(async ([k, s]) => {
+    const r = await fetch(s.src);
+    if (!r.ok) throw new Error(s.src + ' ' + r.status);
+    const ab = await r.arrayBuffer();
+    const buf = await new Promise((res, rej) => c.decodeAudioData(ab, res, rej));
+    return [k, prepSprite(buf, s)];
+  })).then(list => { SMP = Object.fromEntries(list); return SMP; }, e => { console.warn('recorded instruments did not load; synthesised voices stay', e); return null; });
+  return smpTry;
+}
+// one recorded hit from the percussion sprite: gain v, optional fade-out after dur seconds
+function hit(c, out, key, t, v, dur = 0) {
+  const P = SMP && SMP.perc, h = P && P.hits[key];
+  if (!h) return false;
+  const s = c.createBufferSource(), g = c.createGain();
+  s.buffer = P.buf;
+  g.gain.setValueAtTime(v, t);
+  if (dur && dur < h[1]) g.gain.setTargetAtTime(0, t + dur, 0.06);
+  s.connect(g).connect(out);
+  s.start(t, h[0], h[1]);
+  return true;
+}
 
 function env(g, t0, a, peak, dec) {
   g.gain.setValueAtTime(0.0001, t0);
@@ -239,6 +288,7 @@ function noise(t0, dur, peak, freq = 1200, q = 0.8) {
   src.start(t0);
 }
 function gongAt(t, k = 1) {
+  if (hit(ctx, ctx.destination, k >= 0.8 ? 'gong' : 'gongs', t, 0.5 * k)) return;
   [55, 110, 165.5, 232].forEach((f, i) => osc('sine', f, t, 0.01, [0.22, 0.14, 0.07, 0.04][i] * k, 3.2 - i * 0.5));
   noise(t, 0.4, 0.06 * k, 400, 0.5);
 }
@@ -421,8 +471,43 @@ function ksBuf(c, i, vr = 0) {
   return e;
 }
 // 古筝一拨。o.bend 按滑（弹下一根弦再按上来），o.fall 回滑（按着弹、松手落回），o.vib 揉弦，o.cut 提前止音
+// recorded pluck once the samples are in: the note nearest the string, retuned with playbackRate (which also
+// carries the bends, falls and vibrato); strings below B2 use the B2 recording slowed down
+const Z_GAIN = 0.55;
 function zheng(c, out, i, t, v, o = {}) {
   i = Math.max(0, Math.min(STR.length - 1, i));
+  const Z = SMP && SMP.zheng;
+  if (!Z) { zhengKS(c, out, i, t, v, o); return; }
+  const si = o.bend && i > 0 ? i - 1 : i, n = Z.byStr[si], u = STR[si] / n[2];
+  const s = c.createBufferSource(), r = s.playbackRate, g = c.createGain();
+  s.buffer = Z.buf;
+  if (si !== i) {
+    r.setValueAtTime(u, t);
+    r.setValueAtTime(u, t + 0.05);
+    r.exponentialRampToValueAtTime(u * STR[i] / STR[si], t + 0.2);
+  } else if (o.fall && i < STR.length - 1) {
+    const k = u * STR[i + 1] / STR[i];
+    r.setValueAtTime(k, t);
+    r.setValueAtTime(k, t + 0.07);
+    r.exponentialRampToValueAtTime(u, t + 0.22);
+  } else r.setValueAtTime(u, t);
+  g.gain.setValueAtTime(v * Z_GAIN, t);
+  if (o.cut) g.gain.setTargetAtTime(0, t + o.cut, 0.025);
+  s.connect(g).connect(out);
+  if (o.vib) {
+    const l = c.createOscillator(), lg = c.createGain();
+    l.frequency.value = 5 + Math.random();
+    lg.gain.setValueAtTime(0, t);
+    lg.gain.setValueAtTime(0, t + 0.2);
+    lg.gain.linearRampToValueAtTime(o.vib * u, t + 0.55);
+    l.connect(lg).connect(r);
+    l.start(t);
+    l.stop(t + n[1] / Math.min(u, 1) + 0.1);
+  }
+  s.start(t, n[0], n[1]);
+  if (o.cut) s.stop(t + o.cut + 0.2);
+}
+function zhengKS(c, out, i, t, v, o = {}) {
   const s = c.createBufferSource(), r = s.playbackRate, g = c.createGain();
   const si = o.bend && i > 0 ? i - 1 : i, kb = ksBuf(c, si, o.vr || 0), u = kb.tune;
   if (si !== i) {
@@ -506,7 +591,15 @@ function xiao(c, out, i, t, dur, v) {
   env2(c, lp, t, 0.01, 0, 0.12, v * 0.22, 'bandpass', f * 3, 2); // 吹口的气声
   env2(c, lp, t, a, Math.max(0, dur - a), rel, v * 0.05, 'bandpass', f * 2.2, 1.2);
 }
+// recorded drum: mallet tom hits by loudness (the two loudest alternate), a soft bass-drum boom under accents
+let tomRR = 0;
 function drum(c, out, t, v) { // 堂鼓
+  if (SMP && SMP.perc) {
+    const k = v >= 0.3 ? ((tomRR ^= 1) ? 'tom3' : 'tom4') : v >= 0.22 ? 'tom2' : 'tom1';
+    hit(c, out, k, t, v * 1.15);
+    if (v >= 0.36) hit(c, out, 'bd1', t, v * 0.5);
+    return;
+  }
   const o = c.createOscillator(), g = c.createGain();
   o.frequency.setValueAtTime(170, t);
   o.frequency.exponentialRampToValueAtTime(64, t + 0.13);
@@ -519,6 +612,7 @@ function drum(c, out, t, v) { // 堂鼓
   env2(c, out, t, 0.002, 0, 0.05, v * 0.3, 'lowpass', 1600, 0.7);
 }
 function block(c, out, t, v) { // 梆子
+  if (hit(c, out, v > 0.1 ? 'blk1' : 'blk2', t, v * 1.6)) return;
   const o = c.createOscillator(), g = c.createGain();
   o.type = 'triangle';
   o.frequency.value = 1180;
@@ -531,6 +625,7 @@ function block(c, out, t, v) { // 梆子
   env2(c, out, t, 0.001, 0, 0.02, v * 0.4, 'bandpass', 2600, 3);
 }
 function cymbal(c, out, t, v, dur = 1.2) { // 钹
+  if (hit(c, out, dur >= 1 ? 'cym' : 'cyms', t, v * 1.4, dur * 1.6)) return;
   env2(c, out, t, 0.003, 0, dur, v, 'highpass', 5200, 0.7);
   env2(c, out, t, 0.003, 0, dur * 0.6, v * 0.6, 'bandpass', 8200, 2.5);
 }
@@ -733,7 +828,14 @@ function bgmEngine(c, dest, mood0) {
     intro = true;
     prevEnd = MOODS[m].cons[0];
   }
-  return { master, duck, comp, pump, setMood, get mood() { return cur.m; }, get queued() { return q.length; }, timer: 0 };
+  // (re)start the clock now: anything composed for a moment that has already passed is dropped
+  function restart() {
+    if (nextT >= c.currentTime + 0.3) return;
+    q = [];
+    nextT = c.currentTime + 0.8;
+    intro = true;
+  }
+  return { master, duck, comp, pump, setMood, restart, get mood() { return cur.m; }, get queued() { return q.length; }, timer: 0 };
 }
 
 let bgm = null, bgmMood = 'day';
@@ -753,12 +855,20 @@ export function setBgmMood(m) {
 export function startBgm() {
   if (!getS().bgm || bgm) return;
   if (!ac()) return;
-  const e = bgm = bgmEngine(ctx, ctx.destination, bgmMood), t = ctx.currentTime;
-  e.master.gain.setValueAtTime(0.0001, t);
-  e.master.gain.exponentialRampToValueAtTime(BGM_VOL, t + 1.8);
+  const e = bgm = bgmEngine(ctx, ctx.destination, bgmMood);
+  e.master.gain.value = 0.0001;
   duckFor('speech', ducks.speech);
   const tick = () => { if (bgm !== e) return; e.pump(ctx.currentTime + 0.7); e.timer = setTimeout(tick, 120); };
-  tick();
+  const go = () => {
+    if (bgm !== e) return;
+    const t = ctx.currentTime;
+    e.restart();
+    e.master.gain.setValueAtTime(0.0001, t);
+    e.master.gain.exponentialRampToValueAtTime(BGM_VOL, t + 1.8);
+    tick();
+  };
+  // the first tap also starts fetching the recorded zither: give it up to 1.5 s so the opening glissando is not synthesised
+  if (SMP || !smpTry) go(); else Promise.race([smpTry, new Promise(r => setTimeout(r, 1500))]).then(go);
 }
 export function stopBgm() {
   const e = bgm;
@@ -770,16 +880,20 @@ export function stopBgm() {
   g.setTargetAtTime(0, t, 0.15);
   setTimeout(() => { try { e.comp.disconnect(); } catch (err) { /* 已断开 */ } }, 1200);
 }
-export const bgmState = () => ({ on: !!bgm, mood: bgm ? bgm.mood : bgmMood, queued: bgm ? bgm.queued : 0, ctx: ctx ? ctx.state : 'none', duck: bgm ? +bgm.duck.gain.value.toFixed(3) : null });
+export const bgmState = () => ({ on: !!bgm, mood: bgm ? bgm.mood : bgmMood, queued: bgm ? bgm.queued : 0, ctx: ctx ? ctx.state : 'none', duck: bgm ? +bgm.duck.gain.value.toFixed(3) : null, samples: SMP ? 'on' : smpTry ? 'loading' : 'off' });
 // 离线渲染一段背景乐（自检用）：返回峰值、响度和每秒响度
-export async function renderBgm(mood = 'day', secs = 10, switchTo = null, at = 5) {
+// opt.synth renders with the synthesised voices only; opt.keep also returns the rendered AudioBuffer
+export async function renderBgm(mood = 'day', secs = 10, switchTo = null, at = 5, opt = {}) {
   const C = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const sr = 44100, c = new C(2, Math.floor(sr * secs), sr);
+  if (!opt.synth) await loadSamples(ctx || c);
+  const run = f => { const k = SMP; if (opt.synth) SMP = null; try { f(); } finally { SMP = k; } };
   const e = bgmEngine(c, c.destination, mood);
   e.master.gain.value = BGM_VOL;
-  if (switchTo) c.suspend(at).then(() => { e.setMood(switchTo); e.pump(secs); c.resume(); });
-  e.pump(switchTo ? at : secs);
+  if (switchTo) c.suspend(at).then(() => { run(() => { e.setMood(switchTo); e.pump(secs); }); c.resume(); });
+  run(() => e.pump(switchTo ? at : secs));
   const buf = await c.startRendering();
+  if (opt.keep) window.__bgmBuf = buf;
   const d = buf.getChannelData(0), d2 = buf.getChannelData(1);
   let pk = 0, ss = 0, bad = 0;
   const per = [];

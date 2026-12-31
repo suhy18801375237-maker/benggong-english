@@ -5,6 +5,11 @@ export const CG = {
   "w": 1344,
   "h": 768
  },
+ "ch_ch2": {
+  "src": "assets/cg/ch_ch2.webp",
+  "w": 1344,
+  "h": 768
+ },
  "ch_pro": {
   "src": "assets/cg/ch_pro.webp",
   "w": 1344,
