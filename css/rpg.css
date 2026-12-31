@@ -533,6 +533,17 @@ body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; 
 .k-gal small { display: block; font: italic 13px var(--f-en); color: #8a5a2a; }
 .k-gal p { margin: 6px 0 0; font-size: 13px; color: var(--ink2); }
 .k-gal > div.lock { background: repeating-linear-gradient(135deg, #e8dfcf 0 8px, #e2d8c6 8px 16px); border-color: #b9ab98; }
+/* Gallery: an unlocked ending opens its picture full screen */
+.k-gal > div.can { cursor: zoom-in; transition: transform 0.15s, box-shadow 0.15s; }
+.k-gal > div.can:hover, .k-gal > div.can:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(80, 40, 10, 0.25); outline: none; }
+.k-cgview { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: calc(16px + var(--safe-t, 0px)) 12px calc(16px + var(--safe-b, 0px)); background: rgba(14, 6, 4, 0.94); cursor: zoom-out; animation: kEndFade 0.25s ease-out both; outline: none; }
+.k-cgview.out { opacity: 0; transition: opacity 0.25s; }
+.k-cgview img { max-width: min(100%, 1344px); max-height: calc(100% - 96px); object-fit: contain; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6); animation: end-art 0.6s ease-out both; }
+.k-cgcap { text-align: center; }
+.k-cgcap b { display: block; font: 30px var(--f-brush); color: #fff3d6; letter-spacing: 0.08em; }
+.k-cgcap small { display: block; font: italic 15px var(--f-en); color: #e9c98a; }
+.k-cghint { font-size: 12px; color: rgba(251, 230, 180, 0.55); }
+@media (prefers-reduced-motion: reduce) { .k-cgview, .k-cgview img { animation: none; } }
 .k-galart { display: block; width: calc(100% + 24px); margin: -12px -12px 8px; aspect-ratio: 7 / 4; object-fit: cover; border-radius: 9px 9px 0 0; border-bottom: 1.5px solid #c99a4a; }
 /* 结局插画：金边画框，慢慢显影 */
 .k-endart { position: relative; width: min(760px, 100%); margin: 4px auto 6px; padding: 5px; border-radius: 12px; background: linear-gradient(135deg, #f6dc94, #b07a2a 45%, #f3d58a); box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45); flex: none; }

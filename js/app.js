@@ -1681,6 +1681,20 @@ const ENDING_LOCK = {
   quiet: '线索：不争，也是一种答案。',
   cold: '线索：慈宁问对那一夜，若没有一个人肯替你作证……',
 };
+// An unlocked ending's picture, full screen; any tap or key closes it.
+function viewCg(art, title, en) {
+  const v = h('div', { class: 'k-cgview', role: 'dialog', 'aria-label': title, tabindex: '-1' },
+    h('img', { src: art.src, alt: title, decoding: 'async' }),
+    h('div', { class: 'k-cgcap' }, h('b', {}, title), en ? h('small', {}, en) : null),
+    h('span', { class: 'k-cghint' }, '点一下返回'));
+  const close = () => { removeEventListener('keydown', key, true); v.classList.add('out'); setTimeout(() => v.remove(), 250); };
+  const key = e => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); close(); } };
+  v.addEventListener('click', close);
+  addEventListener('keydown', key, true);
+  app.append(v);
+  sfx('page');
+  v.focus();
+}
 function galleryView() {
   const g = gallery();
   modal({ title: `结局图鉴 ${g.length}/${ENDINGS.length}`, cls: 'wide', body: h('div', { class: 'k-gal' }, ENDINGS.map(({ id }) => {
@@ -1690,7 +1704,9 @@ function galleryView() {
     const pic = h('span', { class: `k-galpic${art ? '' : ' ph'}` },
       art ? h('img', { src: art.src, alt: '', loading: 'lazy', decoding: 'async' }) : h('em', {}, got ? title.slice(0, 1) : '？'),
       got ? null : h('i', { class: 'k-wlock', html: LOCK_SVG }));
-    return h('div', { class: got ? '' : 'lock' }, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', got ? {} : { class: 'k-clue-lock' }, got ? ENDING_HINT[id] : ENDING_LOCK[id] || '多走几条路，会遇见的。'));
+    const en = (def && def.en) || '', open = got && art ? () => viewCg(art, title, en) : null;
+    const attrs = open ? { class: 'can', role: 'button', tabindex: '0', 'aria-label': `查看「${title}」插画`, onclick: open, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } : { class: got ? '' : 'lock' };
+    return h('div', attrs, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', got ? {} : { class: 'k-clue-lock' }, got ? ENDING_HINT[id] : ENDING_LOCK[id] || '多走几条路，会遇见的。'));
   })), actions: [{ label: '收起', kind: 'primary' }] });
 }
 // 终局大考（通关后可选，CSE 9）
