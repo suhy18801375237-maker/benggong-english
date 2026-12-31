@@ -1432,7 +1432,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     man: { ew: 0.186, eh: 0.312, ey: 0.45, bh: 1.12, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#1a0f0c', '#4a2e22', '#8a6044'], lash: '#1c1414', lw: 1.05, flick: 0.12, brow: '#221714', bw: 3.2, barch: 0.14, bfill: 1, hatch: 0, blush: 0.26, mouth: '#8a4a42' },
     emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 3.35, barch: 0.14, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' },
     lord: { ew: 0.18, eh: 0.285, ey: 0.45, bh: 1.1, irx: 0.78, lid: 0.32, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 1.05, flick: 0, brow: '#1e1614', bw: 3.35, barch: 0.1, bfill: 1, hatch: 0, stern: 1, blush: 0.14, mouth: '#7e4440' },
-    doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#8e8e96', bw: 2.9, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
+    doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#7e7e88', bw: 3.7, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
     oldman: { ew: 0.15, eh: 0.205, lid: 0.3, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.85, flick: 0, brow: '#b4aea4', bw: 2.9, barch: 0.14, bfill: 1, hatch: 0, blush: 0.14, mouth: '#7a4440', lines: 1 },
     west_w: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
     west_m: { ew: 0.18, eh: 0.3, ey: 0.45, bh: 1.15, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 1, flick: 0.1, brow: '#8a7a68', bw: 2.85, barch: 0.16, bfill: 1, hatch: 0, blush: 0.24, mouth: '#9a5048' },
@@ -2175,10 +2175,22 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
     } else if (head === 'scholar') { // 太医黑方巾：下沿一圈厚边，上面略收的高筒、前半圈几道竖褶，平顶；正前一颗松石
       const hm = xf(0, TOP - 0.135, -0.012, -0.08);
-      HP(latheG([[0.236, 0], [0.252, 0.03], [0.254, 0.072], [0.242, 0.098], [0.216, 0.108], [0.212, 0.2], [0.202, 0.3], [0.182, 0.33], [0.001, 0.336]], 32, 12), hm, '#2b2b31', PBR.cotton, { olc: '#09090d' });
-      for (let k = -3; k <= 3; k++) { const a = k * 0.36; HP(cylG(0.0065, 0.0065, 0.19, 5), hm.clone().multiply(xf(Math.sin(a) * 0.209, 0.215, Math.cos(a) * 0.209, -0.05 * Math.cos(a), 0, 0.05 * Math.sin(a))), '#3a3a42', PBR.cotton, { ol: false }); }
+      // soft felt pleats pressed into the crown itself (18 folds that fade out toward the centre of the top),
+      // instead of thin rods that caught the light as white lines
+      const crown = cached('scholarCrown', () => {
+        const g = latheG([[0.236, 0], [0.252, 0.03], [0.254, 0.072], [0.242, 0.098], [0.216, 0.108], [0.212, 0.2], [0.202, 0.3], [0.182, 0.33], [0.001, 0.336]], 72, 16).clone(), p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+          if (y < 0.112 || r < 0.01) continue;
+          const w = Math.min(1, (y - 0.112) / 0.03) * Math.min(1, r / 0.13), k = 1 - (0.015 * w * (1 - Math.abs(Math.sin(Math.atan2(x, z) * 9)))) / r;
+          p.setX(i, x * k); p.setZ(i, z * k);
+        }
+        g.computeVertexNormals();
+        return g;
+      });
+      HP(crown, hm, '#44444c', PBR.cotton, { olc: '#0c0c10' });
       HP(sphG(12, 10), hm.clone().multiply(xf(0, 0.062, 0.252, 0, 0, 0, 0.042, 0.042, 0.022)), '#3fb6c8', PBR.jewel, { ol: false });
-      HP(torG(0.046, 0.007, 5, 18), hm.clone().multiply(xf(0, 0.062, 0.25)), '#2b2b31', PBR.cotton, { ol: false });
+      HP(torG(0.046, 0.007, 5, 18), hm.clone().multiply(xf(0, 0.062, 0.25)), '#44444c', PBR.cotton, { ol: false });
     } else if (head === 'liang') { // 侍卫红缨凉帽
       const hm = xf(0, TOP - 0.1, 0, -0.08);
       const straw = lin('#e2cd96'), strawD = lin('#c4ab70');
@@ -2256,9 +2268,18 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     }
     const beard = old ? '#f3f1ec' : K.beard;
     if (beard) {
-      // 山羊胡：下巴往下收成尖（扁管子），两撇八字胡往下垂
-      HP(taperG([[0, 0, 0], [0, -0.09, -0.012], [0, -0.17, -0.04], [0, -0.23, -0.075]], 0.058, 0.008, 12, 10), xf(0, hc - 0.175, 0.205, 0, 0, 0, 1, 1, 0.5), beard, [0.85, 0, 0.6, 0.05], { tas: [hc - 0.15, 0.25], olc: mixHex(beard, '#000000', 0.5) });
-      for (const sd of [-1, 1]) HP(sphG(10, 8), xf(sd * 0.042, hc - 0.122, 0.213, 0, 0, sd * 0.62, 0.05, 0.012, 0.015), beard, [0.85, 0, 0.6, 0.05], { ol: false });
+      // sculpted goatee (as in the portraits): five tapered locks from just under the mouth (texture mouth sits at
+      // about hc - 0.109) that hang down in front of the chest and meet in one point, the middle one longest and a
+      // shade lighter; their outlines draw the grooves between them. A thick moustache starts under the nose
+      // and droops past both mouth corners into the outer locks, leaving the mouth itself clear.
+      const bol = mixHex(beard, '#000000', 0.5), bhi = mixHex(beard, '#ffffff', 0.18), blo = mixHex(beard, '#000000', 0.1), bp = [0.85, 0, 0.6, 0.05], bt = { tas: [hc - 0.15, 0.25], olc: bol };
+      const o = y => hc + y;
+      HP(taperG([[0, o(-0.128), 0.208], [0, o(-0.18), 0.205], [0, o(-0.24), 0.212], [0, o(-0.3), 0.222]], 0.03, 0.006, 12, 10), null, bhi, bp, bt);
+      for (const sd of [-1, 1]) {
+        HP(taperG([[sd * 0.03, o(-0.124), 0.205], [sd * 0.034, o(-0.17), 0.198], [sd * 0.022, o(-0.225), 0.204], [sd * 0.008, o(-0.275), 0.214]], 0.026, 0.006, 12, 8), null, beard, bp, bt);
+        HP(taperG([[sd * 0.056, o(-0.118), 0.195], [sd * 0.06, o(-0.155), 0.183], [sd * 0.044, o(-0.2), 0.19], [sd * 0.022, o(-0.24), 0.2]], 0.022, 0.006, 10, 8), null, blo, bp, bt);
+        HP(taperG([[sd * 0.004, o(-0.094), 0.226], [sd * 0.04, o(-0.1), 0.218], [sd * 0.062, o(-0.125), 0.206], [sd * 0.07, o(-0.16), 0.18]], 0.017, 0.008, 10, 8), null, beard, bp, { olc: bol });
+      }
     }
     if (K.male && kind !== 'west_man' && !old && face === 'man') { /* 年轻男子不加胡须 */ }
     const faceStyle = old ? 'oldman' : face;
