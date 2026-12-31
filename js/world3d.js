@@ -3238,10 +3238,13 @@ void main() {
   let camLift = 0; // 测试页看头饰特写：镜头注视点抬高多少
   let hadMe = false, savedView = null;
   let bshot = null, bhome = false; // a battle shot over the command view: { tx, ty, tz, az, el, dist } (battleCam); bhome: cut back to it
+  let insets = null; // the screen's safe-area insets in px { t, b }, measured once a battle (battleTy)
   let mode = 'world', lookAt = null, zoom = 1;
   let shot = null, shotSnap = false; // title key art: a fixed cinematic framing that overrides the follow camera
   const fov = () => (camera.aspect < 1 ? 52 : 40);
-  const baseDist = () => (mode === 'battle' ? (camera.aspect < 0.8 ? 15.2 : 10.8) : (camera.aspect < 0.8 ? 13.5 : 11));
+  // battle: far enough back that both sides fit the screen's width (a narrow phone needs 15.2; a tablet held upright
+  // fits them at the desktop distance, where a fixed 15.2 left the fighters small)
+  const baseDist = () => (mode === 'battle' ? Math.min(15.2, Math.max(10.8, 7.02 / camera.aspect)) : (camera.aspect < 0.8 ? 13.5 : 11));
   // The map is a diorama on the cloud sea. While following someone, slide the camera target so the ground under the bottom
   // edge of the frame (it fills a phone held upright) stays on the slab; never slide so far that the player drops toward
   // the bottom of the screen (MAXS: how far the target may move toward the camera's side of the player).
@@ -3331,6 +3334,39 @@ void main() {
     const c = side === 'a' ? [d[0] * 2.3 + r[0] * 0.7, d[2] * 2.3 + r[2] * 0.7] : [-d[0] * 2.1 - r[0] * 0.7, -d[2] * 2.1 - r[2] * 0.7];
     const off = (k - (n - 1) / 2) * 1.6;
     return [c[0] + r[0] * off, c[1] + r[2] * off];
+  }
+  // Height of the battle overview. The command panel and the question card cover the bottom of the screen (a narrow
+  // screen stacks the four answers, so its card is taller), so the view looks just low enough that our side's feet stand
+  // clear of the card, and never so low that the far side's name tags run under the round banner at the top; where both
+  // cannot fit, the far side's tags win and our side's feet go behind the card. A window with room to spare keeps the old
+  // height (0.3).
+  function battleTy(w) {
+    const H = renderer.domElement.clientHeight || innerHeight, wide = (renderer.domElement.clientWidth || innerWidth) > 560;
+    if (!insets) {
+      const p = document.createElement('div');
+      p.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none';
+      document.body.append(p);
+      const cs = getComputedStyle(p);
+      insets = { t: parseFloat(cs.height) || 0, b: parseFloat(cs.paddingBottom) || 0 };
+      p.remove();
+    }
+    const card = (wide ? 270 : 375) + 18 + insets.b, top = 50 + insets.t; // a card with a two-line question, its gap, a margin
+    const t = Math.tan(camera.fov * Math.PI / 360), se = Math.sin(w.el), ce = Math.cos(w.el), sa = Math.sin(w.az), ca = Math.cos(w.az);
+    const cx = w.tx + sa * ce * w.dist, cy = se * w.dist, cz = w.tz + ca * ce * w.dist; // the camera, with the target at height 0
+    // the target height that puts the point (x, y, z) at sy px from the top of the screen; a higher target moves it down
+    const at = (x, y, z, sy) => {
+      const Y = 1 - 2 * sy / H, dx = x - cx, dy = y - cy, dz = z - cz;
+      const up = -sa * se * dx + ce * dy - ca * se * dz, fwd = -sa * ce * dx - se * dy - ca * ce * dz;
+      return (up - Y * t * fwd) / (ce + Y * t * se);
+    };
+    let feet = Infinity, tags = -Infinity;
+    for (const e of bents.values()) {
+      const [x, z] = e.home || [e.root.position.x, e.root.position.z];
+      if (e.side === 'a') feet = Math.min(feet, at(x, 0, z, H - card));
+      else tags = Math.max(tags, at(x, ((e.top || 1.5) + 0.05) * (e.s || 1), z, top + (e.tagH || 35) + 6));
+    }
+    if (!isFinite(feet)) return 0.3;
+    return Math.max(tags, Math.min(0.3, feet));
   }
 
   // ---------- 输入 ----------
@@ -4316,7 +4352,8 @@ void main() {
       if (bshot.snap) { bshot.snap = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; } // a cut, not a swing
     } else {
       const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
-      want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
+      want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
+      want.ty = battleTy(want); // our side stands above the bottom panel (it used to hide them up to their heads on a phone)
       if (bhome) { bhome = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; }
     }
     const kk = 1 - Math.exp(-dt * 5);
@@ -4674,7 +4711,7 @@ void main() {
     // ---- 对决 ----
     battleStart(units, bo = {}) {
       if (mode !== 'battle') savedView = { el: want.el, az: want.az };
-      bshot = null; bhome = false;
+      bshot = null; bhome = false; insets = null;
       for (const e of bents.values()) killEnt(e);
       bents.clear();
       const bySide = { a: units.filter(u => u.side === 'a'), e: units.filter(u => u.side === 'e') };
