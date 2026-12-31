@@ -699,6 +699,7 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
   .k-title .k-btn.ghost { height: 44px; padding: 0 8px; font-size: 15px; letter-spacing: 0.08em; --cut: 11px; }
   .k-title .k-btn.ghost::before { --c: 10px; }
   .k-title .k-load { font-size: 12px; padding: 4px 14px; }
+  .k-create { top: auto; bottom: calc(10px + var(--safe-b)); transform: translateX(-50%); max-height: calc(64dvh - var(--safe-b)); }
 }
 @media (max-aspect-ratio: 4/5) and (max-height: 700px) {
   .k-title { padding-top: calc(16px + var(--safe-t)); gap: 8px; }
@@ -706,6 +707,7 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
   .k-title .k-tag { font-size: 12px; line-height: 1.6; }
 }
 @media (min-aspect-ratio: 5/4) and (min-width: 860px) {
+  .k-create { left: max(5vw, 32px); transform: translateY(-50%); }
   .k-title { padding-right: 46vw;
     background: linear-gradient(90deg, rgba(28, 10, 6, 0.55), rgba(28, 10, 6, 0.28) 44%, rgba(28, 10, 6, 0) 62%), linear-gradient(180deg, rgba(28, 10, 6, 0) 70%, rgba(28, 10, 6, 0.5)); }
 }

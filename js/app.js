@@ -211,21 +211,36 @@ async function backdrop() {
   if (hud) return;
   const id = 'xuanxiu';
   try { if (W.loadMap && W.mapId !== id) await W.loadMap(id, { at: spotXZ(id, MAPS[id].start), night: false }); } catch (e) { console.warn(e); }
-  if (!hud && W.mapId === id) kvScene(true);
+  if (!hud && W.mapId === id) kvScene(true, $('.k-create') ? 'create' : 'title');
 }
 // Title key art: the heroine (her own rank and robe once she has a save) with Xiaotao and Lily in front of the hall,
-// held by a fixed camera with a slow drift; one of them stirs now and then. kvScene(false) clears it (travel does).
+// held by a fixed camera with a slow drift; one of them stirs now and then. While the 入宫册 is open the camera moves in
+// on her alone (the two step aside) and her name tag follows the surname picked. kvScene(false) clears it (travel does).
 const KV = ['kv_me', 'kv_tao', 'kv_lily'];
+const KV_SHOT = {
+  title: { tx: 0, ty: 0.8, tz: -0.6, dist: 5.3, el: 0.2, az: 0, sway: 0.06, pk: 1.23, pty: -0.2, lx: 0.17 },
+  create: { tx: 0, ty: 0.78, tz: -0.35, dist: 3.4, el: 0.12, az: 0, sway: 0.05, pk: 1.3, pty: -0.92, lx: 0.2 },
+};
 let kvT = 0;
-function kvScene(on) {
+function kvMe(name = '') {
+  const r = S.made ? S.rank : 0;
+  W.spawn('kv_me', { kind: 'lady', col: RANK_ROBE[r], name, rank: r, model: modelFor('me', r), x: 0, z: -0.35, face: 0 });
+}
+function kvScene(on, mode = 'title') {
   clearInterval(kvT); kvT = 0;
   if (!W || !W.shot) return;
   if (!on) { if (W.has('kv_me')) { for (const id of KV) W.remove(id); W.shot(null); } return; }
-  const r = S.made ? S.rank : 1, c = CAST;
-  W.spawn('kv_me', { kind: 'lady', col: RANK_ROBE[r], name: '', rank: r, model: modelFor('me', r), x: 0, z: -0.35, face: 0 });
+  const c = CAST, cold = !W.has('kv_me');
+  if (mode === 'create') {
+    kvMe(`${S.sur || '沈'}姑娘`);
+    if (W.has('kv_tao')) { W.go('kv_tao', -3.9, 0.2); W.go('kv_lily', 3.9, 0.4); } // step out of the close-up on any screen shape
+    W.shot(KV_SHOT.create, cold);
+    return;
+  }
+  kvMe('');
   W.spawn('kv_tao', { kind: c.tao.kind, col: c.tao.col, mods: c.tao.mods || '', model: modelFor('tao'), name: '', x: -1.05, z: -0.85, face: 0.3 });
   W.spawn('kv_lily', { kind: c.lily.kind, col: c.lily.col, mods: c.lily.mods || '', model: modelFor('lily'), name: '', x: 0.95, z: -0.15, face: -0.4 });
-  W.shot({ tx: 0, ty: 0.8, tz: -0.6, dist: 5.3, el: 0.2, az: 0, sway: 0.06, pk: 1.23, pty: -0.2, lx: 0.17 }, true);
+  W.shot(KV_SHOT.title, true);
   let n = 0;
   kvT = setInterval(() => {
     if (!W.has('kv_me') || document.hidden || S.set.calm) return;
@@ -285,7 +300,11 @@ function create() {
   const sel = (group, val) => group.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(val)));
   const surs = h('div', { class: 'k-chips' }, SURNAMES.map(s => h('button', { 'data-v': s, onclick: () => { pick.sur = s; sel(surs, s); prev(); } }, s)));
   const name = h('div', { class: 'k-prev' });
-  const prev = () => { name.textContent = `进宫后，人称「${pick.sur}姑娘」`; };
+  let picks = 0;
+  const prev = () => {
+    name.textContent = `进宫后，人称「${pick.sur}姑娘」`;
+    if (W && W.has('kv_me')) { kvMe(`${pick.sur}姑娘`); if (picks++) W.gest('kv_me', picks % 2, 2200); }
+  };
   sel(surs, pick.sur); prev();
   const box = h('div', { class: 'k-create' },
     h('h2', {}, '入宫册'),
@@ -301,6 +320,8 @@ function create() {
     } }, '进宫'));
   $('.k-title') && $('.k-title').remove();
   app.append(box);
+  if (W && W.mapId === 'xuanxiu') kvScene(true, 'create');
+  prev();
 }
 async function enter(isNew) {
   unlockAudio();
