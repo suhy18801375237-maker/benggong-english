@@ -3614,6 +3614,7 @@ void main() {
   // Greeting in passing, per kind: [body pitch, knee dip, head nod]. Maids dip in a curtsy, eunuchs bow from the waist,
   // everyone else nods. Guards are left out: a patrol does not stop for anyone.
   const GREET = { maid: [0.07, 0.045, 0.3], eunuch: [0.2, 0.012, 0.22], lady: [0.02, 0, 0.18], other: [0.03, 0, 0.24] };
+  const SMILERS = new Set(['maid', 'lady', 'elder', 'west_girl', 'west_lady']); // kinds that sometimes smile when they notice the player
   function faceFrame(e, now) {
     let eyes = 0, mouth = 0;
     if (e.blinkEnd) { if (now > e.blinkEnd) e.blinkEnd = 0; else eyes = 1; }
@@ -3776,9 +3777,33 @@ void main() {
         if (opts.onSound && mode === 'world') opts.onSound('step', 1, 0, (e.K.shoe === 'pot' ? 1 : 0) + (season === 'winter' || mapId === 'lenggong' ? 2 : 0) + (stp & 1 ? 4 : 0));
       }
     }
+    // NPCs standing about notice the player close by: the head turns to follow her (with a blink as it turns, and sometimes
+    // a smile), looks away after a few seconds if she lingers, and leaves staged conversations, the title shot and fights alone
+    let lkOn = false;
+    if (e.id !== 'me' && !e.inBattle && !talking && !shot && !still && !e.moving && !e.anim && !e.ko && mode === 'world' && e.kind !== 'ghost' && e.kind !== 'dummy') {
+      const pl = ents.get('me');
+      if (pl && !pl.hidden) {
+        const dx = pl.x - e.x, dz = pl.z - e.z;
+        let rel = Math.atan2(dx, dz) - (e.face + e.peek);
+        rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+        lkOn = dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(rel) < 2.0 && now > (e.lookCool || 0);
+        if (lkOn) {
+          e.lookRel = Math.max(-1.05, Math.min(1.05, rel));
+          e.peekUntil = 0;
+          if (!e.lookT0) {
+            e.lookT0 = now;
+            if (!e.blinkEnd) e.blinkEnd = now + 130;
+            if (SMILERS.has(e.kind) && Math.random() < 0.45) e.eyeOver = { v: 2, until: now + 900 };
+          } else if (now - e.lookT0 > 4000 + e.seed * 300 && !pl.moving) { e.lookCool = now + 2500 + Math.random() * 2500; e.lookT0 = 0; lkOn = false; }
+        }
+      }
+    }
+    if (!lkOn) e.lookT0 = 0;
+    e.lookK = (e.lookK || 0) + ((lkOn ? 1 : 0) - (e.lookK || 0)) * Math.min(1, dt * 5);
     // 头：呼吸、说话点头、表情（歪头、低头、摇头）
     let hx = br * 0.014 + bw * GB[2], hy = e.anim || e.ko || e.kind === 'ghost' ? 0 : -b.rotation.y * 0.75, hz = 0;
     if (now < e.talkUntil && !still) { const k = (now - e.talkT0) / 1000; hx += 0.03 + Math.sin(k * 9) * 0.045; hz += Math.sin(k * 4.3) * 0.03; }
+    if (e.lookK > 0.002) hy += (e.lookRel || 0) * e.lookK;
     const em = e.emo && now < e.emo.until ? EMO[e.emo.icon] : null;
     if (em && !still) {
       const k = Math.min(1, (now - e.emo.t0) / 220) * Math.min(1, (e.emo.until - now) / 300);
