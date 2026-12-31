@@ -3217,12 +3217,17 @@ function mumStand(B, x, z, ry = 0, L = 2.2) {
   B.bloom(x, z - 0.3, L / 2, 0.6);
 }
 // A swept heap of fallen leaves: a low mound in mixed autumn colours with loose leaves on top
-function leafPile(B, x, z, s = 1) {
-  const K = B.K, T = B.T, r = rng(Math.round(x * 17 + z * 5) + 9), C = ['#d9a83a', '#c9802a', '#e0b84a', '#a8642a'];
-  B.p('leaf', K.ICO1, '#c08a34', x, 0.03 * s, z, 0.34 * s, 0.1 * s, 0.27 * s, 0, r() * 6, 0, { w: 0.05 });
+// C: leaf colours (the first tints the mound); strays: loose leaves blown round the heap
+function leafPile(B, x, z, s = 1, C = ['#d9a83a', '#c9802a', '#e0b84a', '#a8642a'], strays = 0) {
+  const K = B.K, T = B.T, r = rng(Math.round(x * 17 + z * 5) + 9);
+  for (let i = 0; i < 4; i++) {
+    const a = i * 1.9 + r(), d = i ? (0.13 + r() * 0.07) * s : 0, h = (i ? 0.1 + r() * 0.04 : 0.16) * s;
+    B.p('leaf', K.ICO1, vary(T, C[i % C.length], r, 0.06), x + Math.cos(a) * d, h * 0.3, z + Math.sin(a) * d * 0.8, (i ? 0.2 : 0.29) * s, h, (i ? 0.17 : 0.24) * s, 0, r() * 6, 0, { w: 0.05 });
+  }
+  for (let i = 0; i < (B.low ? strays >> 1 : strays); i++) { const a = r() * 6.28, d = (0.4 + r() * 0.55) * s; B.p('matte', K.BOX, C[i % C.length], x + Math.cos(a) * d, 0.006, z + Math.sin(a) * d * 0.8, 0.05, 0.004, 0.035, 0, r() * 6, 0, { ao: false }); }
   for (let i = 0; i < (B.low ? 4 : 10); i++) {
-    const a = r() * Math.PI * 2, d = r() * 0.24 * s;
-    B.p('leaf', K.ICO1, vary(T, C[i % C.length], r, 0.08), x + Math.cos(a) * d, (0.07 + r() * 0.03) * s, z + Math.sin(a) * d * 0.8, 0.09 * s, 0.03 * s, 0.07 * s, r() * 0.4, r() * 6, 0, { w: 0.1 });
+    const a = r() * Math.PI * 2, d = r() * 0.24; // loose leaves lying on the heap's surface
+    B.p('leaf', K.ICO1, vary(T, C[i % C.length], r, 0.08), x + Math.cos(a) * d * s, (0.05 + 0.15 * Math.sqrt(Math.max(0, 1 - (d / 0.29) ** 2))) * s, z + Math.sin(a) * d * 0.8 * s, 0.09 * s, 0.03 * s, 0.07 * s, r() * 0.4, r() * 6, 0, { w: 0.1 });
   }
 }
 // 水面
@@ -4169,6 +4174,75 @@ function buildYongshou(B) {
 }
 
 // ---------- 慈宁宫（太后，秋日）----------
+// ---- autumn chrysanthemums ----
+// one flower head: a cup of thin outer petals round a tight upright inner tuft and a small centre. (x, y, z): its base
+function mumHead(B, x, y, z, s, col, r) {
+  const T = B.T, K = B.K, no = B.low ? 7 : 12, ni = B.low ? 0 : 7, c2 = vary(T, col, r, 0.1);
+  const petal = (a, el, L, w, c, dy) => B.at(x, y + dy, z, a, () => B.p('leaf', K.BOX, c, 0, Math.sin(el) * L / 2, 0.012 * s + Math.cos(el) * L / 2, w, 0.006 * s, L, -el, 0, 0, { w: 0.3 }));
+  for (let i = 0; i < no; i++) petal((i / no) * Math.PI * 2 + r() * 0.3, 0.25 + r() * 0.25, (0.07 + r() * 0.016) * s, 0.02 * s, i % 2 ? col : c2, 0);
+  for (let i = 0; i < ni; i++) petal((i / ni) * Math.PI * 2 + 0.45, 0.9 + r() * 0.2, 0.048 * s, 0.018 * s, c2, 0.012 * s);
+  B.p('leaf', K.SPH, vary(T, col, r, 0.2), x, y + 0.03 * s, z, 0.024 * s, 0.02 * s, 0.024 * s, 0, 0, 0, { w: 0.3 });
+}
+// a potted chrysanthemum: glazed pot, a dome of dark lobed leaves on thin stems and three to five heads on top.
+// y: what the pot stands on
+function mumPot(B, x, y, z, s, cols, r) {
+  const T = B.T, K = B.K, glaze = r() < 0.5 ? '#2f5f86' : '#8a4a2e';
+  B.bloom(x, z, 0.16 * s, y + 0.5 * s);
+  B.p('matte', K.lathe('mumPot', [[0, 0], [0.1, 0], [0.12, 0.02], [0.145, 0.13], [0.152, 0.19], [0.142, 0.205], [0.158, 0.215], [0.158, 0.228], [0, 0.228]], 18), glaze, x, y, z, s, s, s);
+  B.p('matte', K.cyl(1, 1, 16), '#3a2c22', x, y + 0.222 * s, z, 0.14 * s, 0.012 * s, 0.14 * s, 0, 0, 0, { ao: false });
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), d = i ? 0.09 * s : 0; B.p('leaf', K.ICO1, vary(T, i % 2 ? '#3f6b34' : '#4a7a3c', r, 0.1), x + Math.cos(a) * d, y + (0.34 + (i ? 0 : 0.04)) * s, z + Math.sin(a) * d, 0.11 * s, 0.085 * s, 0.11 * s, r(), r() * 3, 0, { w: 0.2 }); }
+  const n = B.low ? 3 : 3 + Math.floor(r() * 3), col = cols[Math.floor(r() * cols.length)];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r(), d = (i ? 0.085 : 0.01) * s, hx = x + Math.cos(a) * d, hz = z + Math.sin(a) * d, hy = y + (0.42 + r() * 0.07) * s;
+    B.p('leaf', K.cyl(1, 1, 4), '#4a6a32', hx, (y + 0.25 * s + hy) / 2, hz, 0.006 * s, hy - y - 0.25 * s, 0.006 * s, 0, 0, 0, { w: 0.25 });
+    mumHead(B, hx, hy, hz, s * 1.3, r() < 0.8 ? col : cols[Math.floor(r() * cols.length)], r);
+  }
+}
+// the autumn chrysanthemum show (a palace custom): a three-step red stand banked with pots. Front faces local +z
+function mumShow(B, x, z, ry, seed) {
+  const K = B.K, r = rng(seed), cols = ['#f2c230', '#f4efe2', '#b35a9e', '#d0582c', '#f08aa6', '#e9a23b'];
+  B.at(x, 0, z, ry, () => {
+    for (let k = 0; k < 3; k++) {
+      const zz = 0.42 - k * 0.42, h = 0.2 + k * 0.22;
+      B.p('lacquer', K.BOX, '#7a2a20', 0, h - 0.02, zz, 2.5, 0.04, 0.44);
+      B.p('lacquer', K.BOX, '#5e1f18', 0, (h - 0.04) / 2, zz + 0.2, 2.5, h - 0.04, 0.03);
+      for (const sx of [-1, 1]) B.p('lacquer', K.BOX, '#5e1f18', sx * 1.23, (h - 0.04) / 2, zz, 0.04, h - 0.04, 0.44);
+      B.p('gold', K.BOX, '#c9952e', 0, h - 0.002, zz + 0.215, 2.5, 0.012, 0.012);
+      for (let i = 0; i < 4; i++) mumPot(B, -0.9 + i * 0.6 + (k % 2 ? 0.08 : -0.08), h, zz, 0.9 + r() * 0.15, cols, r);
+    }
+    B.block(-1.3, -0.66, 1.3, 0.66);
+  });
+}
+// a lady's sedan chair set down outside a palace gate: curtained cabin under a hipped red roof with a gilt finial,
+// standing on its own feet; the two long carrying poles are fixed to its sides and stick out level. Door toward +z
+function sedan(B, x, z, ry = 0, o = {}) {
+  const K = B.K, c = o.col || '#2f5d6a', red = '#8e2a23', gd = '#d9a83a', PY = 0.5;
+  B.at(x, 0, z, ry, () => {
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('wood', K.BOX, '#4e3222', sx * 0.33, 0.04, sz * 0.34, 0.08, 0.08, 0.08); // feet
+    B.p('wood', K.BOX, '#4e3222', 0, 0.11, 0, 0.8, 0.07, 0.82);
+    B.p('cloth', K.BOX, c, 0, 0.53, 0, 0.74, 0.78, 0.76);
+    for (const sy of [0.17, 0.9]) B.p('cloth', K.BOX, red, 0, sy, 0, 0.77, 0.05, 0.79);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('lacquer', K.BOX, red, sx * 0.375, 0.53, sz * 0.385, 0.04, 0.8, 0.04);
+    for (const sx of [-1, 1]) {
+      B.p('wood', K.cyl(1, 1, 8), '#7a5232', sx * 0.45, PY, 0, 0.034, 3.0, 0.034, Math.PI / 2, 0, 0);
+      for (const sz of [-1, 1]) B.p('gold', K.cyl(1, 1, 8), gd, sx * 0.45, PY, sz * 1.49, 0.04, 0.04, 0.04, Math.PI / 2, 0, 0); // end caps
+      for (const sz of [-1, 1]) B.p('gold', K.BOX, gd, sx * 0.41, PY, sz * 0.26, 0.09, 0.1, 0.06); // brackets
+      B.p('lacquer', K.BOX, red, sx * 0.372, 0.61, 0, 0.012, 0.3, 0.34); // side window: dark panel, gilt bars, red frame
+      B.p('matte', K.BOX, '#2a2320', sx * 0.376, 0.61, 0, 0.012, 0.24, 0.28);
+      for (const d of [-0.07, 0, 0.07]) B.p('gold', K.BOX, gd, sx * 0.38, 0.61 + d, 0, 0.006, 0.01, 0.28);
+    }
+    B.p('cloth', K.BOX, '#244a55', 0, 0.49, 0.385, 0.46, 0.6, 0.012); // door curtain
+    B.p('gold', K.BOX, gd, 0, 0.79, 0.39, 0.48, 0.03, 0.012);
+    B.p('gold', K.cyl(1, 1, 10), gd, 0, 0.49, 0.392, 0.07, 0.006, 0.07, Math.PI / 2, 0, 0);
+    B.p('lacquer', K.BOX, red, 0, 0.94, 0, 0.92, 0.05, 0.94);
+    B.p('gold', K.BOX, gd, 0, 0.915, 0, 0.94, 0.012, 0.96);
+    B.p('lacquer', K.cone(4), red, 0, 1.11, 0, 0.66, 0.32, 0.66, 0, Math.PI / 4, 0);
+    B.p('gold', K.SPH, gd, 0, 1.28, 0, 0.06, 0.06, 0.06);
+    B.p('gold', K.cone(8), gd, 0, 1.36, 0, 0.03, 0.1, 0.03);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('cloth', K.BOX, '#c9402a', sx * 0.43, 0.81, sz * 0.44, 0.02, 0.16, 0.02, 0, 0, 0, { w: 0.5, wy: -1 }); // tassels at the eave corners
+    B.block(-0.6, -1.55, 0.6, 1.55);
+  });
+}
 function buildCining(B) {
   const K = B.K, low = B.low, TH = 1.3, EX = 13.4, NZ = -10.6, SZ = 9.4, HZ = -8.1, HD = 3.0;
   // ---- 地面：方砖院心、御路、西廊前证人站的一溜浅色条石；两棵银杏底下铺满落叶 ----
@@ -4237,6 +4311,17 @@ function buildCining(B) {
     for (const [x, z, s] of [[-9.0, -11.4, 1.2], [-2.6, -11.6, 1.05], [3.4, -11.5, 1.15], [9.4, -11.3, 1.2]]) pine(B, x, z, s, { block: false });
     for (const [x, z] of [[-14.2, -6.0], [14.2, -5.5], [-14.2, 3.0], [14.2, 2.4]]) ginkgo(B, x, z, 1.1, { block: false });
   }, false);
+  // ---- the autumn chrysanthemum show: a tiered stand east of the imperial way (the witnesses' strip is on the west),
+  // potted chrysanthemums by the way ----
+  mumShow(B, 4.85, 2.2, -Math.PI / 2, 71);
+  {
+    const r = rng(83), cols = ['#f2c230', '#f4efe2', '#b35a9e', '#d0582c'];
+    for (const sx of [-1, 1]) for (const z of [1.5, 4.6]) { mumPot(B, sx * 2.45, 0, z, 1.25, cols, r); B.circ(sx * 2.45, z, 0.22); }
+  }
+  // ---- outside the gate: a lady's sedan chair set down to wait, and ginkgo leaves swept into a heap by the wall ----
+  sedan(B, -5.0, 11.3, 0.12);
+  { const G = ['#e9b43c', '#f0c94a', '#d99a2a', '#c98a2a']; leafPile(B, 4.6, 10.5, 1.1, G, 16); leafPile(B, 6.1, 10.9, 0.8, G, 10); B.circ(4.6, 10.5, 0.35); }
+  lgBroom(B, 5.35, 9.78, 0, 0.26, -0.08);
   // ---- 落叶 ----
   for (const sx of [-1, 1]) fallers(B, [sx * 7 - 2.6, -5.6, sx * 7 + 2.6, -0.4], 40, 'leaf', ['#f0c94a', '#e6b03a', '#f5d86a']);
   fallers(B, [-13, -9, 13, 9], 20, 'leaf', ['#f0c94a', '#e0663a', '#d99a2a']);
