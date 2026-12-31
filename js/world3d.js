@@ -2904,9 +2904,10 @@ void main() {
     happy: { st: [[2, 2, 900], [0, 0]], tilt: 0.12 }, smug: { st: [[2, 0, 700], [0, 0]], tilt: 0.16, up: 0.06 },
     surprised: { st: [[4, 1]], up: 0.08 }, angry: { st: [[3, 3, 1300], [0, 3]] },
     sad: { st: [[0, 3]], droop: 0.6 }, worried: { st: [[0, 3]], droop: 0.3, tilt: -0.1 }, stern: { st: [[0, 3]] },
+    warm: { st: [[2, 0, 1300], [0, 0]] }, // a listener's answering smile
   };
   function moodFrame(e, now) {
-    const m = e.mood;
+    const m = e.mood || (e.listen && e.listen.mood);
     if (!m) return null;
     let t = now - m.t0;
     for (const s of m.M.st) { if (s[2] == null || t < s[2]) return s; t -= s[2]; }
@@ -3790,6 +3791,15 @@ void main() {
       const M = e.mood.M, k = Math.min(1, (now - e.mood.t0) / 300);
       hx += (0.24 * (M.droop || 0) - (M.up || 0)) * k; hz += (M.tilt || 0) * e.mood.side * k;
     }
+    // listening while someone else speaks: an attentive tilt, a reaction face, and a nod now and then (sometimes two)
+    if (e.listen && !em && !still && !e.ko && !e.moving && now >= e.talkUntil) {
+      const L = e.listen, k = Math.min(1, (now - L.t0) / 400), sp = get(L.at);
+      hz += 0.06 * L.side * k;
+      if (L.mood && !e.mood) hx += 0.24 * (L.mood.M.droop || 0) * k;
+      if (now > L.nodAt && sp && now < sp.talkUntil + 900) { L.nodT0 = now; L.nodN = Math.random() < 0.35 ? 2 : 1; L.nodAt = now + 1700 + Math.random() * 2300; }
+      const p = (now - L.nodT0) / (360 * L.nodN);
+      if (p >= 0 && p < 1) hx += 0.17 * Math.abs(Math.sin(Math.PI * L.nodN * p));
+    }
     if (e.ko) { hx = -0.25; hy = 0; hz = 0; }
     const hp = e.headPivot.rotation, hk = Math.min(1, dt * 12);
     hp.x += (hx - hp.x) * hk; hp.y += (hy - hp.y) * hk; hp.z += (hz - hp.z) * hk;
@@ -4383,6 +4393,7 @@ void main() {
     // the feeling of the line being spoken (calm, happy, smug, surprised, angry, sad, worried, stern) on this person's
     // face and head until it is cleared with null or replaced by the next line
     mood(id, m) { const e = get(id); if (!e) return; const M = MOOD[m]; e.mood = M ? { M, t0: performance.now(), side: Math.random() < 0.5 ? -1 : 1 } : null; },
+    listen(id, at, react) { const e = get(id); if (!e) return; const now = performance.now(), M = MOOD[react]; e.listen = at ? { at, t0: now, side: Math.random() < 0.5 ? -1 : 1, nodAt: now + 450 + Math.random() * 600, nodT0: -1e9, nodN: 1, mood: M ? { M, t0: now } : null } : null; }, // at: the speaker's id; falsy clears
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
     gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture

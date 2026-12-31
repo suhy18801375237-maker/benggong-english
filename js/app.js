@@ -827,7 +827,25 @@ function setMood(id, e) {
   moodId = id && W.has(id) ? id : null;
   if (moodId) W.mood(moodId, e || null);
 }
-function closeDlg() { setMood(null); lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
+// the others in a close conversation listen: a tilt, a nod now and then, and a small answering face to a happy, angry or sad line
+const REACT = { happy: 'warm', angry: 'worried', sad: 'worried' };
+let lastNpc = null, prevWho = null, listenIds = [];
+function setListen(who, e) {
+  if (!W || !W.listen) return;
+  let ids = [];
+  if (who && W.has(who)) {
+    const a = W.pos(who);
+    ids = [...new Set([who === 'me' ? lastNpc : 'me', prevWho])].filter(id => {
+      if (!id || id === who || !W.has(id)) return false;
+      const b = W.pos(id);
+      return a && b && Math.hypot(a.x - b.x, a.z - b.z) < 4;
+    });
+  }
+  for (const id of listenIds) if (!ids.includes(id) && W.has(id)) W.listen(id, null);
+  listenIds = ids;
+  for (const id of ids) W.listen(id, who, REACT[e]);
+}
+function closeDlg() { setMood(null); setListen(null); prevWho = null; lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
 function waitTap(el, delay = 220, readMs = 0) {
   if (AUTO.on) return sleep(AUTO.ms);
   return new Promise(res => {
@@ -1013,6 +1031,9 @@ function sayLine(st) {
   if (!fast) frameTalk(st);
   if (!fast && !AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
   setMood(fast || AUTO.on ? null : who, st.e);
+  setListen(fast || AUTO.on ? null : who, st.e);
+  if (!st.me) lastNpc = who;
+  prevWho = who;
   const box = dlgBox(c.art ? '' : 'noart');
   if ([...c.n].length >= 6) box.classList.add('longname'); // phones lift the tool buttons clear of a long name plate
   const pe = porEl(c.art, st.e);
