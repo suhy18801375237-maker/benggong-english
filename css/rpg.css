@@ -245,6 +245,8 @@ button:disabled { cursor: default; }
 .k-res .k-inner, .k-res { flex-direction: column; }
 .k-res > * { width: min(560px, 100%); }
 .k-res { gap: 10px; }
+/* battle results sit low, so the victory pose above them stays in sight */
+.k-res { justify-content: flex-end; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
 .k-res-h { font: 54px/1 var(--f-brush); text-align: center; color: #ffe8a8; text-shadow: 0 0 20px rgba(226, 176, 74, 0.6); animation: pop 0.4s ease-out; }
 .k-res.lose .k-res-h { color: #e7c9c0; }
 .k-res-g, .k-res-s { text-align: center; color: #fbefd6; font-size: 15px; }
@@ -419,10 +421,10 @@ button:disabled { cursor: default; }
 .w-bubble { font-size: 14px; }
 /* 避免最后一行只剩一两个字（不支持的浏览器会忽略） */
 .k-hint, .k-lzh, .k-zh, .k-len, .k-goal, .k-dlg, .k-q, .k-letter, .k-listen, .k-res, .k-rank, .k-chapter, .k-end { text-wrap: pretty; }
-/* 结算、晋位、章节页：隐去场景里的名牌和血条，正中再压暗一些，字不被挡 */
+/* 结算、晋位、章节页：隐去场景里的名牌和血条；结算的字在下方，只压暗下半屏，上面留给胜利的合影 */
 .w-labels { transition: opacity 0.25s; }
 body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end, .k-evcg) .w-labels { opacity: 0; }
-.k-res { background: radial-gradient(ellipse 80% 55% at 50% 50%, rgba(24, 12, 8, 0.74), rgba(24, 12, 8, 0.45)); }
+.k-res { background: linear-gradient(180deg, rgba(24, 12, 8, 0) 0%, rgba(24, 12, 8, 0.08) 40%, rgba(24, 12, 8, 0.62) 64%, rgba(24, 12, 8, 0.84) 100%); }
 
 /* ================= v2：殿选、晋封考核、抉择、找错译、连词成句、舆图、人物谱、结局 ================= */
 .k-dlg.noart { padding-left: 18px; }

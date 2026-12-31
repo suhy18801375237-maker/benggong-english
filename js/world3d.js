@@ -3237,6 +3237,7 @@ void main() {
   const want = { tx: 0, ty: 0, tz: 0, dist: 34, el: WEL, az: 0 };
   let camLift = 0; // 测试页看头饰特写：镜头注视点抬高多少
   let hadMe = false, savedView = null;
+  let bshot = null, bhome = false; // a battle shot over the command view: { tx, ty, tz, az, el, dist } (battleCam); bhome: cut back to it
   let mode = 'world', lookAt = null, zoom = 1;
   let shot = null, shotSnap = false; // title key art: a fixed cinematic framing that overrides the follow camera
   const fov = () => (camera.aspect < 1 ? 52 : 40);
@@ -4310,9 +4311,13 @@ void main() {
         drA = Math.sin(t * 0.21) * 0.022 + Math.sin(t * 0.13 + 1.3) * 0.012; drE = Math.sin(t * 0.17 + 0.7) * 0.01;
       }
       if (lookAt) keepFrameOnSlab(lookAt.x, lookAt.z, want.az + (lookAt.daz || 0)); else if (me) keepFrameOnSlab(me.x, me.z);
+    } else if (bshot && !motionOff()) {
+      Object.assign(want, { tx: bshot.tx, ty: bshot.ty, tz: bshot.tz, az: bshot.az, el: bshot.el, dist: bshot.dist });
+      if (bshot.snap) { bshot.snap = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; } // a cut, not a swing
     } else {
       const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
       want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
+      if (bhome) { bhome = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; }
     }
     const kk = 1 - Math.exp(-dt * 5);
     const azGoal = want.az + (mode === 'world' && !shot && lookAt ? (lookAt.daz || 0) + drA : 0);
@@ -4669,6 +4674,7 @@ void main() {
     // ---- 对决 ----
     battleStart(units, bo = {}) {
       if (mode !== 'battle') savedView = { el: want.el, az: want.az };
+      bshot = null; bhome = false;
       for (const e of bents.values()) killEnt(e);
       bents.clear();
       const bySide = { a: units.filter(u => u.side === 'a'), e: units.filter(u => u.side === 'e') };
@@ -4702,6 +4708,7 @@ void main() {
       void bo;
     },
     battleEnd() {
+      bshot = null; bhome = false;
       for (const e of bents.values()) killEnt(e);
       bents.clear();
       freezeUntil = 0;
@@ -4716,6 +4723,37 @@ void main() {
       if (savedView) { want.el = savedView.el; want.az = savedView.az; savedView = null; }
       cam.az += Math.round((want.az - cam.az) / TAU) * TAU;
       shadowDirty = true;
+    },
+    // Battle shots over the command view, as cuts. 'act': the reverse angle from behind the one being hit, onto the one who
+    // acts (her face, coming at the camera), a little off the line so the one in front does not cover her; 'win': low in
+    // front of our side for the victory pose; null: back to the command view. Reduced motion keeps the command view.
+    battleCam(kind, id, tid) {
+      const prev = bshot;
+      bshot = null;
+      if (mode !== 'battle' || motionOff()) return;
+      if (!kind) { if (prev) bhome = true; return; } // back to the command view as a cut too
+      if (typeof kind === 'object') { bshot = { ...kind }; return; } // a framing given outright (the test page tunes shots with it)
+      const home = e => e.home || [e.x, e.z];
+      if (kind === 'win') {
+        const us = [...bents.values()].filter(e => e.side === 'a' && !e.ko && e.root.visible);
+        if (!us.length) return;
+        const R = [Math.cos(ARENA_AZ), -Math.sin(ARENA_AZ)], lat = us.map(e => e.x * R[0] + e.z * R[1]);
+        const cx = us.reduce((s, e) => s + e.x, 0) / us.length, cz = us.reduce((s, e) => s + e.z, 0) / us.length;
+        // the whole line across an upright phone, with a body's width to spare at each end
+        const half = (Math.max(...lat) - Math.min(...lat)) / 2 + 0.75, tf = Math.tan((camera.fov * Math.PI) / 360);
+        const dist = clamp(half / (tf * Math.min(1, camera.aspect)), 6.5, 11);
+        // look a little below them, so the line stands in the upper half of the picture, clear of the results card; high
+        // enough that the foot of the frame stays on the arena's paving (lower, its dark rim and the grass beyond show)
+        bshot = { tx: cx, tz: cz, ty: -0.2 * dist / 10.4, az: ARENA_AZ, el: 0.34, dist, snap: true };
+        return;
+      }
+      const a = bents.get(id), t = tid ? bents.get(tid) : null;
+      if (!a || !t || a === t) return;
+      const [ax, az0] = home(a), [bx, bz] = home(t), dx = bx - ax, dz = bz - az0, L = Math.hypot(dx, dz) || 1;
+      const ang = Math.atan2(dx / L, dz / L) + (a.side === 'a' ? 0.35 : -0.35);
+      // about two units either side of the action across the screen: an upright phone stands back, a wide window comes closer
+      const dist = clamp(2.1 / (Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, camera.aspect)), 6.5, 9.5);
+      bshot = { tx: ax + dx * 0.4, tz: az0 + dz * 0.4, ty: 1.2, az: ang, el: 0.3, dist, snap: !prev || prev.az !== ang };
     },
     bars(id, hp, mhp, mp, mmp) {
       const e = bents.get(id);
@@ -4808,7 +4846,9 @@ void main() {
       let i = 0;
       for (const e of bents.values()) {
         if (e.side !== side || e.ko || !e.root.visible) continue;
-        e.want = Math.atan2(camera.position.x - e.x, camera.position.z - e.z);
+        // face where the camera is going (a victory shot cuts in as they turn), not where it was
+        const v = bshot || want, ce = Math.cos(v.el), px = v.tx + Math.sin(v.az) * ce * v.dist, pz = v.tz + Math.cos(v.az) * ce * v.dist;
+        e.want = Math.atan2(px - e.x, pz - e.z);
         e.happy = true;
         setTimeout(() => {
           if (!bents.has(e.id) || motionOff()) return;

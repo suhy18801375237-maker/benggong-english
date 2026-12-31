@@ -2219,12 +2219,14 @@ async function fight(id, team = null, opt = {}) {
     if (B.phase === 'cmd' && mine && !mine.ko && !mine.cmd && acted !== key) {
       sync();
       acted = key;
+      if (W.battleCam) W.battleCam(null); // her turn: back to the command view, everyone in sight
       await command(B, src, log);
       continue;
     }
     if (B.phase === 'duel' && mine && !mine.ko && acted !== key && !(B.duel && B.duel.ans && B.duel.ans[src.uid])) {
       sync();
       acted = key;
+      if (W.battleCam) W.battleCam(null);
       const d = B.duels[B.duel.i];
       const r = await askCard({ chip: '对质', color: '#a3271c', head: `${(B.units.find(u => u.boss) || unitOf(B, 'e0')).name}当众发难`, pre: h('div', { class: 'k-accuse' }, h('b', {}, rich(d.foe[0])), speakBtn(d.foe[0], duelVoice), h('small', {}, fmt(d.foe[1]))), stem: fmt(d.q.prompt), opts: d.q.opts.map(o => plain(o)), x: fmt(d.q.why), lim: 45000 * (S.set.relax ? 1.5 : 1), fast: 0 });
       sayEn(d.foe[0], duelVoice);
@@ -2234,7 +2236,10 @@ async function fight(id, team = null, opt = {}) {
     await sleep(120);
   }
   const out = B ? B.over : 'flee';
-  if (out === 'win' || out === 'lose') { W.victory(out === 'win' ? 'a' : 'e'); sfx(out); await sleep(reduceMotion() ? 300 : 1100); }
+  if (out === 'win' || out === 'lose') {
+    if (W.battleCam) W.battleCam(out === 'win' ? 'win' : null); // a win: low in front of our side as they turn and cheer
+    W.victory(out === 'win' ? 'a' : 'e'); sfx(out); await sleep(reduceMotion() ? 300 : 1100);
+  }
   else await sleep(300);
   bh.remove();
   targetCb = null;
@@ -2348,7 +2353,10 @@ async function animEv(B, e, disp) {
   switch (e.k) {
     case 'cast': case 'atk': case 'dodge': {
       const col = e.k === 'cast' ? (DOMAINS[(ITEMS[e.id] || {}).d] || DOMAINS[SKILLS[e.skill].d[0]]).color : '#8e44ad';
+      // cut to the reverse angle: from behind the one about to be hit, onto the one who acts (under the skill cut-in, if any)
+      if (W.battleCam) W.battleCam('act', e.u, e.t[0] && e.t[0].id);
       if (e.k === 'cast') await cutIn(B, e);
+      else if (!reduceMotion()) await sleep(220); // a breath after the cut before she moves
       W.text(e.u, e.k === 'cast' ? `${skName(B, e)}${e.crit ? ' · 速答' : ''}` : e.n, e.crit ? 'skill crit' : 'skill');
       const glyph = e.k === 'cast' ? SKILL_GLYPH[e.skill] || '言' : '哼';
       const back = await W.dash(e.u, e.t[0] && e.t[0].id);
@@ -2370,6 +2378,7 @@ async function animEv(B, e, disp) {
     case 'accuse': W.say(e.u, plain(B.duels[e.i].foe[0]), 2000); break;
     case 'rebut': {
       const d = B.duels[e.i];
+      if (e.ok && W.battleCam) W.battleCam('act', e.u, e.t[0] && e.t[0].id);
       if (e.ok) { W.say(e.u, d.counter[0] ? plain(d.counter[0]) : fmt(d.counter[1]), 2400); if (d.counter[0]) sayEn(d.counter[0], 'me'); await W.orb(e.u, e.t[0].id, '#e9b43c', '驳'); W.hit(e.t[0].id, e.t[0].n, { crit: true, ko: e.t[0].ko }); set(e.t[0]); sfx('crit'); if (e.t[0].ko) setTimeout(() => sfx('ko'), 260); }
       else W.text(e.u, '没驳倒', 'miss');
       break;
