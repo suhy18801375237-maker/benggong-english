@@ -1,7 +1,7 @@
 // 人物表（全部原创）。剧本里用 id 指人；同一类群演写成 'xiunv#2'（#后是编号，外观取同一条）。
 // n 中文名 · en 英文称呼 · art 对话头像（art.js）· kind 地图小人（world3d）· col 主色 · voice 朗读音色（audio.js）
 // title 人物谱里的身份 · bio 一句话介绍 · from 第几章登场（人物谱里没见过的人显示剪影和这个提示）
-// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron / doctor / headmaid / lord / herald / sunhat / taobun / ying / tang / qin / masked / student，见 world3d.js MODS）；extra: 群演，不进人物谱
+// male: 朗读时用男声；old: 白须老者（official）；mods: 地图小人的小改动（glasses / gent / apron / doctor / headmaid / lord / herald / sunhat / taobun / ying / tang / qin / masked / student / redcoat / garden，见 world3d.js MODS）；extra: 群演，不进人物谱
 // minor: 次要人物，第一次开口时不亮登场卡（只进人物谱）
 export const CAST = {
   tao: { n: '小桃', en: 'Xiaotao', art: 'tao', kind: 'maid', col: '#9fd8bf', mods: 'taobun', voice: 'tao', title: '贴身宫女', bio: '天真忠心，一个洋文也不识。你教她一个词，她就记一辈子。', from: 'pro' },
@@ -34,8 +34,8 @@ export const CAST = {
   official: { n: '官员', art: 'official', kind: 'official', col: '#4a4a6a', voice: 'he', male: true, extra: true },
   disciple: { n: '张阁老门生', art: 'official', kind: 'official', col: '#5a3a3a', voice: 'feng', male: true, extra: true },
   retainer: { n: '穆府门客', art: 'official', kind: 'official', col: '#3a3a52', voice: 'he', male: true, extra: true },
-  sailor: { n: '英吉利随员', art: 'sailor', kind: 'west_man', col: '#7a2e2e', voice: 'env', male: true, extra: true },
-  gardener: { n: '西洋园丁', art: 'gardener', kind: 'west_man', col: '#5b6b3a', voice: 'env', male: true, extra: true },
+  sailor: { n: '英吉利随员', art: 'sailor', kind: 'west_man', col: '#c2362f', mods: 'redcoat', voice: 'env', male: true, extra: true },
+  gardener: { n: '西洋园丁', art: 'gardener', kind: 'west_man', col: '#f2efe7', mods: 'garden', voice: 'env', male: true, extra: true },
   ghost: { n: '健忘鬼', kind: 'ghost', col: '#f2f5ff', extra: true },
 };
 export const castOf = id => CAST[String(id).split('#')[0]];

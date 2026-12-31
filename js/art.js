@@ -69,8 +69,8 @@ const CHAR = {
   ash: { west: true, fh: 'west', face: 'f', body: 'westf', hw: 'bonnet', col: '#6d8fb8', trim: '#f6f2ea', hair: '#9a5f32', eye: '#3f78a8', ear: 'pearl', smile: true },
   lady: { west: true, fh: 'west', face: 'f', body: 'westf', hw: 'bonnet', col: '#3f6f8f', trim: '#f4f1ea', hair: '#b07a3c', eye: '#3d6e8f', ear: 'pearl' },
   env: { ...WM, col: '#2e3f5c', hw: '', hard: true },
-  sailor: { ...WM, col: '#7a2e2e', hw: 'tricorn', hair: '#5a3a26', grey: '' },
-  gardener: { ...WM, col: '#5b6b3a', hw: 'straw', hair: '#8a5a32', grey: '' },
+  sailor: { ...WM, col: '#c2362f', hw: 'tricorn', hair: '#1f1a1d', grey: '', eye: '#2e2420' },
+  gardener: { ...WM, col: '#5c8a4a', hw: 'straw', hair: '#221c1e', grey: '', eye: '#2e2420' },
   lily: { west: true, fh: 'girl', face: 'child', body: 'girl', hw: 'bow', col: '#e7a3b8', trim: '#ffffff', hair: '#e2b75a', eye: '#4f8fc0', freckle: true, smile: true },
 };
 // 主角按位分换装（0 秀女 … 9 太后），头饰档位与 3D 一致：0–3 发髻小花，4–6 大拉翅流苏，7 凤钿珠串，8 凤冠明黄，9 钿子

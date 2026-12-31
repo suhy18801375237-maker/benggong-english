@@ -1496,19 +1496,20 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       g.fillStyle = '#ff00ff'; for (let x = 0; x < BW; x += S * 0.02) { g.beginPath(); g.arc(x, a + (S - a) * 0.5, S * 0.004, 0, 7); g.fill(); }
       g.fillStyle = TRIM; g.fillRect(0, 0, BW, YH(kid ? 0.635 : 0.77));
       cuff(0.2, false);
-    } else if (style === 'coat') { // 洋式长外套：前襟露出马甲，金扣，金边，口袋盖
+    } else if (style === 'coat' || style === 'redcoat') { // 洋式长外套：前襟露出马甲，金扣，金边，口袋盖
+      const rc = style === 'redcoat'; // the redcoat: cuffs and pocket flaps in a darker shade of the coat, no gold edging
       weave('#0000d0', '#0000b8', S * 0.08);
       g.fillStyle = TRIM; g.beginPath();
       g.moveTo(X(0.47), 0); g.lineTo(X(0.53), 0); g.lineTo(X(0.545), YH(0.45)); g.lineTo(X(0.6), S); g.lineTo(X(0.4), S); g.lineTo(X(0.455), YH(0.45)); g.closePath(); g.fill();
       g.strokeStyle = GOLD; g.lineWidth = S * 0.005;
-      for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(X(0.5 + sd * 0.03), 0); g.lineTo(X(0.5 + sd * 0.045), YH(0.45)); g.lineTo(X(0.5 + sd * 0.1), S); g.stroke(); }
-      g.beginPath(); g.moveTo(0, S - S * 0.012); g.lineTo(BW, S - S * 0.012); g.stroke();
+      if (!rc) { for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(X(0.5 + sd * 0.03), 0); g.lineTo(X(0.5 + sd * 0.045), YH(0.45)); g.lineTo(X(0.5 + sd * 0.1), S); g.stroke(); }
+      g.beginPath(); g.moveTo(0, S - S * 0.012); g.lineTo(BW, S - S * 0.012); g.stroke(); }
       g.fillStyle = GOLD;
       for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) { g.beginPath(); g.arc(X(0.5 + sd * (0.06 + k * 0.004)), YH(0.72 - k * 0.07), S * 0.007, 0, 7); g.fill(); }
-      for (const sd of [-1, 1]) { const x = X(0.5 + sd * 0.13), y = YH(0.4); g.fillStyle = TRIM; g.fillRect(x - S * 0.035, y, S * 0.07, S * 0.025); g.strokeStyle = GOLD; g.strokeRect(x - S * 0.035, y, S * 0.07, S * 0.025); }
+      for (const sd of [-1, 1]) { const x = X(0.5 + sd * 0.13), y = YH(0.4); g.fillStyle = rc ? '#0000a4' : TRIM; g.fillRect(x - S * 0.035, y, S * 0.07, S * 0.025); if (!rc) { g.strokeStyle = GOLD; g.strokeRect(x - S * 0.035, y, S * 0.07, S * 0.025); } }
       collar();
-      g.fillStyle = TRIM; g.fillRect(BW, SY(0.32), S - BW, SY(0) - SY(0.32));
-      g.strokeStyle = GOLD; g.lineWidth = S * 0.004; g.strokeRect(BW + 2, SY(0.32), S - BW - 4, SY(0) - SY(0.32) - 2);
+      g.fillStyle = rc ? '#0000a4' : TRIM; g.fillRect(BW, SY(0.32), S - BW, SY(0) - SY(0.32));
+      g.strokeStyle = GOLD; g.lineWidth = S * 0.004; if (!rc) g.strokeRect(BW + 2, SY(0.32), S - BW - 4, SY(0) - SY(0.32) - 2);
       g.fillStyle = GOLD; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(SX(0.5), SY(0.08 + k * 0.08), S * 0.006, 0, 7); g.fill(); }
     }
     g.fillStyle = BASE; g.fillRect(BW + 2, S * 0.5 + 2, S - BW - 4, S * 0.5 - 4); // 素色块
@@ -1567,6 +1568,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     ghost: { ghost: 1, ew: 0.23, eh: 0.36, ex: 0.2, ey: 0.56, by: 0.41, bx: 0.31, my: 0.36, blush: 0.85, mouth: '#4a3a5a' },
     dummy: { dummy: 1, ew: 0.1, eh: 0.1, blush: 0, mouth: '#3a2416' },
   };
+  FACE.west_d = { ...FACE.west_m, iris: ['#100b0a', '#3a2a24', '#6e564a'], brow: '#231c1a', bw: 3.1 }; // dark eyes and brows (the redcoat and the gardener, as in their portraits)
   const faceCache = new Map();
   function paintFace(g, st, eyes, mouth) {
     const P = FACE[st];
@@ -1829,7 +1831,13 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' },
     masked: { veil: '#25232b', plume: 0, carry: null, whisk: 0 },
-    student: { robe: 'plain', sleeve: 'wide', head: 'skull', beads: 0, belt: 0, sash: '#2a3350', trim: '#eef0ea' } }; // the interpreters' college student, as in his portrait: plain blue robe, white collar and cuffs, navy sash, black skullcap
+    student: { robe: 'plain', sleeve: 'wide', head: 'skull', beads: 0, belt: 0, sash: '#2a3350', trim: '#eef0ea' }, // the interpreters' college student, as in his portrait: plain blue robe, white collar and cuffs, navy sash, black skullcap
+    // redcoat: the English attendant, as in his portrait - black hair under the gold-edged tricorn, dark eyes, red coat with red cuffs over a white waistcoat,
+    // white crossbelts, white breeches and tall black boots
+    redcoat: { mask: 'redcoat', face: 'west_d', hair: 'bang', hairCol: '#1f1a1d', curls: 0, tri: 1.16, trim: '#f3f0e8', boots: '#efebe2', xbelt: '#f7f5ef' },
+    // garden: the western gardener - level straw hat with a brown band, black hair, white smock, green bib apron with brass buttons and a pocket,
+    // brown trousers and brown boots
+    garden: { face: 'west_d', hair: 'bang', hairCol: '#221c1e', head: 'straw', robe: 'short', sleeve: 'narrow', trim: '#ece8de', apron: '#5c8a4a', bib: 1, boots: '#6a4a34', bootc: '#4b2f20' } };
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
@@ -1938,11 +1946,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       } else if (K.shoe === 'west') {
         if (kind === 'west_man' && K.boots) { // tall riding boots under grey trousers
           foot(cylG(0.05, 0.047, 0.08, 12), 0.075, 0.2, 0.02, 1, 1, 1, K.boots, PBR.cotton, sd);
-          foot(cylG(0.049, 0.045, 0.13, 14), 0.075, 0.095, 0.02, 1, 1, 1, '#1b1a20', PBR.leather, sd);
-          foot(cylG(0.053, 0.051, 0.022, 14), 0.075, 0.152, 0.02, 1, 1, 1, '#24222a', PBR.leather, sd);
+          foot(cylG(0.049, 0.045, 0.13, 14), 0.075, 0.095, 0.02, 1, 1, 1, K.bootc || '#1b1a20', PBR.leather, sd);
+          foot(cylG(0.053, 0.051, 0.022, 14), 0.075, 0.152, 0.02, 1, 1, 1, K.bootc ? mixHex(K.bootc, '#ffffff', 0.1) : '#24222a', PBR.leather, sd);
         } else if (kind === 'west_man') { foot(cylG(0.042, 0.04, 0.1, 12), 0.075, 0.09, 0.02, 1, 1, 1, '#f4f2ee', PBR.cotton, sd); foot(cylG(0.05, 0.046, 0.08, 12), 0.075, 0.18, 0.02, 1, 1, 1, trim, PBR.silk, sd); }
-        foot(sphG(14, 10), 0.075, 0.03, 0.18, 0.05, 0.032, 0.092, '#1b1a20', PBR.leather, sd);
-        foot(sphG(6, 4), 0.075, 0.056, 0.24, 0.02, 0.008, 0.016, C.gold, PBR.gold, sd);
+        foot(sphG(14, 10), 0.075, 0.03, 0.18, 0.05, 0.032, 0.092, K.bootc || '#1b1a20', PBR.leather, sd);
+        if (!K.boots) foot(sphG(6, 4), 0.075, 0.056, 0.24, 0.02, 0.008, 0.016, C.gold, PBR.gold, sd); // shoe buckle (boots have none)
       } else if (K.shoe === 'mary') {
         foot(cylG(0.036, 0.034, 0.18, 12), 0.07, 0.11, 0.02, 1, 1, 1, '#fbf8f2', PBR.cotton, sd);
         foot(sphG(14, 10), 0.07, 0.028, 0.1, 0.045, 0.03, 0.078, '#1b1a20', PBR.leather, sd);
@@ -1990,10 +1998,29 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     }
     if (K.apron) { // 白围裙（御膳房）：贴着袍子的轮廓，下摆略往外张，腰上一道系带
       const P = PROF[profName] || PROF.man;
-      const rAt = y => { for (let i = 1; i < P.length; i++) if (P[i][1] >= y) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return r0 + ((r1 - r0) * (y - y0)) / Math.max(1e-6, y1 - y0); } return P[P.length - 1][0]; };
+      const rAt = y => { y = Math.max(y, P[1][1]); for (let i = 1; i < P.length; i++) if (P[i][1] >= y && P[i][1] > P[i - 1][1]) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); } return P[P.length - 1][0]; }; // below the hem, use the hem radius (the first profile step is flat)
       const ya = 0.47, yb = 0.15;
-      B.push({ g: gridG(16, 8, (u, v) => { const y = ya + (yb - ya) * v, a = (u - 0.5) * (1.45 + 0.35 * v), r = rAt(y) + 0.014 + 0.012 * v; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), m: xf(0, 0, 0), col: '#f6f2ea', pbr: PBR.cotton, olc: '#8a8276' });
-      B.push({ g: torG(0.216, 0.011, 6, 30), m: xf(0, ya, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: '#f6f2ea', pbr: PBR.cotton, ol: false });
+      const ac = typeof K.apron === 'string' ? K.apron : '#f6f2ea', aol = typeof K.apron === 'string' ? mixHex(K.apron, '#000000', 0.6) : '#8a8276';
+      B.push({ g: gridG(16, 8, (u, v) => { const y = ya + (yb - ya) * v, a = (u - 0.5) * (1.45 + 0.35 * v), r = rAt(y) + 0.014 + 0.012 * v; return [Math.sin(a) * r, y, Math.cos(a) * r]; }), m: xf(0, 0, 0), col: ac, pbr: PBR.cotton, olc: aol });
+      B.push({ g: torG(0.216, 0.011, 6, 30), m: xf(0, ya, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: ac, pbr: PBR.cotton, ol: false });
+      if (K.bib) { // a bib up to the chest on two straps that cross the shoulders to the back of the waist, brass buttons, and a patch pocket on the skirt
+        const yt = 0.655, zs = 0.9, sx = 0.1, sw = 0.034;
+        B.push({ g: gridG(10, 6, (u, v) => { const y = yt + (ya - yt) * v, a = (u - 0.5) * (0.62 + 0.1 * v), r = rAt(y) + 0.016; return [Math.sin(a) * r, y, Math.cos(a) * r * zs]; }), m: xf(0, 0, 0), col: ac, pbr: PBR.cotton, olc: aol });
+        let ytop = yt; while (ytop < 0.83 && rAt(ytop + 0.004) + 0.014 > sx + sw * 0.5) ytop += 0.004;
+        for (const sd of [-1, 1]) {
+          // v runs from the back of the waist up over the shoulder and down to the bib, so the strip faces outwards all the way
+          B.push({ g: gridG(2, 24, (u, v) => { const x = sd * sx + (u - 0.5) * sw, front = v > 0.5, y = front ? ytop - (ytop - yt + 0.01) * (v - 0.5) * 2 : ya + (ytop - ya) * v * 2, R2 = rAt(y) + 0.014; return [x, y, (front ? 1 : -1) * Math.sqrt(Math.max(0, R2 * R2 - x * x)) * zs]; }), m: xf(0, 0, 0), col: ac, pbr: PBR.cotton, ol: false });
+          const by = yt - 0.022, bz = Math.sqrt(Math.max(0, (rAt(by) + 0.016) ** 2 - sx * sx)) * zs + 0.006;
+          B.push({ g: sphG(10, 8), m: xf(sd * sx * 0.98, by, bz, 0, 0, 0, 0.016, 0.016, 0.008), col: '#d8b25a', pbr: PBR.gold, ol: false });
+        }
+        const pv = y => (ya - y) / (ya - yb), pr = y => rAt(y) + 0.014 + 0.012 * pv(y) + 0.004;
+        B.push({ g: gridG(8, 4, (u, v) => { const y = 0.415 + (0.3 - 0.415) * v, a = (u - 0.5) * 0.62; return [Math.sin(a) * pr(y), y, Math.cos(a) * pr(y)]; }), m: xf(0, 0, 0), col: mixHex(ac, '#000000', 0.1), pbr: PBR.cotton, olc: aol });
+      }
+    }
+    if (K.xbelt) { // two white crossbelts, each a tilted loop from one shoulder across the chest to the other hip and round the back, crossing front and back
+      const P = PROF[profName] || PROF.man;
+      const rAt = y => { y = Math.max(y, P[1][1]); for (let i = 1; i < P.length; i++) if (P[i][1] >= y && P[i][1] > P[i - 1][1]) { const [r0, y0] = P[i - 1], [r1, y1] = P[i]; return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0); } return P[P.length - 1][0]; }; // below the hem, use the hem radius (the first profile step is flat)
+      for (const sd of [-1, 1]) B.push({ g: gridG(40, 2, (u, v) => { const a = -Math.PI + u * Math.PI * 2, y = 0.585 + 0.172 * Math.cos(a - sd * 1.15) + 0.017 * (1 - 2 * v), r = rAt(y) + 0.009 + (sd > 0 ? 0.004 : 0); return [Math.sin(a) * r, y, Math.cos(a) * r * 0.885]; }), m: xf(0, 0, 0), col: K.xbelt, pbr: PBR.cotton, ol: false });
     }
     if (K.beads) { // 朝珠（'pearl'：白珍珠串、红隔珠，珠子大一圈）
       // Court beads: a loop around the neck that rests on the cape (if any) and hangs down the chest on the robe's surface,
@@ -2113,7 +2140,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     // 旗头的燕尾（脑后扁髻）
     if ((K.hair === 'qing' || K.hair === 'fringe') && K.head !== 'knot') HP(sphG(16, 10), xf(0, hc - R * 0.72, -R * 0.74, 0.55, 0, 0, 0.15, 0.058, 0.085), hc0, PBR.hair, { uv: 'hair', olc: '#120e14' });
     // 两缕垂发：从额角顺着脸边垂到腮边，盖住一点发际线，不像戴了顶帽子
-    if (K.hair === 'qing' || K.hair === 'fringe' || K.hair === 'bang') for (const sd of [-1, 1]) {
+    if (K.male && K.hair === 'bang') for (const sd of [-1, 1]) HP(sphG(8, 6), xf(sd * R * 0.93, hc - 0.012, 0.055, 0, 0, 0, 0.024, 0.07, 0.034), hc0, PBR.hair, { ol: false }); // short sideburns in front of the ears
+    if ((K.hair === 'qing' || K.hair === 'fringe' || K.hair === 'bang') && !K.male) for (const sd of [-1, 1]) {
       const pt = (deg, dy, r) => { const a = (deg * Math.PI) / 180, h = Math.sqrt(1 - dy * dy); return [sd * h * Math.sin(a) * R * r, hc + dy * R * 0.96 * r, h * Math.cos(a) * R * 0.95 * r]; };
       HP(taperG([pt(58, 0.3, 1.02), pt(66, 0.06, 1.07), pt(71, -0.2, 1.09), pt(71, -0.46, 1.08), pt(67, -0.66, 1.05)], 0.03, 0.011, 12, 8), null, hair, PBR.hair, { olc: '#120e14', tas: [hc + 0.1 * R, R * 1.6] }); // sculpted locks hanging straight down in front of the ears to the jaw, as in the portraits; the free ends swing a little with the tassel spring (about 0.4 of its travel at the tip, so they never swing into the jaw)
     }
@@ -2403,22 +2431,23 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         for (let k = 0; k < 3; k++) HP(sphG(10, 8), xf(sd * (0.21 - k * 0.006), hc - 0.03 - k * 0.055, 0.06, 0, 0, 0, 0.034 - k * 0.003), hc0, PBR.hair, { ol: false, tas: [hc, 0.2] });
       }
     } else if (head === 'straw') { // 洋夫人草帽：往后仰着戴，露出刘海；帽面一圈圈编纹，蓝缎带在脑后打结，左边别两朵粉花
-      const hm = xf(0, TOP - 0.13, -0.09, -0.85);
+      const flat = !!K.male; // the gardener wears his level, with a plain brown band and no ribbon or flowers
+      const hm = flat ? xf(0, TOP - 0.062, -0.005, -0.08) : xf(0, TOP - 0.13, -0.09, -0.85);
       const st0 = lin('#ecd8a4'), st1 = lin('#c9ab6a');
       const weave = (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 56) * Math.sin(Math.hypot(x, z) * 170 + y * 120); return [0, 1, 2].map(i => st0[i] + (st1[i] - st0[i]) * k * 0.6); };
       HP(cached('strawB', () => latheG([[0.2, -0.004], [0.29, -0.014], [0.37, -0.044], [0.378, -0.036], [0.36, -0.022], [0.29, 0.0], [0.2, 0.012]], 40, 10)), hm, weave, PBR.straw, { olc: '#6a5426' });
       HP(cached('strawC', () => latheG([[0.2, 0.0], [0.206, 0.06], [0.19, 0.11], [0.12, 0.138], [0.001, 0.142]], 36, 10)), hm, weave, PBR.straw, { olc: '#6a5426' });
-      HP(torG(0.204, 0.017, 6, 32), hm.clone().multiply(xf(0, 0.028, 0, Math.PI / 2)), '#5a8ad0', PBR.satin, { ol: false });
-      for (const sd of [-1, 1]) HP(sphG(10, 8), hm.clone().multiply(xf(sd * 0.045, -0.03, -0.205, 0.35, 0, sd * 0.35, 0.02, 0.085, 0.006)), '#5a8ad0', PBR.satin, { ol: false, tasW: 0.35 });
+      HP(torG(0.204, flat ? 0.024 : 0.017, 6, 32), hm.clone().multiply(xf(0, flat ? 0.034 : 0.028, 0, Math.PI / 2, 0, 0, 1, 1, flat ? 1.25 : 1)), flat ? '#9a5844' : '#5a8ad0', flat ? PBR.cotton : PBR.satin, { ol: false });
+      if (!flat) { for (const sd of [-1, 1]) HP(sphG(10, 8), hm.clone().multiply(xf(sd * 0.045, -0.03, -0.205, 0.35, 0, sd * 0.35, 0.02, 0.085, 0.006)), '#5a8ad0', PBR.satin, { ol: false, tasW: 0.35 });
       flower(H, xf(-0.2, hc + 0.165, 0.1, -0.25, -0.6, 0), 1.05, '#f39ab9', '#fff1a8'); // 花别在左边帽檐下、额角上
-      flower(H, xf(-0.236, hc + 0.09, 0.07, -0.1, -0.9, 0), 0.8, '#f8c8d8', '#fff1a8');
+      flower(H, xf(-0.236, hc + 0.09, 0.07, -0.1, -0.9, 0), 0.8, '#f8c8d8', '#fff1a8'); }
     } else if (head === 'tricorn') { // 洋使臣：三角帽、白色假发卷、脑后黑缎结
-      const hm = xf(0, TOP - 0.075, -0.01, -0.12);
+      const ts = K.tri || 1, hm = xf(0, TOP - 0.075 - 0.16 * (ts - 1), -0.01, -0.12, 0, 0, ts); // K.tri: a bigger hat worn lower (the redcoat's portrait)
       HP(latheG([[0.17, 0], [0.165, 0.08], [0.14, 0.11], [0.001, 0.115]], 28, 8), hm, '#1c1b20', PBR.felt);
       const brim = (w0, w1) => gridG(48, 4, (u, v) => { const a = u * Math.PI * 2, w = w0 + (w1 - w0) * v, up = 0.5 - 0.5 * Math.cos(3 * a), r = 0.16 + w * (0.14 + 0.025 * Math.cos(3 * a)); return [Math.sin(a) * r, w * w * 0.13 * up + w * 0.012, Math.cos(a) * r]; }, true);
       HP(cached('tri0', () => brim(0, 0.86)), hm, '#1c1b20', PBR.felt);
       HP(cached('tri1', () => brim(0.86, 1)), hm, C.gold, PBR.gold, { ol: false });
-      for (const sd of [-1, 1]) for (const [dy, dz] of [[-0.02, -0.02], [-0.09, -0.035]]) HP(capG(0.03, 0.07, 10), xf(sd * 0.235, hc + dy, dz, Math.PI / 2, 0, 0), hc0, PBR.hair, { olc: '#6a6660' });
+      if (K.curls !== 0) for (const sd of [-1, 1]) for (const [dy, dz] of [[-0.02, -0.02], [-0.09, -0.035]]) HP(capG(0.03, 0.07, 10), xf(sd * 0.235, hc + dy, dz, Math.PI / 2, 0, 0), hc0, PBR.hair, { olc: '#6a6660' });
       HP(sphG(10, 8), xf(0, hc - 0.16, -0.235, 0, 0, 0, 0.04, 0.03, 0.02), '#16141c', PBR.satin, { ol: false });
       HP(capG(0.022, 0.08, 8), xf(0, hc - 0.24, -0.24), hc0, PBR.hair, { ol: false, tas: [hc - 0.16, 0.15] });
     } else if (head === 'bow') { // 洋女孩：大蝴蝶结、刘海、两边长卷发

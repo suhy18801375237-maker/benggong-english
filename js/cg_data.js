@@ -80,6 +80,11 @@ export const CG = {
   "w": 1344,
   "h": 768
  },
+ "ev_ch3": {
+  "src": "assets/cg/ev_ch3.webp",
+  "w": 1344,
+  "h": 768
+ },
  "ev_ch5": {
   "src": "assets/cg/ev_ch5.webp",
   "w": 1344,
