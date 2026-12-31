@@ -68,7 +68,7 @@ const KIND = {
   consort: { face: 'noble', robe: 'qi', shoe: 'pot', sleeve: 'wide', scarf: 1, hair: 'qing', rk: 6, nails: 1, pose: 'fold' },
   queen: { face: 'noble', robe: 'qi', shoe: 'pot', sleeve: 'wide', hair: 'qing', rk: 8, pose: 'fold' },
   dowager: { face: 'dowager', robe: 'qi', shoe: 'pot', sleeve: 'wide', hair: 'qing', hairCol: '#3a3542', rk: 9, muted: 1, pose: 'fold' },
-  emperor: { face: 'emperor', robe: 'dragon', shoe: 'boot', sleeve: 'hoof', pi: 1, belt: 1, hair: 'queue', head: 'jifu', male: 1, pose: 'back' },
+  emperor: { face: 'emperor', robe: 'dragon', shoe: 'boot', sleeve: 'hoof', pi: 1, belt: 1, beads: 'amber', hair: 'queue', head: 'jifu', male: 1, pose: 'back' },
   maid: { face: 'maid', robe: 'plain', shoe: 'flat', sleeve: 'narrow', hair: 'qing', head: 'bun', lvl: 0, pose: 'fold' },
   eunuch: { face: 'man', robe: 'plain', shoe: 'boot', sleeve: 'narrow', hair: 'queue', head: 'skull', whisk: 1, male: 1, pose: 'side' },
   guard: { face: 'man', robe: 'short', shoe: 'boot', sleeve: 'hoof', belt: 1, hair: 'queue', head: 'liang', spear: 1, male: 1, pose: 'spear' },
@@ -1433,7 +1433,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 3.35, barch: 0.14, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' },
     lord: { ew: 0.18, eh: 0.285, ey: 0.45, bh: 1.1, irx: 0.78, lid: 0.32, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 1.05, flick: 0, brow: '#1e1614', bw: 3.35, barch: 0.1, bfill: 1, hatch: 0, stern: 1, blush: 0.14, mouth: '#7e4440' },
     doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#8e8e96', bw: 2.9, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
-    oldman: { ew: 0.13, eh: 0.165, lid: 0.27, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.85, flick: 0, brow: '#ece8e0', bw: 2.9, barch: 0.14, bfill: 1, hatch: 0, blush: 0.14, mouth: '#7a4440', lines: 1 },
+    oldman: { ew: 0.15, eh: 0.205, lid: 0.3, iris: ['#1a1010', '#3a2a22', '#6a5040'], lash: '#3a2e2a', lw: 0.85, flick: 0, brow: '#b4aea4', bw: 2.9, barch: 0.14, bfill: 1, hatch: 0, blush: 0.14, mouth: '#7a4440', lines: 1 },
     west_w: { ew: 0.19, eh: 0.31, ey: 0.44, bh: 1.32, irx: 0.8, br: 26, by: 0.31, bx: 0.285, my: 0.24, iris: ['#14213a', '#3a6aa8', '#9ccbee'], lash: '#2e1e1a', lw: 1.05, flick: 1.2, brow: '#8a5a3a', bw: 0.8, blush: 0.42, mouth: '#b8505c', lip: '#d0606c' },
     west_m: { ew: 0.18, eh: 0.3, ey: 0.45, bh: 1.15, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#16202e', '#3f5f80', '#8fb0c8'], lash: '#2a2220', lw: 1, flick: 0.1, brow: '#8a7a68', bw: 2.85, barch: 0.16, bfill: 1, hatch: 0, blush: 0.24, mouth: '#9a5048' },
     child: { ew: 0.205, eh: 0.34, ey: 0.44, bh: 1.28, irx: 0.8, br: 27, by: 0.31, bx: 0.29, my: 0.235, iris: ['#13243c', '#3d76b8', '#a6d4f4'], lash: '#3a2818', lw: 0.85, flick: 0.5, brow: '#c89a50', bw: 0.8, blush: 0.62, mouth: '#c0505a', freckles: 1 },
@@ -1696,7 +1696,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const child = !!K.child;
     const neck = child ? 0.665 : 0.806, R = child ? 0.262 : 0.255, hc = 0.215;
     const sh = child ? [0.14, 0.585, 0] : [0.165, 0.705, 0];
-    const skin = C.skin, hair = K.hairCol || C.hair;
+    const skin = C.skin, hair = K.hairCol || (old ? '#85828a' : C.hair); // old men go grey
     const o = hsl(col);
     let trim = '#24324f', shoe = '#7a2a3a', inner = col;
     if (K.robe === 'qi') { // 旗装：1–3 档撞色镶边（粉红配湖蓝、蓝配深粉、绿配浅粉、黄配石青，深色袍子配浅色）；团花以上的礼服一律深色镶边
@@ -1839,10 +1839,25 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       B.push({ g: torG(0.216, 0.011, 6, 30), m: xf(0, ya, 0, Math.PI / 2, 0, 0, 1, 0.9, 1), col: '#f6f2ea', pbr: PBR.cotton, ol: false });
     }
     if (K.beads) { // 朝珠（'pearl'：白珍珠串、红隔珠，珠子大一圈）
-      const pearl = K.beads === 'pearl';
-      for (let k = 0; k < 34; k++) {
-        const t = (k / 34) * Math.PI * 2, fz = Math.cos(t), fr = Math.max(0, fz), big = k % 9 === 0;
-        B.push({ g: sphG(6, 4), m: xf(0.122 * Math.sin(t), neck - 0.02 - 0.27 * fr ** 1.5, 0.075 * fz + 0.12 * fr * fr, 0, 0, 0, (big ? 0.017 : 0.012) * (pearl ? 1.18 : 1)), col: big ? (pearl ? '#c0392b' : '#3f8a6a') : pearl ? '#f4efe4' : '#7a3a2a', pbr: pearl && !big ? PBR.pearl : PBR.jewel, ol: false, hemW: 0.12 * fr });
+      // Court beads: a loop around the neck that rests on the cape (if any) and hangs down the chest on the robe's surface,
+      // so every bead sits just outside the cloth instead of passing through it.
+      const pearl = K.beads === 'pearl', amber = K.beads === 'amber';
+      const prof = PROF[profName] || PROF.man, zs = K.robe === 'buzi' ? 0.9 : 0.88;
+      const profR = y => { for (let i = 1; i < prof.length; i++) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; if (y >= Math.min(y0, y1) && y <= Math.max(y0, y1) && y1 !== y0) return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0.08; };
+      const CAPE = [[0.078, -0.012], [0.14, -0.035], [0.205, -0.07], [0.245, -0.096]];
+      const capeR = h => { if (h >= CAPE[0][1]) return CAPE[0][0]; for (let i = 1; i < CAPE.length; i++) if (h >= CAPE[i][1]) { const [r0, h0] = CAPE[i - 1], [r1, h1] = CAPE[i]; return r0 + (r1 - r0) * (h - h0) / (h1 - h0); } return CAPE[CAPE.length - 1][0]; };
+      const NB = quality === 'high' ? 52 : 34, BIG = NB === 52 ? 13 : 9; // four larger divider beads
+      for (let k = 0; k < NB; k++) {
+        const t = (k / NB) * Math.PI * 2, fz = Math.cos(t), fr = Math.max(0, fz), big = k % BIG === 0;
+        const br = (big ? 0.017 : 0.012) * (pearl ? 1.18 : amber ? 1.14 : 1), y = neck - 0.02 - 0.27 * fr ** 1.5, dx = Math.sin(t), dz = fz;
+        const rr = Math.max(0.06, profR(y));
+        let r = 1 / Math.sqrt((dx / rr) ** 2 + (dz / (zs * rr)) ** 2) + br * 0.8;
+        if (K.pi) { // on top of the cape, then falling off its rim
+          const h = y - neck;
+          if (h > -0.1) r = Math.max(r, capeR(h - br) + 0.004);
+          else if (h > -0.18) r = Math.max(r, 0.245 + br - (-0.1 - h) * 0.7);
+        } else r = Math.max(r, 0.09 + br);
+        B.push({ g: sphG(6, 4), m: xf(dx * r, y, dz * r, 0, 0, 0, br), col: big ? (pearl ? '#c0392b' : amber ? '#5e1c10' : '#3f8a6a') : pearl ? '#f4efe4' : amber ? '#a8461a' : '#7a3a2a', pbr: pearl && !big ? PBR.pearl : PBR.jewel, ol: false, hemW: 0.12 * fr });
       }
     }
     // 两条胳膊：袖子、袖口、手（绕肩点摆动）
@@ -2067,10 +2082,30 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
       flower(H, bm.clone().multiply(xf(0, 0.15, 0.05)), 1.45, muted ? '#5fae8f' : '#d23c4f', C.gold, 6, 2);
       for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) strand(H, sd * (0.205 + k * 0.022), TOP - 0.1, 0.06 - k * 0.07, 7, 0.025, 0.0105, ['#f6f0e4', '#f6f0e4', muted ? '#5fae8f' : '#c8203a'], muted ? '#2a4a6a' : '#c0262d', 0.2);
-    } else if (head === 'jifu' || head === 'nuan') { // 吉服冠 / 暖帽：上翻帽檐、红缨帽顶、顶珠（官员加花翎）
-      const emp = head === 'jifu';
+    } else if (head === 'jifu') { // emperor's summer court hat, as in his portrait: dark rim band, flared crown of red fringe, gold front plaque with three pearls, tiered gold finial
+      const hm = xf(0, TOP - 0.125, -0.01, -0.1);
+      HP(latheG([[0.232, 0], [0.258, 0.002], [0.268, 0.022], [0.262, 0.044], [0.24, 0.048]], 32, 8), hm, '#1b1a20', PBR.satin, { olc: '#050508' });
+      const crown = cached('fringeCrown', () => {
+        const g = latheG([[0.262, 0.03], [0.277, 0.05], [0.268, 0.095], [0.234, 0.15], [0.17, 0.2], [0.09, 0.232], [0.001, 0.242]], 48, 14).clone();
+        const p = g.attributes.position;
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 + 0.016 * Math.sin(Math.atan2(x, z) * 64); p.setX(i, x * k); p.setZ(i, z * k); }
+        g.computeVertexNormals();
+        return g;
+      });
+      const red = lin('#d0302f'), redD = lin('#861418');
+      HP(crown, hm, (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 64); return [0, 1, 2].map(i => red[i] + (redD[i] - red[i]) * k * 0.55); }, [0.7, 0, 0.9, 0], { olc: '#3a0a0c' });
+      const pm = hm.clone().multiply(xf(0, 0.1, 0.262, -0.42));
+      HP(capG(0.5, 0.9), pm.clone().multiply(xf(0, 0, 0, 0, 0, 0, 0.056, 0.05, 0.02)), C.gold, PBR.gold, { olc: '#6a4a10' });
+      for (const dy of [-0.024, 0, 0.024]) HP(sphG(8, 6), pm.clone().multiply(xf(0, dy, 0.011, 0, 0, 0, 0.0085)), '#f6efe2', PBR.pearl, { ol: false });
+      const tm = hm.clone().multiply(xf(0, 0.24, 0));
+      HP(cylG(0.03, 0.038, 0.026, 14), tm.clone().multiply(xf(0, 0.012, 0)), C.gold, PBR.gold, { ol: false });
+      HP(sphG(10, 8), tm.clone().multiply(xf(0, 0.042, 0, 0, 0, 0, 0.024)), C.gold, PBR.gold, { ol: false });
+      HP(cylG(0.032, 0.032, 0.008, 14), tm.clone().multiply(xf(0, 0.066, 0)), C.gold, PBR.gold, { ol: false });
+      HP(sphG(10, 8), tm.clone().multiply(xf(0, 0.09, 0, 0, 0, 0, 0.02)), C.gold, PBR.gold, { ol: false });
+      HP(coneG(0.012, 0.045, 8), tm.clone().multiply(xf(0, 0.126, 0)), C.gold, PBR.gold, { ol: false });
+    } else if (head === 'nuan') { // 暖帽：上翻帽檐、红缨帽顶、顶珠（官员加花翎）
       const hm = xf(0, TOP - 0.13, -0.01, -0.1);
-      HP(latheG([[0.22, 0], [0.24, 0.0], [0.268, 0.035], [0.276, 0.075], [0.262, 0.083], [0.248, 0.05], [0.228, 0.02], [0.221, 0.001]], 32, 12), hm, emp ? '#2c231e' : '#17161a', PBR.fur);
+      HP(latheG([[0.22, 0], [0.24, 0.0], [0.268, 0.035], [0.276, 0.075], [0.262, 0.083], [0.248, 0.05], [0.228, 0.02], [0.221, 0.001]], 32, 12), hm, '#17161a', PBR.fur);
       const dome = cached('dome', () => {
         const g = latheG([[0.226, 0.0], [0.224, 0.05], [0.2, 0.11], [0.15, 0.16], [0.08, 0.19], [0.001, 0.2]], 40, 12).clone();
         const p = g.attributes.position;
@@ -2082,8 +2117,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       HP(dome, hm, (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 40); return [0, 1, 2].map(i => red[i] + (redD[i] - red[i]) * k * 0.6); }, [0.72, 0, 0.9, 0], { olc: '#3a0a0c' });
       const tm = hm.clone().multiply(xf(0, 0.2, 0));
       HP(cylG(0.026, 0.034, 0.03, 12), tm.clone().multiply(xf(0, 0.012, 0)), C.gold, PBR.gold, { ol: false });
-      if (emp) { HP(sphG(10, 8), tm.clone().multiply(xf(0, 0.04, 0, 0, 0, 0, 0.022)), C.gold, PBR.gold, { ol: false }); HP(sphG(14, 10), tm.clone().multiply(xf(0, 0.085, 0, 0, 0, 0, 0.032)), '#f8f4ea', PBR.pearl, { ol: false }); HP(coneG(0.01, 0.03, 8), tm.clone().multiply(xf(0, 0.125, 0)), C.gold, PBR.gold, { ol: false }); }
-      else {
+      {
         const btn = old || /2f3560/i.test(col) ? '#c0392b' : '#2f5fa8';
         HP(sphG(12, 10), tm.clone().multiply(xf(0, 0.05, 0, 0, 0, 0, 0.028)), btn, PBR.jewel, { ol: false });
         if (K.plume !== 0) {
