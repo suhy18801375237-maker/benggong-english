@@ -41,6 +41,10 @@ button:disabled { cursor: default; }
   text-shadow: 1.4px 0 var(--o), -1.4px 0 var(--o), 0 1.4px var(--o), 0 -1.4px var(--o), 1px 1px var(--o), -1px 1px var(--o), 1px -1px var(--o), -1px -1px var(--o), 0 3px 6px rgba(0, 0, 0, 0.3); }
 .w-float.skill { font: 600 13px/1 var(--f-body); padding: 3px 8px; border-radius: 8px; background: rgba(42, 26, 23, 0.78); color: var(--gold2); text-shadow: none; }
 .w-float.skill.crit { background: var(--red); color: #fff3c4; }
+.w-float.meow { --o: #8a2c4a; --o2: #4e1328; --glow: rgba(255, 150, 190, 0.55); font: 700 17px/1 var(--f-en); letter-spacing: 0.02em; color: #ffe6ef;
+  text-shadow: 1.4px 0 var(--o), -1.4px 0 var(--o), 0 1.4px var(--o), 0 -1.4px var(--o), 1px 1px var(--o), -1px 1px var(--o), 1px -1px var(--o), -1px -1px var(--o), 0 3px 8px var(--glow); }
+.w-float.meow::before { content: ''; display: inline-block; width: 15px; height: 14px; margin-right: 5px; vertical-align: -1px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 22'%3E%3Cpath fill='%23ff7aa8' stroke='%23a3264f' stroke-width='1.6' d='M12 20.5S2 14.2 2 7.6C2 4.5 4.4 2 7.4 2c1.9 0 3.6 1 4.6 2.6C13 3 14.7 2 16.6 2 19.6 2 22 4.5 22 7.6c0 6.6-10 12.9-10 12.9z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .b-bars { display: flex; flex-direction: column; gap: 2px; width: 70px; margin-top: 2px; }
 .b-bars i { display: block; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.45); overflow: hidden; }
 .b-bars i b { display: block; height: 100%; width: 100%; background: #4cc46a; transition: width 0.35s ease; }

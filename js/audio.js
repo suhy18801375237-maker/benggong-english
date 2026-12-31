@@ -412,6 +412,47 @@ export function ambient(name, v = 1, pan = 0, n = 1) {
       for (let i = 0, m = 2 + Math.floor(r() * 4), t0 = t; i < m; i++, t0 += 0.07 + r() * 0.06) { const f = 3400 + r() * 1300; tone(t0, f, f * (0.62 + r() * 0.15), 0.06, 0.03); }
       break;
     }
+    case 'meow': case 'mrrp': { // palace cat: a sawtooth voice through two moving formants, mouth opening /m/ -> /a/ -> /u/
+      const trill = name === 'mrrp', dur = trill ? 0.26 + r() * 0.08 : 0.5 + r() * 0.28, f0 = (trill ? 380 : 470) * (0.88 + r() * 0.26);
+      const o = c.createOscillator(), g = c.createGain(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(), lp = c.createBiquadFilter(), g2 = c.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.linearRampToValueAtTime(f0 * (trill ? 1.35 : 1.55), t + dur * 0.35);
+      o.frequency.linearRampToValueAtTime(f0 * (trill ? 1.2 : 0.9), t + dur);
+      b1.type = 'bandpass'; b1.Q.value = 3.2; b2.type = 'bandpass'; b2.Q.value = 4.5; lp.type = 'lowpass'; lp.frequency.value = 3600;
+      for (const [f, a, mid, end] of [[b1.frequency, 520, 1150, 680], [b2.frequency, 1300, 2500, 1050]]) {
+        f.setValueAtTime(a, t); f.linearRampToValueAtTime(mid, t + dur * 0.3); f.linearRampToValueAtTime(end, t + dur);
+      }
+      g2.gain.value = 0.55;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(trill ? 0.05 : 0.075, t + 0.06);
+      g.gain.linearRampToValueAtTime(trill ? 0.055 : 0.085, t + dur * 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      if (trill) { // the rolled r: a fast tremolo on the voice
+        const lfo = c.createOscillator(), lg = c.createGain(), dc = c.createGain();
+        lfo.frequency.value = 24 + r() * 6; lg.gain.value = 0.5; dc.gain.value = 0.5;
+        lfo.connect(lg).connect(dc.gain); o.connect(dc);
+        lfo.start(t); lfo.stop(t + dur + 0.05);
+        dc.connect(b1); dc.connect(b2);
+      } else { o.connect(b1); o.connect(b2); }
+      b1.connect(g); b2.connect(g2).connect(g); g.connect(lp).connect(out);
+      o.start(t); o.stop(t + dur + 0.05);
+      env2(c, out, t + 0.02, 0.05, dur * 0.4, 0.12, 0.006, 'bandpass', 3200, 1.2); // a little breath
+      break;
+    }
+    case 'purr': { // a contented purr: low noise pulsing about 26 times a second, breathing in and out twice
+      const f = c.createBiquadFilter(), g = c.createGain(), am = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(), s = c.createBufferSource();
+      s.buffer = noiseBuf(c); s.loop = true;
+      f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = 1.4;
+      lfo.frequency.value = 24 + r() * 5; lg.gain.value = 0.5; am.gain.value = 0.5;
+      lfo.connect(lg).connect(am.gain);
+      g.gain.setValueAtTime(0.0001, t);
+      for (let i = 0; i < 2; i++) { const t0 = t + i * 0.9; g.gain.exponentialRampToValueAtTime(0.09, t0 + 0.3); g.gain.exponentialRampToValueAtTime(0.02, t0 + 0.85); }
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+      s.connect(f).connect(am).connect(g).connect(out);
+      s.start(t, r() * 0.5); s.stop(t + 2); lfo.start(t); lfo.stop(t + 2);
+      break;
+    }
     case 'caw': { // 乌鸦：sawtooth 过两个带通，声音发扁，音高往下掉
       const b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter();
       b1.type = 'bandpass'; b1.frequency.value = 1300; b1.Q.value = 2.2; b1.connect(out);

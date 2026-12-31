@@ -5,6 +5,7 @@
 import { MAPS, spotXZ } from './maps.js';
 import { createKoi } from './koi.js';
 import { createBirds } from './birds.js';
+import { createCats } from './cats.js';
 import { createButterflies } from './butterflies.js';
 import { createWaterLife } from './waterlife.js';
 import { createMirror } from './puddles.js';
@@ -632,6 +633,16 @@ float chHole() {
     if (_bv.z > 1) return;
     opts.onSound(kind, v * v, Math.max(-1, Math.min(1, _bv.x)) * 0.7, n);
   } });
+  // palace cats (cats.js): loafing or asleep beside walls and steps; a tap gets a meow and a heart
+  const cats = createCats(T, scene, {
+    onSound: (kind, x, z) => {
+      if (!opts.onSound || mode !== 'world') return;
+      const me = ents.get('me'), cx = me ? me.x : want.tx, cz = me ? me.z : want.tz, v = Math.max(0.45, 1 - Math.hypot(x - cx, z - cz) / 15);
+      _bv.set(x, groundY(x, z), z).project(camera);
+      opts.onSound(kind, v, Math.max(-1, Math.min(1, _bv.x)) * 0.7, 1);
+    },
+    onHeart: (x, y, z) => floatAt(new T.Vector3(x, y, z), 'Meow~', 'meow'),
+  });
   function waterPoint(w) {
     if (w.kind === 'rect') return [w.x0 + Math.random() * (w.x1 - w.x0), w.z0 + Math.random() * (w.z1 - w.z0)];
     const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * 0.75;
@@ -3268,6 +3279,13 @@ void main() {
     }
     if (best) { (mode === 'battle' ? opts.onUnit : opts.onEnt)?.(best.id); return; }
     if (mode !== 'world') return;
+    const cat = cats.pick(project, x, y);
+    if (cat) {
+      cats.poke(cat);
+      const me = ents.get('me');
+      if (me && !me.path.length) me.want = Math.atan2(cat.x - me.x, cat.z - me.z);
+      return;
+    }
     ndc.set((x / r.width) * 2 - 1, -(y / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     // 地面有高低（台基、桥）：先按 y=0 求交，再按那一点的地面高度重求两次
@@ -3497,6 +3515,23 @@ void main() {
     p[0] += v[0] * dt; p[1] += v[1] * dt;
   }
   const _tt = new T.Vector3();
+  // Ambient walkers keep a little personal space instead of walking through people: someone up to 1.4 ahead or
+  // beside them makes them veer to the side away from that person, someone pressed closer than 0.6 also pushes
+  // them straight apart. The path still pulls them back once past. A step off the walkable grid is not taken.
+  function sidestep(e, ux, uz, dt) {
+    let ax = 0, az = 0;
+    for (const o of ents.values()) {
+      if (o === e || o.hidden || o.inBattle) continue;
+      const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz);
+      if (d > 1.4 || d < 1e-4 || ox * ux + oz * uz > 0.15) continue; // out of reach, or already behind
+      const s = ox * -uz + oz * ux >= 0 ? 1 : -1, w = (1.4 - d) / 1.4;
+      ax += -uz * s * w; az += ux * s * w;
+      if (d < 0.6) { ax += (ox / d) * (0.6 - d) * 2; az += (oz / d) * (0.6 - d) * 2; }
+    }
+    if (!ax && !az) return;
+    const k = 1.1 * e.speed * dt, nx = e.x + ax * k, nz = e.z + az * k;
+    if (free(ciOf(nx), cjOf(nz))) { e.x = nx; e.z = nz; }
+  }
   function stepEnt(e, dt, now) {
     const talking = !!(lookAt && lookAt.close && mode === 'world');
     if (e.path.length) {
@@ -3505,6 +3540,7 @@ void main() {
       if (d > 0.001) e.want = Math.atan2(dx, dz);
       if (d <= sp) { e.x = tx; e.z = tz; e.path.shift(); } else { e.x += (dx / d) * sp; e.z += (dz / d) * sp; }
       e.moving = true;
+      if ((e.route || e.wander) && !e.inBattle && d > 0.001) sidestep(e, dx / d, dz / d, dt);
       if (!e.path.length) { e.moving = false; if (e.route) e.idleAt = now + e.route.wait[0] + Math.random() * e.route.wait[1]; const r = e.done; e.done = null; r && r(true); }
     } else {
       e.moving = false;
@@ -3846,6 +3882,11 @@ void main() {
       const st = spotXZ(id, MAPS[id].start) || [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2], rm = reachMask(st[0], st[1]);
       const mbB = typeof mb.blocked === 'function' ? mb.blocked : () => false;
       birds.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low');
+      try {
+        // cats keep off every spot the story stands people on; the cell a cat sits in is taken out of the walk grid
+        const taken = cats.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low', Object.values(MAPS[id].spots || {}));
+        for (const [x, z] of taken) blocked[cjOf(z) * NX + ciOf(x)] = 1;
+      } catch (err) { console.warn('[cats]', err); cats.clear(); }
     } catch (err) { console.warn('[birds]', err); birds.clear(); }
     try { butterflies.setMap(id, mb.blooms, groundY, quality === 'low'); } catch (err) { console.warn('[butterflies]', err); butterflies.clear(); }
     try { wlife.setMap(id, mb.perches, quality === 'low', { bounds: b, anchor: spotXZ(id, MAPS[id].start) }); } catch (err) { console.warn('[waterlife]', err); wlife.clear(); }
@@ -3933,6 +3974,7 @@ void main() {
     if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); try { wlife.setWater(wmap); } catch (err) { console.warn('[waterlife]', err); } koiSet = true; } }
     koi.update(dt, now, nightK, motionOff(), mode === 'world');
     birds.update(dt, now, nightK, motionOff(), mode === 'world', ents);
+    cats.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     butterflies.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     wlife.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
