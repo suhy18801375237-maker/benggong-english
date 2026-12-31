@@ -119,6 +119,16 @@ function world3d(T, el, opts) {
   }
   const DPR = window.devicePixelRatio || 1;
   const prFor = q => Math.min(DPR, q === 'high' ? 1.6 : 1.5);
+  // Phones run the low tier, but most can afford the post chain without its AO pass: grading, vignette, a light bloom and the
+  // tilt-shift that gives the diorama look. On when the tier was picked automatically and the GPU can render to half-float
+  // targets; the frame-time check below turns it off first if the phone cannot keep up.
+  const canPost = () => !!(renderer.capabilities.isWebGL2 && (renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float')));
+  let postLite = quality === 'low' && !(opts.quality === 'high' || opts.quality === 'low') && !(navigator.deviceMemory && navigator.deviceMemory <= 2) && canPost();
+  {
+    const gl = renderer.getContext(), dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    if (dbg && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)))) postLite = false;
+  }
+  const postOn = () => quality === 'high' || postLite;
   renderer.setPixelRatio(prFor(quality));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -134,12 +144,12 @@ function world3d(T, el, opts) {
   const vignette = document.createElement('div');
   Object.assign(vignette.style, { position: 'absolute', inset: '0', pointerEvents: 'none', background: 'radial-gradient(ellipse at 50% 46%, rgba(0,0,0,0) 58%, rgba(30,14,10,0.28) 100%)' });
   el.insertBefore(vignette, labels);
-  vignette.style.display = quality === 'high' ? 'none' : '';
+  vignette.style.display = postOn() ? 'none' : '';
   let post = null, postLoading = null;
   // 后期管线按需加载；像素比高时 2 倍多重采样就够，省一半带宽
   function ensurePost() {
     if (post || postLoading) return;
-    postLoading = import('./post.js').then(m => { postLoading = null; if (quality !== 'high' || post) return; post = m.createPost(T, renderer, { msaa: renderer.getPixelRatio() >= 1.5 ? 2 : 4, camera }); resize(); }).catch(err => { console.warn('post.js 加载失败，改用直出', err); });
+    postLoading = import('./post.js').then(m => { postLoading = null; if (!postOn() || post) return; post = m.createPost(T, renderer, { msaa: renderer.getPixelRatio() >= 1.5 ? 2 : 4, camera }); resize(); }).catch(err => { console.warn('post.js 加载失败，改用直出', err); });
   }
   function dropPost() { if (post) { try { post.dispose(); } catch { /* 已释放 */ } post = null; } }
 
@@ -2394,21 +2404,91 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
   blobs.renderOrder = 1;
   blobs.count = 0;
   scene.add(blobs);
+  // ---------- Silhouette shadows on the low tier (phones) ----------
+  // The high tier redraws a real shadow map with the people in it every other frame; phones keep a static map of the
+  // scenery, so people only had the soft blob and looked like they floated. Here the people alone (layer SIL) are drawn
+  // white-on-black from the sun into a small mask with the same framing as the sun's shadow camera, and a decal under each
+  // person, stretched away from the sun, darkens the ground where the mask says the sun is blocked: a real silhouette
+  // shadow for two cheap draws (the people again, flat white; then one instanced quad per person).
+  const SIL = 3, SILN = 1024;
+  const silRT = new T.WebGLRenderTarget(SILN, SILN, { depthBuffer: false, stencilBuffer: false, generateMipmaps: false });
+  const silCam = new T.OrthographicCamera(-1, 1, 1, -1, 0.5, 100);
+  silCam.layers.set(SIL);
+  const silMat = new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide, fog: false });
+  const silU = { tSil: { value: silRT.texture }, uVP: { value: new T.Matrix4() }, uK: { value: 0.58 }, uColor: { value: new T.Color('#2a1c24') }, uTexel: { value: new T.Vector2(1.6 / SILN, 1.6 / SILN) } };
+  const silDec = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+    uniforms: silU, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    vertexShader: `uniform mat4 uVP;
+varying vec4 vS;
+varying vec2 vUv;
+void main() {
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vS = uVP * w; vUv = uv;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`,
+    fragmentShader: `uniform sampler2D tSil;
+uniform vec2 uTexel;
+uniform float uK;
+uniform vec3 uColor;
+varying vec4 vS;
+varying vec2 vUv;
+void main() {
+  vec2 p = vS.xy / vS.w * 0.5 + 0.5;
+  if (p.x <= 0.0 || p.y <= 0.0 || p.x >= 1.0 || p.y >= 1.0) discard;
+  float s = texture2D(tSil, p).r * 0.36 + (texture2D(tSil, p + vec2(uTexel.x, 0.0)).r + texture2D(tSil, p - vec2(uTexel.x, 0.0)).r
+    + texture2D(tSil, p + vec2(0.0, uTexel.y)).r + texture2D(tSil, p - vec2(0.0, uTexel.y)).r) * 0.16;
+  float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x) * smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.9, vUv.y);
+  float a = s * edge * uK;
+  if (a < 0.004) discard;
+  gl_FragColor = vec4(uColor, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+  }), BLOBS);
+  silDec.frustumCulled = false;
+  silDec.renderOrder = 1;
+  silDec.count = 0;
+  scene.add(silDec);
+  const silOn = () => quality !== 'high' && mode === 'world' && nightK < 0.97;
+  const _silC = new T.Color();
+  function renderSil() {
+    const sc = sun.shadow.camera;
+    Object.assign(silCam, { left: sc.left, right: sc.right, top: sc.top, bottom: sc.bottom, near: sc.near, far: sc.far });
+    silCam.updateProjectionMatrix();
+    silCam.position.copy(sun.position); silCam.up.set(0, 1, 0); silCam.lookAt(sun.target.position); silCam.updateMatrixWorld();
+    silU.uVP.value.multiplyMatrices(silCam.projectionMatrix, silCam.matrixWorldInverse);
+    const ov = scene.overrideMaterial, bg = scene.background, ca = renderer.getClearAlpha(), ac = renderer.autoClear;
+    renderer.getClearColor(_silC);
+    scene.overrideMaterial = silMat; scene.background = null; renderer.autoClear = false;
+    renderer.setRenderTarget(silRT); renderer.setClearColor(0x000000, 1); renderer.clear(true, false, false);
+    renderer.render(scene, silCam);
+    scene.overrideMaterial = ov; scene.background = bg; renderer.autoClear = ac;
+    renderer.setClearColor(_silC, ca); renderer.setRenderTarget(null);
+  }
   const _bm = new T.Matrix4(), _bq = new T.Quaternion(), _bs = new T.Vector3(), _bp = new T.Vector3(), _up = new T.Vector3(0, 1, 0);
   function layoutBlobs(list) {
-    let n = 0;
+    let n = 0, m = 0;
     const lx = -sunDir.x, lz = -sunDir.z, ll = Math.hypot(lx, lz) || 1, ang = Math.atan2(lx, lz);
     const k = Math.min(0.35, (1 - sunDir.y) * 0.5) * (1 - nightK);
+    // silhouette decals: from just behind the feet out to the tip of the shadow (longer when the sun is low)
+    const sil = silOn(), L = Math.min(2.6, 1.3 * Math.hypot(sunDir.x, sunDir.z) / Math.max(0.25, sunDir.y));
+    _bq.setFromAxisAngle(_up, ang);
     for (const e of list) {
       if (n >= BLOBS || e.hidden || !e.root.visible || e.kind === 'ghost') continue;
       const s = e.s * (e.kind === 'dummy' ? 0.85 : 1), up = Math.max(0, e.y + e.body.position.y), shr = 1 / (1 + up * 1.6);
       _bp.set(e.root.position.x + (lx / ll) * k * 0.25 * s, e.root.position.y - up + 0.012, e.root.position.z + (lz / ll) * k * 0.25 * s);
-      _bq.setFromAxisAngle(_up, ang);
       _bs.set(0.66 * s * shr, 1, (0.66 + k * 0.5) * s * shr);
       blobs.setMatrixAt(n++, _bm.compose(_bp, _bq, _bs));
+      if (!sil) continue;
+      const along = (L + 0.75) * e.s, back = 0.4 * e.s;
+      _bp.set(e.root.position.x + (lx / ll) * (along / 2 - back), e.root.position.y - up + 0.016, e.root.position.z + (lz / ll) * (along / 2 - back));
+      _bs.set(1.15 * e.s, 1, along);
+      silDec.setMatrixAt(m++, _bm.compose(_bp, _bq, _bs));
     }
     blobs.count = n;
     blobs.instanceMatrix.needsUpdate = true;
+    silDec.count = m;
+    silDec.instanceMatrix.needsUpdate = true;
   }
 
   // ---------- 人物实体 ----------
@@ -2440,7 +2520,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     headPivot.add(hm);
     meshes.push(hm);
     const depth = charDepth(U);
-    for (const m of meshes) { m.customDepthMaterial = depth; m.receiveShadow = !inBattle; m.castShadow = quality === 'high' && kind !== 'ghost'; }
+    for (const m of meshes) { m.customDepthMaterial = depth; m.receiveShadow = !inBattle; m.castShadow = quality === 'high' && kind !== 'ghost'; if (kind !== 'ghost') m.layers.enable(SIL); }
     let wisp = null;
     if (kind === 'ghost') {
       wisp = new T.Group();
@@ -2638,6 +2718,7 @@ void main() {
       mt.envMapIntensity = 0.9;
       if (mt.map) { mt.map.colorSpace = T.SRGBColorSpace; mt.map.anisotropy = 4; }
       m.castShadow = quality === 'high';
+      m.layers.enable(SIL);
       m.receiveShadow = !e.inBattle;
       m.frustumCulled = false;
       mats.push(mt); meshes.push(m);
@@ -3226,7 +3307,7 @@ void main() {
   const ro = new ResizeObserver(resize);
   ro.observe(el);
   resize();
-  if (quality === 'high') ensurePost();
+  if (postOn()) ensurePost();
 
   // ---------- 光照：每张图按 maps.js 的 light 预设（scenery 给的太阳方向、天色、雾优先），夜里统一换月光 ----------
   scene.fog = new T.Fog('#efe6dc', 46, 128);
@@ -3249,6 +3330,7 @@ void main() {
   const NIGHT_L = lightOf(NIGHT, null);
   NIGHT_L.sea.set('#232445');
   let dayL = lightOf(LIGHTS.spring_day, null);
+  const gradeLite = {};
   const grade = { ao: 0.85, aoRadius: 0.6, bloom: 0.2, thresh: 1.6, exposure: 1, sat: 1.08, contrast: 1.04, vig: 0.3, warm: new T.Color(1, 1, 1), teal: new T.Color(0, 0, 0), tilt: [0.55, 0.5, 0.3, 0.28], dof: [0, 10, 2.5, 2.5], time: 0 };
   function rebuildEnv() {
     if (envDay) envDay.dispose();
@@ -3311,6 +3393,7 @@ void main() {
     grade.thresh = lerpN(1.6, 0.85, k);
     renderer.toneMappingExposure = grade.exposure;
     blobMat.opacity = (quality === 'high' ? 0.38 : 0.5) * lerpN(1, 0.7, k);
+    silU.uK.value = 0.58 * lerpN(1, 0, k);
   }
   function seasonParticles() {
     const [fk, col, size] = SEASON[season] || SEASON.spring;
@@ -3763,6 +3846,7 @@ void main() {
       if (frames === 150) {
         if (slowSum / frames > 0.03) {
           if (quality === 'high' && autoQ) { setQuality('low', true); frames = 0; slowSum = 0; }
+          else if (postLite) { postLite = false; dropPost(); vignette.style.display = ''; resize(); frames = 0; slowSum = 0; }
           else { degraded = true; renderer.setPixelRatio(1); renderer.shadowMap.enabled = false; sun.castShadow = false; resize(); }
         } else degraded = true;
       }
@@ -3865,13 +3949,15 @@ void main() {
     G_U.uHairL.value.copy(sunDir).transformDirection(camera.matrixWorldInverse);
     G_U.uHairC.value.copy(sun.color).multiplyScalar(sun.intensity);
     // 画
+    if (silDec.count) renderSil();
     if (mode === 'world') mirror.render(camera, 0.72);
-    if (quality === 'high' && post) {
+    if (post && postOn()) {
       grade.time = now / 16;
       if (mode === 'battle') { grade.tilt = [0.4, 0.5, 0.32, 0.28]; grade.dof[0] = 0; }
       else if (lookAt && lookAt.close) { grade.tilt = [0.25, 0.5, 0.3, 0.28]; grade.dof = [0.85, cam.dist, 2.2, 2.6]; }
       else { grade.tilt = [0.55, 0.5, 0.3, 0.28]; grade.dof[0] = 0; }
-      post.render(scene, camera, grade);
+      if (quality !== 'high') { Object.assign(gradeLite, grade); gradeLite.ao = 0; }
+      post.render(scene, camera, quality === 'high' ? grade : gradeLite);
       const st = post.stats();
       info.calls = st.sceneCalls; info.tris = st.sceneTris;
     } else {
@@ -3921,16 +4007,19 @@ void main() {
     if (q === 'auto') { autoQ = true; q = autoQuality(); }
     else if (!fromAuto) autoQ = false;
     if (q !== 'high' && q !== 'low') return;
-    if (q === quality) return;
+    const lite = q === 'low' && autoQ && !fromAuto && canPost();
+    if (q === quality && lite === postLite) return;
+    postLite = q === 'low' && (fromAuto ? false : lite);
+    if (q === quality) { if (postOn()) ensurePost(); else dropPost(); vignette.style.display = postOn() ? 'none' : ''; resize(); return; }
     quality = q;
     renderer.setPixelRatio(prFor(q));
     sun.shadow.mapSize.set(shadowSize(q), shadowSize(q));
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     for (const l of plights) { l.visible = q === 'high'; l.intensity = 0; }
-    vignette.style.display = q === 'high' ? 'none' : '';
+    vignette.style.display = postOn() ? 'none' : '';
     petalGeo.setDrawRange(0, q === 'high' ? PN : 70);
     for (const e of [...ents.values(), ...bents.values()]) for (const m of e.meshes) m.castShadow = q === 'high' && e.kind !== 'ghost';
-    if (q === 'high') ensurePost(); else dropPost();
+    if (postOn()) ensurePost(); else dropPost();
     applyNight(nightK);
     resize();
     shadowDirty = true;
@@ -4281,7 +4370,7 @@ void main() {
     pause() { running = false; },
     resume() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } },
     // 测试页用：帧率、绘制次数、三角数等；镜头档（far 远景 / mid 平常 / near 近景）
-    stats: () => ({ fps: +fps.toFixed(1), ms: +frameMs.toFixed(2), calls: info.calls, tris: info.tris, quality, post: !!post, map: mapId, ents: ents.size + bents.size, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : 0, pr: renderer.getPixelRatio() }),
+    stats: () => ({ fps: +fps.toFixed(1), ms: +frameMs.toFixed(2), calls: info.calls, tris: info.tris, quality, post: !!post, lite: postLite, map: mapId, ents: ents.size + bents.size, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : 0, pr: renderer.getPixelRatio() }),
     view(v) {
       camLift = 0;
       if (v === 'far') { lookAt = null; zoom = 1.7; want.el = 1.05; }
