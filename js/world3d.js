@@ -1913,9 +1913,18 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       RH(coneG(0.026, 0.15, 10), xf(0, 1.37, 0.02), '#d0d4da', PBR.silver);
       RH(sphG(10, 8), xf(0, 1.25, 0.02, 0, 0, 0, 0.045, 0.06, 0.045), '#c0262d', PBR.silk, { ol: false });
     }
-    if (K.whisk) { // 拂尘
-      RH(cylG(0.008, 0.01, 0.2, 8), xf(0, 0.06, 0.03, 0.5, 0, 0), '#6b4a2a', PBR.wood, { ol: false });
-      RH(coneG(0.04, 0.24, 12), xf(0, -0.04, 0.1, 0.5 + Math.PI, 0, 0), '#f4f1ea', PBR.cotton, { ol: false });
+    if (K.whisk) { // 拂尘: red-lacquered handle with gold ends; a bundle of white horsehair springs from the top, arcs forward and falls
+      const hf = xf(0, 0, 0.03, 0.45, 0, 0), HW = (g, m, c, pbr) => RH(g, hf.clone().multiply(m), c, pbr, { ol: false });
+      HW(cylG(0.0085, 0.0105, 0.26, 10), xf(0, 0.06, 0), '#7a2a22', PBR.enamel);
+      HW(cylG(0.015, 0.012, 0.03, 12), xf(0, 0.2, 0), C.gold, PBR.gold);
+      HW(sphG(10, 8), xf(0, -0.072, 0, 0, 0, 0, 0.0135), C.gold, PBR.gold);
+      const r0 = [0, 0.215 * Math.cos(0.45), 0.03 + 0.215 * Math.sin(0.45)], ry = new T.Vector3(...r0).applyMatrix4(right).y;
+      const tones = ['#f7f4ee', '#ece5d8', '#fbf9f4', '#e6dfd0'];
+      for (let k = 0; k < 12; k++) { // strands fan out a little and differ in length, so the tuft reads as hair, not a cone
+        const dx = ((k / 11) * 2 - 1) * 0.026, dz = ((k % 3) - 1) * 0.011, L = 0.33 + ((k * 37) % 7) * 0.009;
+        const P = [[0, 0, 0], [dx * 0.4, 0.025, 0.035 + dz], [dx * 0.8, 0, 0.075 + dz], [dx * 1.1, -0.1, 0.095 + dz], [dx * 1.3, -L * 0.62, 0.085 + dz], [dx * 1.45, -L, 0.07 + dz]].map(([x, y, z]) => [r0[0] + x, r0[1] + y, r0[2] + z]);
+        RH(taperG(P, 0.0135, 0.004, 14, 6), xf(0, 0, 0), tones[k % 4], PBR.silk, { ol: false, tas: [ry, 0.34] });
+      }
     }
     if (K.nails) for (const dx of [-0.012, 0.012]) RH(coneG(0.007, 0.075, 8), xf(dx, -0.045, 0.03, Math.PI - 0.5, 0, 0), C.gold, PBR.gold, { ol: false });
     // Carried things for palace walkers (mods tray / basket). Both rest where the folded hands meet in front of the
@@ -3276,6 +3285,7 @@ void main() {
     let a0 = P[0] - sw * amp * wk + br * 0.012, r0 = P[1], a1 = P[2] + sw * amp * wk + br * 0.012, r1 = P[3];
     if (ps === 'spear') a1 = P[2] + br * 0.01;
     if (e.kind === 'ghost') { a0 = 0.3 + Math.sin(t * 2.6) * (still ? 0 : 0.3); a1 = 0.3 - Math.sin(t * 2.6) * (still ? 0 : 0.3); r0 = r1 = 0.25; }
+    if (wk > 0.05 && e.armOver && e.armOver.a === e.gestA) e.armOver.k *= Math.max(0, 1 - dt * 6); // a talking gesture gives way to the walk
     if (e.armOver && e.armOver.k > 0.001) { const o = e.armOver.a, k = e.armOver.k; a0 += (o[0] - a0) * k; r0 += (o[1] - r0) * k; a1 += (o[2] - a1) * k; r1 += (o[3] - r1) * k; }
     U.uArm.value.set(a0, r0, a1, r1);
     U.uFeet.value.set(sw * 0.055 * wk, -sw * 0.055 * wk);
@@ -3800,6 +3810,27 @@ void main() {
     const from = o.k;
     return tween(ms, k => { o.k = from * (1 - k); }, ease.inOut);
   }
+  // Talking hands: on a longer line the speaker gestures once (an open palm, a raised hand, a hand to the chest),
+  // chosen by stance, so folded hands mostly stay folded and spears stay put. Skipped mid-walk, in fights, or when carrying
+  const GEST = {
+    side: [[0.1, 0.06, 0.8, 0.22], [0.5, 0.38, 0.5, 0.38], [0.1, 0.06, 1.15, -0.05]],
+    fold: [[0.96, -0.56, 0.96, -0.56], [0.78, -0.5, 0.62, 0.12], [0.78, -0.5, 1.25, -0.8]],
+    back: [[-0.32, -0.2, 0.62, 0.12]],
+  };
+  function gesture(e, ms, force) {
+    const set = GEST[e.K.pose];
+    if (!set || mode !== 'world' || e.anim || e.ko || e.moving || e.K.carry || ms < 1500) return;
+    if (e.armOver && e.armOver.k > 0.05) return;
+    const now = performance.now();
+    if (force == null && (now - (e.gestAt || 0) < 2600 || Math.random() < 0.3)) return;
+    e.gestAt = now;
+    let i = force ?? Math.floor(Math.random() * set.length);
+    if (force == null && set.length > 1 && i === e.gestI) i = (i + 1) % set.length;
+    e.gestI = i;
+    const a = set[i % set.length], hold = Math.min(1100, ms * 0.4);
+    e.gestA = a;
+    armTo(e, a, 380).then(() => new Promise(r => setTimeout(r, hold))).then(() => { if (e.armOver && e.armOver.a === a) armBack(e, 520); });
+  }
   // 晋位：身边一圈金光
   function promoteFx(e) {
     const y = e.gy ?? groundY(e.x, e.z);
@@ -3846,7 +3877,8 @@ void main() {
     screen(id) { const e = get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); const r = cv.getBoundingClientRect(); return { x: r.left + scr.x, y: r.top + scr.y, vis: scr.vis }; },
     face(id, x, z) { const e = get(id); if (e) { e.want = Math.atan2(x - e.x, z - e.z); e.peekUntil = 0; } },
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
-    talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; },
+    talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
+    gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture
     place(id, x, z, face) { const e = get(id); if (!e) return; if (e.done) { const r = e.done; e.done = null; r(false); } e.path = []; e.x = e.px = x; e.z = e.pz = z; e.gy = null; if (face != null) e.face = e.want = face; },
     go(id, x, z, near = 0, speed) { const e = ents.get(id); if (!e) return Promise.resolve(false); if (speed) e.speed = speed; return go(e, x, z, near); },
     stop(id) { const e = ents.get(id); if (e) { e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } } },
