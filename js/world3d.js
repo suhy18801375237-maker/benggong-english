@@ -740,7 +740,7 @@ vec3 chRot(vec3 q, float sd, vec2 a) {
   if (sd != 0.0) objectNormal = chRot(objectNormal, sd, sd > 0.0 ? uArm.xy : uArm.zw); }`;
   const CH_V_BEGIN = `vec3 transformed = vec3(position);
 #ifndef CH_DEPTH
-if (rig.w > 0.5) { vec4 chMv = modelViewMatrix * vec4(position, 1.0); transformed += normalize(sn) * uSh.w * clamp(-chMv.z / 11.0, 0.6, 2.2); }
+if (rig.w > 0.5) { vec4 chMv = modelViewMatrix * vec4(position, 1.0); transformed += normalize(sn) * uSh.w * clamp(-chMv.z / 11.0, 0.6, 2.2) * (rig.w * 2.0 - 1.0); }
 vC2 = c2; vPbr = pbr; vOl = rig.w;
 #ifdef CH_FACE
 vHT = normalMatrix * (vec3(0.0, 1.0, 0.0) - objectNormal * objectNormal.y);
@@ -939,6 +939,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       const c2 = lin(p.c2 || '#ffffff'), pb = p.pbr || PBR.silk, arm = p.arm || 0;
       const cf = typeof p.col === 'function' ? p.col : null, cc = cf ? null : lin(p.col || '#ffffff');
       const oc = p.olc ? lin(p.olc) : cf ? null : olOf(p.col || '#ffffff');
+      const olw = p.olw == null ? 1 : 0.5 + 0.5 * p.olw; // outline width share, kept above 0.5 so the shell still reads as outline
       const base = vo;
       for (let i = 0; i < cnt; i++) {
         v.fromBufferAttribute(pos, i);
@@ -991,7 +992,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
         CO[d] = o[0]; CO[d + 1] = o[1]; CO[d + 2] = o[2];
         C2[d] = C2[s]; C2[d + 1] = C2[s + 1]; C2[d + 2] = C2[s + 2];
         for (let q = 0; q < 4; q++) { PB[(vo + i) * 4 + q] = PB[(base + i) * 4 + q]; RG[(vo + i) * 4 + q] = RG[(base + i) * 4 + q]; }
-        RG[(vo + i) * 4 + 3] = 1;
+        RG[(vo + i) * 4 + 3] = olw;
       }
       for (let t = 0; t < ic; t += 3) {
         const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
@@ -1955,8 +1956,11 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       }
       const hy = -armLen - 0.035;
       const gl = K.sleeve === 'puff' && !child, hcol = gl ? '#fbf8f2' : skin, hp = gl ? PBR.cotton : PBR.skin;
-      A(sphG(14, 10), xf(0, hy, 0.012, 0, 0, 0, 0.043, 0.05, 0.037), hcol, hp); // 手掌（扁一点的连指）+ 朝里朝前的一个小指头
-      A(sphG(10, 8), xf(-sd * 0.03, hy + 0.01, 0.03, 0.3, 0, -sd * 0.55, 0.015, 0.023, 0.015), hcol, hp, { ol: false });
+      // Hand: a flattened mitten (fingers together) with a thumb standing off its front-inner side. Both get a fine, warm
+      // outline instead of the heavy dark ring, so the pair reads as hands rather than two balls under the cuffs.
+      const hol = { olc: mixHex(hcol, '#7a3a2a', 0.5), olw: 0.5 };
+      A(sphG(14, 10), xf(0, hy, 0.01, 0, 0, 0, 0.039, 0.05, 0.032), hcol, hp, hol);
+      A(sphG(10, 8), xf(-sd * 0.027, hy + 0.008, 0.034, 0.35, 0, -sd * 0.62, 0.016, 0.027, 0.016), hcol, hp, { ...hol, olw: 0.35 });
       if (K.bangle && sd === 1) A(torG(0.047, 0.011, 6, 20), xf(0, hy + 0.045, 0.012, Math.PI / 2, 0, 0), K.bangle, PBR.jewel, { ol: false }); // jade bangle (the nanny)
       handAt.push([sd, am.clone().multiply(xf(0, hy, 0.012))]);
     }
@@ -2028,7 +2032,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     // 两缕垂发：从额角顺着脸边垂到腮边，盖住一点发际线，不像戴了顶帽子
     if (K.hair === 'qing' || K.hair === 'fringe' || K.hair === 'bang') for (const sd of [-1, 1]) {
       const pt = (deg, dy, r) => { const a = (deg * Math.PI) / 180, h = Math.sqrt(1 - dy * dy); return [sd * h * Math.sin(a) * R * r, hc + dy * R * 0.96 * r, h * Math.cos(a) * R * 0.95 * r]; };
-      HP(taperG([pt(58, 0.3, 1.02), pt(66, 0.06, 1.07), pt(71, -0.2, 1.09), pt(71, -0.46, 1.08), pt(67, -0.66, 1.05)], 0.03, 0.011, 12, 8), null, hair, PBR.hair, { olc: '#120e14' }); // sculpted locks hanging straight down in front of the ears to the jaw, as in the portraits
+      HP(taperG([pt(58, 0.3, 1.02), pt(66, 0.06, 1.07), pt(71, -0.2, 1.09), pt(71, -0.46, 1.08), pt(67, -0.66, 1.05)], 0.03, 0.011, 12, 8), null, hair, PBR.hair, { olc: '#120e14', tas: [hc + 0.1 * R, R * 1.6] }); // sculpted locks hanging straight down in front of the ears to the jaw, as in the portraits; the free ends swing a little with the tassel spring (about 0.4 of its travel at the tip, so they never swing into the jaw)
     }
     // 男子辫子
     if (K.hair === 'queue') {
