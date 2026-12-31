@@ -1460,7 +1460,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     if (!P.ghost && !P.dummy) { g.fillStyle = 'rgba(200,118,104,0.4)'; g.beginPath(); g.ellipse(U(0.5), V(0.36), 2.2, 1.6, 0, 0, 7); g.fill(); }
     // 眼睛
     for (const sx of [-1, 1]) {
-      const cx = U(0.5 + sx * (P.ex || 0.19)), cy = V(P.ey || 0.47), w = P.ew * 128, h = P.eh * 96;
+      const EK = P.ghost || P.dummy ? 1 : 1.12; // a touch bigger and wider-set than first tuned, closer to the AI portraits' eyes
+      const cx = U(0.5 + sx * (P.ex || 0.19) * (EK > 1 ? 1.04 : 1)), cy = V(P.ey || 0.47), w = P.ew * 128 * EK, h = P.eh * 96 * EK;
       const ix = cx - sx * w, ox = cx + sx * w;
       // 眉毛：睁眼时自然弯，闭紧时皱眉，瞪圆时扬起
       if (!P.ghost) {
