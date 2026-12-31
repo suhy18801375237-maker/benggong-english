@@ -393,6 +393,69 @@ void main() {
     }
   }
 
+  // ---------- Cloud shadows: soft patches drifting across the grounds (sunlight only, world mode, daytime) ----------
+  // A tileable fbm made once on the CPU and projected along the sun onto every lit surface (ground, roofs, walls, people).
+  // The sun is directional light 0 (shadow casters sort first), so only it is dimmed; the fill and the sky light stay.
+  const CLOUD_TILE = 40; // world units per texture tile: patches of about 6 to 12 units, one or two in view at a time
+  const cloudTex = (() => {
+    const N = 256, out = new Uint8Array(N * N * 4);
+    const rnd = (i, j, sd) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(sd, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+    const sm = t => t * t * (3 - 2 * t);
+    const val = (x, y, L, sd) => {
+      const fx = x * L, fy = y * L, i0 = Math.floor(fx), j0 = Math.floor(fy), tx = sm(fx - i0), ty = sm(fy - j0);
+      const g = (i, j) => rnd(((i % L) + L) % L, ((j % L) + L) % L, sd);
+      const a = g(i0, j0), b = g(i0 + 1, j0), c = g(i0, j0 + 1), d = g(i0 + 1, j0 + 1);
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N, f = 0.5 * val(u, v, 4, 1) + 0.25 * val(u, v, 8, 2) + 0.15 * val(u, v, 16, 3) + 0.1 * val(u, v, 32, 4);
+      const k = (y * N + x) * 4;
+      out[k] = out[k + 1] = out[k + 2] = Math.round(Math.max(0, Math.min(1, f)) * 255); out[k + 3] = 255;
+    }
+    const t = new T.DataTexture(out, N, N, T.RGBAFormat);
+    t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    return t;
+  })();
+  const CLOUD_U = { uCloudTex: { value: cloudTex }, uCloud: { value: new T.Vector4(0.31, 0.17, 1 / CLOUD_TILE, 0) }, uCloudSun: { value: new T.Vector3() } };
+  const CLOUD_GLSL = `uniform sampler2D uCloudTex;
+uniform vec4 uCloud;   // xy drift (uv), z uv per world unit, w strength
+uniform vec3 uCloudSun; // sun direction xz over its height: slides each point along its sunbeam down to y = 0
+float chCloud(vec3 vp) {
+  if (uCloud.w <= 0.0) return 1.0;
+  vec3 wp = transpose(mat3(viewMatrix)) * (vp - viewMatrix[3].xyz);
+  float c = texture2D(uCloudTex, (wp.xz - wp.y * uCloudSun.xz) * uCloud.z + uCloud.xy).r;
+  return max(0.0, 1.0 - uCloud.w * smoothstep(0.44, 0.62, c));
+}`;
+  const LIGHTS_CLOUD = T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tif ( UNROLLED_LOOP_INDEX == 0 ) directLight.color *= chCloud( geometryPosition );');
+  const cloudOk = LIGHTS_CLOUD !== T.ShaderChunk.lights_fragment_begin;
+  function cloudify(sh) {
+    if (!cloudOk || !sh.fragmentShader.includes('#include <lights_fragment_begin>')) return;
+    Object.assign(sh.uniforms, CLOUD_U);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CLOUD_GLSL}`).replace('#include <lights_fragment_begin>', LIGHTS_CLOUD);
+  }
+  const clouded = new WeakSet();
+  let cloudN = 0;
+  function cloudMat(m) {
+    if (!m || clouded.has(m) || !(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) return;
+    clouded.add(m); cloudN++;
+    // keep the material's own program key: by default three.js keys a program on the onBeforeCompile source, which this wrapper replaces
+    const own = k => Object.prototype.hasOwnProperty.call(m, k);
+    const prev = own('onBeforeCompile') ? m.onBeforeCompile : null, prevKey = own('customProgramCacheKey') ? m.customProgramCacheKey : null, prevSrc = prev ? String(prev) : '';
+    m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); cloudify(sh); };
+    m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : prevSrc) + '|cloud'; };
+    m.needsUpdate = true;
+  }
+  const cloudMap = root => root.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) cloudMat(m); });
+  let cloudSky = 1;
+  function cloudStep(dt) {
+    const u = CLOUD_U.uCloud.value, want = mode === 'world' && !motionOff() ? 0.4 * (1 - nightK) * cloudSky : 0;
+    u.w += (want - u.w) * Math.min(1, dt * 1.5);
+    if (want === 0 && u.w < 0.003) u.w = 0;
+    u.x = (u.x + dt * 0.0058) % 1; u.y = (u.y + dt * 0.0041) % 1; // about 0.37 world units a second
+    const sy = Math.max(sunDir.y, 0.3);
+    CLOUD_U.uCloudSun.value.set(sunDir.x / sy, 0, sunDir.z / sy);
+  }
+
   // ---------- 遮挡透视：挡在镜头和人物之间的屋檐、廊子、树冠，在人物周围开一扇柔边圆窗 ----------
   // 不再把整座房子打成网点：只在人物（主角、对话对象、镜头附近的人）身后的屏幕圆圈里镂空，圈心全透、圈边 4×4 抖动渐隐；
   // 只挖比人更靠近镜头的那部分（人身后的墙、地面照常画），屋子照样投影。人走进屋里时圆窗放大。
@@ -892,8 +955,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     const emb = !face && tex && tex.userData && tex.userData.emb;
     if (face) m.defines = { CH_FACE: '' };
     else if (emb) m.defines = { ...m.defines, CH_EMB: '' };
-    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, G_U); if (emb) sh.uniforms.uEmb = { value: emb }; chInject(sh, false); };
-    m.customProgramCacheKey = () => `ch3${face ? 'F' : emb ? 'BE' : 'B'}`;
+    m.onBeforeCompile = sh => { Object.assign(sh.uniforms, U, G_U); if (emb) sh.uniforms.uEmb = { value: emb }; chInject(sh, false); cloudify(sh); };
+    m.customProgramCacheKey = () => `ch3${face ? 'F' : emb ? 'BE' : 'B'}c`;
     return m;
   }
   function charDepth(U) {
@@ -3797,8 +3860,10 @@ void main() {
     let anyCast = false;
     mb.root.traverse(m => { if (m.isMesh && m.castShadow) anyCast = true; });
     if (!anyCast) mb.root.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    cloudMap(mb.root);
     // 光照、环境反射、阴影范围、云团、飘落物、蝴蝶
     const P = LIGHTS[MAPS[id].light] || LIGHTS.spring_day;
+    cloudSky = P.cloud ?? (P.season === 'rain' ? 0.4 : 1);
     dayL = lightOf(P, mb);
     season = P.season || 'spring';
     rebuildEnv();
@@ -3915,6 +3980,7 @@ void main() {
     sky.position.copy(camera.position);
     skyMat.uniforms.time.value = now / 1000;
     seaU.time.value = now / 1000;
+    cloudStep(dt);
     if (mode === 'world') { const t0 = performance.now(); updateFades(dt); const ms = performance.now() - t0; fadeMs = Math.max(ms, fadeMs); fadeSum += ms; fadeCnt++; ambience(now); }
     // 飘落物：围着镜头落；夜里变萤火（冬天照样下雪）
     const PP = petalGeo.attributes.position, fk = (SEASON[season] || SEASON.spring)[0], hover = nightK > 0.5 && fk !== 'snow';
@@ -4368,6 +4434,7 @@ void main() {
       spark(e.x, 0.3, e.z, { n: 10, col: '#9ff0b4', spread: 0.4, rise: 0.5, dur: 700, add: true });
     },
     // 测试用：看反馈是否都回到了静止值
+    cloudStat: (k, tile) => { const u = CLOUD_U.uCloud.value; if (k != null) cloudSky = k; if (tile) u.z = 1 / tile; return { ok: cloudOk, mats: cloudN, w: +u.w.toFixed(3), sky: cloudSky, x: +u.x.toFixed(3), y: +u.y.toFixed(3), tile: +(1 / u.z).toFixed(1) }; }, // debug: cloud shadow state; k sets the sky factor
     fadeStat: () => { const r = { max: +fadeMs.toFixed(3), avg: +(fadeSum / Math.max(1, fadeCnt)).toFixed(3), n: fadeCnt }; fadeMs = fadeSum = fadeCnt = 0; return r; }, // debug: cost of the occluder fades since the last read
     fx: () => ({ fadeN: fades.length, fadeTris: fades.reduce((n, f) => { let t = 0; if (f.obj) f.obj.traverse(o => { if (o.isMesh && o.geometry) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return n + t; }, 0), trauma: +trauma.toFixed(3), frozen: performance.now() < freezeUntil, tweens: tweens.size, cam: { az: +cam.az.toFixed(3), el: +cam.el.toFixed(3), waz: +want.az.toFixed(3), wel: +want.el.toFixed(3) }, units: [...bents.values()].map(e => ({ id: e.id, anim: e.anim || 0, ko: !!e.ko, sc: e.body.scale.toArray().map(v => +v.toFixed(3)), y: +e.y.toFixed(3), em: e.mats[0].emissiveIntensity })), world: [...ents.values()].map(e => ({ id: e.id, mv: e.moving, anim: e.anim || 0, lean: +(e.lean || 0).toFixed(3), peek: +(e.peek || 0).toFixed(3), rx: +e.body.rotation.x.toFixed(3), sy: +e.body.scale.y.toFixed(3) })), puffs: pool.filter(p => p.on).length }),
     unitScreen(id) { const e = bents.get(id) || ents.get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); return { x: scr.x, y: scr.y }; },
