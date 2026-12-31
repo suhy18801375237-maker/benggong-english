@@ -532,7 +532,8 @@ float chHole() {
     h.set(cx, cy, r, _hv.z * 0.5 + 0.5);
   }
   let fadeTick = 0, fadeMs = 0, fadeSum = 0, fadeCnt = 0;
-  const _frc = new T.Raycaster(), FADE_HY = [0.12, 0.5, 0.92], FADE_MID = [0.5];
+  // five heights: a thin beam or lintel can cross her chest or knees and miss the feet, waist and head
+  const _frc = new T.Raycaster(), FADE_HY = [0.12, 0.31, 0.5, 0.7, 0.92], FADE_MID = [0.5];
   function rayTo(x, y, z) {
     _ray.origin.copy(camera.position);
     _ray.direction.set(x, y, z).sub(camera.position);
@@ -564,7 +565,7 @@ float chHole() {
           if (hit) break;
         }
       } else {
-        // feet, waist and head of the heroine and whoever she talks to (waist only for others nearby); the box is a quick
+        // feet to head of the heroine and whoever she talks to (waist only for others nearby); the box is a quick
         // reject only (a roof's box stands at ridge height right out to the eaves), so a box hit is confirmed on the real
         // meshes, redone for one occluder per frame - and at once on the frame its box starts being hit, so a roof that
         // slides in front of someone opens its window without waiting for its turn
