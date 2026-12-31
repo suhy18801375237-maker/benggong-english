@@ -2897,6 +2897,21 @@ void main() {
     '!': { eyes: 4, mouth: 1, hop: 1 }, '?': { eyes: 0, mouth: 0, tilt: 1 }, '…': { eyes: 1, mouth: 0, droop: 0.5 },
     '♪': { eyes: 2, mouth: 1, sway: 1 }, '♥': { eyes: 2, mouth: 0, hop: 0.6 }, '💢': { eyes: 3, mouth: 3, shake: 1 }, '💧': { eyes: 0, mouth: 3, droop: 1 },
   };
+  // A spoken line's feeling on the speaker's 3D face for as long as the line is up (the dialogue portrait shows the same e):
+  // stages of [eyes, mouth, ms]; the last stage holds. Eye frames: 0 open, 2 smiling arcs, 3 squeezed with knit brows,
+  // 4 wide with raised brows; mouths: 0 smile, 1 small o, 2 laugh, 3 turned down. Head: droop (looks down), tilt (to one side).
+  const MOOD = {
+    happy: { st: [[2, 2, 900], [0, 0]], tilt: 0.12 }, smug: { st: [[2, 0, 700], [0, 0]], tilt: 0.16, up: 0.06 },
+    surprised: { st: [[4, 1]], up: 0.08 }, angry: { st: [[3, 3, 1300], [0, 3]] },
+    sad: { st: [[0, 3]], droop: 0.6 }, worried: { st: [[0, 3]], droop: 0.3, tilt: -0.1 }, stern: { st: [[0, 3]] },
+  };
+  function moodFrame(e, now) {
+    const m = e.mood;
+    if (!m) return null;
+    let t = now - m.t0;
+    for (const s of m.M.st) { if (s[2] == null || t < s[2]) return s; t -= s[2]; }
+    return m.M.st[m.M.st.length - 1];
+  }
   function emoteEl(e) {
     if (e.emoEl) return e.emoEl;
     const d = document.createElement('div');
@@ -3605,6 +3620,8 @@ void main() {
     const talking = now < e.talkUntil;
     if (talking) mouth = TALK[Math.floor((now - e.talkT0) / 95) % TALK.length];
     const em = e.emo && now < e.emo.until ? EMO[e.emo.icon] : null;
+    const md = em ? null : moodFrame(e, now);
+    if (md) { if (!(eyes === 1 && md[0] === 0)) eyes = md[0]; if (!talking) mouth = md[1]; }
     if (em) { if (!(eyes === 1 && em.eyes === 0)) eyes = em.eyes; if (!talking) mouth = em.mouth; }
     if (e.eyeOver) { if (now < e.eyeOver.until) eyes = e.eyeOver.v; else e.eyeOver = null; }
     if (e.happy) { eyes = 2; mouth = 2; }
@@ -3768,6 +3785,10 @@ void main() {
       if (em.droop) hx += 0.24 * em.droop * k;
       if (em.sway) hz += Math.sin(t * 6) * 0.12 * k;
       if (em.shake) hy += Math.sin(t * 28) * 0.07 * k;
+    }
+    if (e.mood && !em && !still && !e.ko) {
+      const M = e.mood.M, k = Math.min(1, (now - e.mood.t0) / 300);
+      hx += (0.24 * (M.droop || 0) - (M.up || 0)) * k; hz += (M.tilt || 0) * e.mood.side * k;
     }
     if (e.ko) { hx = -0.25; hy = 0; hz = 0; }
     const hp = e.headPivot.rotation, hk = Math.min(1, dt * 12);
@@ -4359,6 +4380,9 @@ void main() {
       e.want = f0 + Math.sign(d) * Math.min(Math.abs(d) * 0.5, 1.48);
       e.peekUntil = 0;
     },
+    // the feeling of the line being spoken (calm, happy, smug, surprised, angry, sad, worried, stern) on this person's
+    // face and head until it is cleared with null or replaced by the next line
+    mood(id, m) { const e = get(id); if (!e) return; const M = MOOD[m]; e.mood = M ? { M, t0: performance.now(), side: Math.random() < 0.5 ? -1 : 1 } : null; },
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
     gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture

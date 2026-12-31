@@ -819,7 +819,15 @@ function frameTalk(st) {
   if (b && d < 3) { W.faceTalk('me', b.x, b.z); W.faceTalk(st.s, a.x, a.z); }
   talkCam = true;
 }
-function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
+// the speaker's 3D face follows the line's feeling while it is up; the last speaker's mood is cleared when someone else speaks or the box closes
+let moodId = null;
+function setMood(id, e) {
+  if (!W || !W.mood) return;
+  if (moodId && moodId !== id && W.has(moodId)) W.mood(moodId, null);
+  moodId = id && W.has(id) ? id : null;
+  if (moodId) W.mood(moodId, e || null);
+}
+function closeDlg() { setMood(null); lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
 function waitTap(el, delay = 220, readMs = 0) {
   if (AUTO.on) return sleep(AUTO.ms);
   return new Promise(res => {
@@ -1004,6 +1012,7 @@ function sayLine(st) {
   const fast = skipOn && !AUTO.on;
   if (!fast) frameTalk(st);
   if (!fast && !AUTO.on && W && W.talk) W.talk(who, Math.max(700, Math.min(3400, plain(en || zh || '').length * (en ? 42 : 150))));
+  setMood(fast || AUTO.on ? null : who, st.e);
   const box = dlgBox(c.art ? '' : 'noart');
   if ([...c.n].length >= 6) box.classList.add('longname'); // phones lift the tool buttons clear of a long name plate
   const pe = porEl(c.art, st.e);
