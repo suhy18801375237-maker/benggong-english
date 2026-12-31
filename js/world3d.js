@@ -4330,7 +4330,10 @@ void main() {
       if (shotSnap) { shotSnap = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; }
     } else if (mode === 'world') {
       const me = ents.get('me');
-      if (me && !hadMe) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
+      // the heroine has just come on (a map loaded, the title shot ended): back to the default orbit, unless a conversation
+      // has framed her already (continuing on the title's own map has no fade): its angle was picked from the orbit as it
+      // stands, and its own low elevation holds (it used to be lifted to the overhead view, all hair and floor)
+      if (me && !hadMe && !(lookAt && lookAt.close)) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
       hadMe = !!me;
       if (lookAt) { const a = want.az + (lookAt.daz || 0); want.tx = lookAt.x + Math.sin(a) * 0.6; want.tz = lookAt.z + Math.cos(a) * 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift; }
       else if (me) { want.tx = me.x; want.tz = me.z + 0.5; want.ty = (me.gy ?? 0) + 0.35 + camLift; }
