@@ -5,7 +5,7 @@
 // minor: 次要人物，第一次开口时不亮登场卡（只进人物谱）
 export const CAST = {
   tao: { n: '小桃', en: 'Xiaotao', art: 'tao', kind: 'maid', col: '#9fd8bf', mods: 'taobun', voice: 'tao', title: '贴身宫女', bio: '天真忠心，一个洋文也不识。你教她一个词，她就记一辈子。', from: 'pro' },
-  ai: { n: '艾嬷嬷', en: 'Nanny Ai', art: 'ai', kind: 'elder', col: '#45485c', voice: 'ai', title: '习英斋教习嬷嬷', bio: '嘴毒心热，宫里洋文规矩都归她管。似乎藏着一段往事。', from: 'pro' },
+  ai: { n: '艾嬷嬷', en: 'Nanny Ai', art: 'ai', kind: 'elder', col: '#34405f', voice: 'ai', title: '习英斋教习嬷嬷', bio: '嘴毒心热，宫里洋文规矩都归她管。似乎藏着一段往事。', from: 'pro' },
   tang: { n: '棠贵人', en: 'Lady Tang', art: 'p_tang', kind: 'lady', rank: 3, col: '#d98ca0', mods: 'tang', voice: 'p_tang', title: '结拜姐妹 · 咸福宫主位', bio: '温柔务实，长街上替你解围，从此与你一同进退。', from: 'ch1' },
   ying: { n: '瑛贵人', en: 'Lady Ying', art: 'ying', kind: 'lady', rank: 3, col: '#a8324a', mods: 'ying', voice: 'ying', title: '劲敌 · 广州十三行商家女', bio: '洋文流利，嘴比刀快，总有两处固定的口误。', from: 'ch1' },
   cui: { n: '翠儿', minor: true, en: 'Cui', art: 'cui', kind: 'maid', col: '#c7848e', voice: 'cui', title: '瑛贵人的宫女', bio: '胆小，见风使舵。', from: 'ch1' },

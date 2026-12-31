@@ -393,6 +393,20 @@ function makeKit(T, low) {
   K.petal = sprite((g, n) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(n / 2, n / 2, n * 0.42, n * 0.24, 0.6, 0, Math.PI * 2); g.fill(); });
   K.leafSp = sprite((g, n) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(n / 2, n * 0.92); g.quadraticCurveTo(n * 0.02, n * 0.3, n * 0.3, n * 0.12); g.quadraticCurveTo(n / 2, n * 0.3, n * 0.7, n * 0.12); g.quadraticCurveTo(n * 0.98, n * 0.3, n / 2, n * 0.92); g.fill(); });
   K.puff = sprite((g, n) => { const gr = g.createRadialGradient(n / 2, n / 2, 1, n / 2, n / 2, n / 2); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n); });
+  // falling water: a thin streak with a bright head and a cool grey rim, so it reads on pale stone too
+  K.drop = sprite((g, n) => {
+    const x = n / 2, gr = g.createLinearGradient(0, n * 0.04, 0, n * 0.96);
+    gr.addColorStop(0, 'rgba(120,138,156,0)'); gr.addColorStop(0.55, 'rgba(120,138,156,0.55)'); gr.addColorStop(1, 'rgba(96,114,134,0.95)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(x, n * 0.04); g.quadraticCurveTo(x + n * 0.07, n * 0.7, x + n * 0.075, n * 0.86); g.arc(x, n * 0.86, n * 0.075, 0, Math.PI); g.quadraticCurveTo(x - n * 0.07, n * 0.7, x, n * 0.04); g.fill();
+    const gc = g.createLinearGradient(0, n * 0.1, 0, n * 0.92);
+    gc.addColorStop(0, 'rgba(255,255,255,0)'); gc.addColorStop(0.7, 'rgba(240,248,255,0.8)'); gc.addColorStop(1, 'rgba(255,255,255,1)');
+    g.fillStyle = gc; g.beginPath(); g.moveTo(x, n * 0.1); g.quadraticCurveTo(x + n * 0.03, n * 0.72, x + n * 0.035, n * 0.85); g.arc(x, n * 0.85, n * 0.035, 0, Math.PI); g.quadraticCurveTo(x - n * 0.03, n * 0.72, x, n * 0.1); g.fill();
+  });
+  // a ripple seen from the play camera's height: a flattened ring, bright rim over a faint dark trough
+  K.ripple = sprite((g, n) => {
+    g.lineWidth = n * 0.05; g.strokeStyle = 'rgba(70,86,104,0.45)'; g.beginPath(); g.ellipse(n / 2, n / 2 + n * 0.02, n * 0.4, n * 0.2, 0, 0, Math.PI * 2); g.stroke();
+    g.lineWidth = n * 0.035; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.beginPath(); g.ellipse(n / 2, n / 2, n * 0.42, n * 0.21, 0, 0, Math.PI * 2); g.stroke();
+  });
   K.flake = sprite((g, n) => { const gr = g.createRadialGradient(n / 2, n / 2, 1, n / 2, n / 2, n * 0.4); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n); }, 32);
 
   // ---- 共享几何 ----
@@ -3817,6 +3831,125 @@ function liuliGate(B, o = {}) {
 }
 
 // ---------- 永寿宫（你自己的宫，雨后初晴）----------
+// After-rain eave drips: a bead gathers on the eave edge, lets go, falls and ends in a tiny splash.
+// lines: [x0, z0, x1, z1, eave height, landing height]
+function eaveDrips(B, lines) {
+  const r = rng(97), slots = [];
+  for (const [x0, z0, x1, z1, top, land] of lines) {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(L * (B.low ? 0.7 : 1.4)));
+    for (let i = 0; i < n; i++) { const k = (i + 0.2 + r() * 0.6) / n; slots.push({ x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, top, land, st: 0, w: r() * 4, y: top, vy: 0, age: 0 }); }
+  }
+  // two layers: streaks for the falling drops, flattened rings where they land
+  const T = B.T, P = particleSystem(B, slots.length, B.K.drop), Q = particleSystem(B, slots.length, B.K.ripple);
+  const day = new T.Color('#ffffff'), nite = new T.Color('#8a96b4'), c = day.clone();
+  B.onNight(v => c.copy(v ? nite : day));
+  slots.forEach((s, i) => { P.pos.set([s.x, s.top, s.z], i * 3); Q.pos.set([s.x, s.land + 0.015, s.z], i * 3); P.col[i * 4 + 3] = 0; Q.col[i * 4 + 3] = 0; P.size[i] = 0.05; Q.size[i] = 0.1; });
+  B.onUpdate((t, dt) => {
+    dt = Math.min(dt, 0.05);
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i], j = i * 4;
+      if (s.st === 0) { // a bead swelling on the tile end
+        s.w -= dt;
+        if (s.w < 0.6) { const k = 1 - Math.max(0, s.w) / 0.6; P.pos[i * 3 + 1] = s.top - 0.02 * k; P.size[i] = 0.06 + k * 0.07; P.col.set([c.r, c.g, c.b, 0.55 + 0.4 * k], j); } else P.col[j + 3] = 0;
+        if (s.w <= 0) { s.st = 1; s.y = s.top; s.vy = 0.4; }
+      } else if (s.st === 1) { // falling: the streak stretches as it speeds up
+        s.vy += 8 * dt; s.y -= s.vy * dt;
+        if (s.y <= s.land) { s.st = 2; s.age = 0; s.y = s.land; P.col[j + 3] = 0; }
+        else { P.pos[i * 3 + 1] = s.y + 0.03; P.size[i] = 0.16 + Math.min(0.26, s.vy * 0.06); P.col.set([c.r, c.g, c.b, 1], j); }
+      } else { // ripple: widens and fades
+        s.age += dt; const k = Math.min(1, s.age / 0.55);
+        Q.size[i] = 0.12 + Math.sqrt(k) * 0.55; Q.col.set([c.r, c.g, c.b, 0.85 * (1 - k) * (1 - k)], j);
+        if (k >= 1) { s.st = 0; s.w = 1.0 + r() * 3.0; Q.col[j + 3] = 0; }
+      }
+    }
+    P.flush(); Q.flush();
+  });
+}
+// Coastlines for the study globe, [lon, lat], rough but recognisable; SEA polygons are cut back out of the land
+const GLOBE_LAND = [
+  [[-9, 39], [-9, 43], [-2, 43.5], [-4.5, 48], [2, 51], [8, 54], [14, 54], [20, 55], [21, 57], [24, 59.5], [29, 60], [32, 64], [34, 66], [40, 66.5], [44, 68], [60, 69], [70, 73], [80, 73], [100, 77], [115, 74], [130, 72], [150, 71], [170, 70], [180, 68], [180, 65], [170, 60], [160, 58], [155, 52], [143, 50], [140, 47], [135, 43], [131, 42.5], [129.5, 41], [129.5, 37.5], [129, 35], [127, 34.5], [126, 35], [126.5, 37.5], [125, 39.5], [122, 40.5], [121, 39], [118, 39], [120, 37.5], [122.5, 37], [119, 35], [121, 32], [122, 30], [120, 26], [116, 23], [110, 21], [108, 17], [109, 12], [105, 9], [103, 1], [101, 3], [100, 7], [98, 10], [98, 16], [94, 17], [92, 22], [88, 22], [80, 15], [78, 8], [76, 10], [73, 17], [72, 21], [67, 25], [61, 25], [57, 26], [56, 27], [52, 29], [48, 30], [50, 25], [56, 24], [59, 22], [55, 17], [45, 13], [43, 15], [39, 21], [35, 28], [34, 31], [36, 36], [30, 36], [26, 38], [26, 40], [22, 37], [21, 40], [19, 42], [13, 45], [12, 44], [16, 41], [18, 40], [15, 38], [15, 40], [12, 42], [10, 43.5], [8, 44], [3, 43], [0, 39], [-2, 36.7], [-6, 36], [-9, 39]],
+  [[5, 58], [10, 59], [11, 58.5], [13, 55.5], [17, 57], [19, 60], [17, 62], [21, 64], [24, 65.8], [28, 71], [20, 70], [14, 67], [12, 65], [7, 62.5], [5, 60], [5, 58]],
+  [[-17, 21], [-16, 28], [-10, 30], [-6, 35.8], [0, 35.8], [10, 37], [11, 33], [20, 31], [25, 31.5], [32, 31], [34, 28], [36, 22], [39, 16], [43, 12], [51, 11.5], [48, 5], [42, -2], [40, -10], [40, -15], [35, -24], [32, -29], [27, -33], [20, -35], [18, -32], [15, -27], [12, -18], [13, -10], [12, -5], [9, 0], [9, 4], [5, 6], [-2, 5], [-8, 4.5], [-12, 7.5], [-15, 11], [-17, 15], [-17, 21]],
+  [[44, -25], [47, -25], [50, -15], [49, -12], [44, -17]],
+  [[-168, 66], [-162, 70], [-156, 71], [-140, 70], [-128, 70], [-115, 68], [-95, 68], [-85, 70], [-80, 63], [-90, 57], [-82, 53], [-78, 58], [-70, 60], [-64, 57], [-56, 52], [-60, 47], [-66, 44], [-70, 42], [-74, 40], [-76, 35], [-81, 31], [-80, 25.5], [-82, 27], [-84, 30], [-89, 30], [-94, 29.5], [-97, 26], [-97, 21], [-94, 18.5], [-91, 19], [-87, 21], [-88, 16], [-83, 15], [-83, 10], [-79, 9], [-80, 7.5], [-85, 11], [-87, 13], [-92, 15], [-97, 16], [-105, 20], [-110, 24], [-115, 30], [-117, 32.5], [-120, 34.5], [-124, 40], [-124, 46], [-125, 49], [-130, 54], [-135, 58], [-140, 60], [-147, 61], [-154, 59], [-158, 57], [-162, 55], [-158, 59], [-162, 60], [-165, 62], [-168, 66]],
+  [[-80, 8], [-77, 8.5], [-72, 12], [-63, 10.7], [-58, 7], [-52, 5], [-50, 0], [-44, -2.5], [-35, -5], [-35, -9], [-39, -15], [-41, -22], [-48, -26], [-53, -33], [-58, -38], [-62, -39], [-65, -42], [-68, -50], [-69, -55], [-74, -52], [-74, -45], [-73, -37], [-71, -30], [-70, -18], [-76, -14], [-81, -6], [-80, -2], [-80, 1], [-78, 3], [-77, 7], [-80, 8]],
+  [[114, -22], [122, -18], [129, -15], [136, -12], [137, -16], [141, -12], [143, -14], [146, -19], [153, -25], [153, -29], [150, -36], [146, -39], [141, -38], [138, -35], [135, -35], [131, -31.5], [124, -34], [118, -35], [115, -33], [114, -27], [114, -22]],
+  [[-73, 78], [-60, 82], [-30, 83.5], [-20, 81], [-20, 72], [-26, 68], [-40, 65], [-44, 60], [-50, 62], [-54, 67], [-58, 75], [-73, 78]],
+  [[-5, 50], [1.5, 51], [0, 53.5], [-2, 56], [-3, 58.5], [-6, 58], [-5, 55], [-3, 54], [-4.5, 52], [-5, 50]],
+  [[-10, 51.5], [-6, 52], [-6, 54.5], [-8, 55], [-10, 54], [-10, 51.5]],
+  [[130, 31], [131, 34], [135, 34], [140, 35], [141, 38], [142, 40], [140, 41], [139, 38], [136, 36], [132, 35], [130, 33], [130, 31]],
+  [[109, 2], [111, -3], [116, -4], [118, 1], [117, 7], [115, 5], [111, 2], [109, 2]],
+  [[95, 5], [98, 4], [104, -2], [106, -6], [102, -4], [96, 2], [95, 5]],
+  [[131, -1], [138, -2], [146, -6], [150, -10], [143, -9], [138, -8], [132, -3], [131, -1]],
+  [[-24, 64], [-14, 64.5], [-15, 66.3], [-22, 66.4], [-24, 64]],
+  [[120, 22], [122, 25], [121.5, 22.5]],
+  [[-180, -70], [-120, -73], [-60, -64], [0, -70], [60, -67], [120, -66], [180, -70], [180, -90], [-180, -90]],
+];
+const GLOBE_SEA = [[[28, 41], [28, 44], [31, 46.5], [36, 45], [39, 47], [41, 42], [36, 41.5], [28, 41]], [[47, 45], [50, 47], [53, 45], [54, 40], [54, 37], [50, 37], [49, 40], [47, 43], [47, 45]]];
+function globeTex(T, W) {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = W / 2;
+  const g = cv.getContext('2d'), X = lon => ((lon + 180) / 360) * W, Y = lat => ((90 - lat) / 180) * (W / 2);
+  const sea = g.createLinearGradient(0, 0, 0, W / 2); sea.addColorStop(0, '#2d6478'); sea.addColorStop(0.5, '#3f8aa0'); sea.addColorStop(1, '#2d6478');
+  g.fillStyle = sea; g.fillRect(0, 0, W, W / 2);
+  g.strokeStyle = 'rgba(236,214,150,0.4)'; g.lineWidth = Math.max(1, W / 512);
+  for (let lon = -180; lon <= 180; lon += 30) { g.beginPath(); g.moveTo(X(lon), 0); g.lineTo(X(lon), W / 2); g.stroke(); }
+  for (let lat = -60; lat <= 60; lat += 30) { g.beginPath(); g.moveTo(0, Y(lat)); g.lineTo(W, Y(lat)); g.stroke(); }
+  const shape = (poly, fill, line) => { g.beginPath(); poly.forEach(([lo, la], i) => (i ? g.lineTo(X(lo), Y(la)) : g.moveTo(X(lo), Y(la)))); g.closePath(); g.fillStyle = fill; g.fill(); if (line) { g.strokeStyle = line; g.lineWidth = Math.max(1, W / 320); g.stroke(); } };
+  for (const p of GLOBE_LAND) shape(p, '#ead9ad', '#8a6438');
+  for (const p of GLOBE_SEA) shape(p, '#3f88a0', '#8a6438');
+  g.strokeStyle = 'rgba(176,58,40,0.75)'; g.lineWidth = Math.max(1, W / 360); g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.stroke(); // the equator in red
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  return tex;
+}
+// A European terrestrial globe on a carved rosewood stand (the court kept several): teal seas, parchment continents,
+// a gilt horizon ring and a brass meridian ring round a tilted axis. (x, y, z): foot of the stand; y = floor height
+function globe(B, x, y, z, ry = 0, s = 1) {
+  const K = B.K, T = B.T, R = 0.15 * s, H = 0.56 * s, yaw = 0.75;
+  B.at(x, y, z, ry, () => {
+    const leg = K.lathe('globeStand', [[0, 0], [0.16, 0], [0.165, 0.02], [0.13, 0.04], [0.06, 0.07], [0.045, 0.12], [0.06, 0.2], [0.045, 0.3], [0.04, 0.36], [0.07, 0.38], [0.075, 0.395], [0, 0.4]], 16);
+    B.p('lacquer', leg, '#4a2418', 0, 0, 0, s, s, s);
+    for (let i = 0; i < 4; i++) { // four curved arms carry the horizon ring
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a);
+      B.beam('wood', [ca * 0.05 * s, 0.39 * s, sa * 0.05 * s], [ca * (R + 0.02 * s), H - 0.01 * s, sa * (R + 0.02 * s)], 0.009 * s, '#4a2418');
+    }
+    B.p('gold', K.ring(0.07, 40), '#d8a843', 0, H, 0, R + 0.035 * s, R + 0.035 * s, R + 0.035 * s, Math.PI / 2, 0, 0);
+    B.p('gold', K.ring(0.05, 40), '#c9952e', 0, H, 0, R + 0.014 * s, R + 0.014 * s, R + 0.014 * s, 0, yaw, 0);
+    B.p('gold', K.SPH, '#d8a843', 0, H + R + 0.03 * s, 0, 0.012 * s, 0.012 * s, 0.012 * s);
+    B.circ(0, 0, 0.2 * s);
+  });
+  const tex = globeTex(T, B.low ? 256 : 512), mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.05 });
+  const geo = new T.SphereGeometry(R, 36, 22), pivot = new T.Group(), tilt = new T.Group(), ball = new T.Mesh(geo, mat);
+  pivot.position.set(x, y + H, z); pivot.rotation.y = ry + yaw; tilt.rotation.z = 0.41; ball.rotation.y = -2.2; // axis tilted in the meridian ring; Asia and Europe turned toward the room
+  ball.castShadow = true; ball.receiveShadow = true; ball.name = 'globe';
+  tilt.add(ball); pivot.add(tilt); B.root.add(pivot);
+  B.disposers.push(() => { tex.dispose(); geo.dispose(); mat.dispose(); });
+}
+// Potted pomegranate (a palace favourite, for many sons): a big blue-and-white jar, a gnarled trunk and a rounded
+// crown of small leaves dotted with scarlet flowers
+function potTree(B, x, z, s = 1, o = {}) {
+  const K = B.K, r = rng(Math.round(x * 11 + z * 5) + 3), fl = o.flower || '#e5462a';
+  B.bloom(x, z, 0.3 * s, 1.0 * s);
+  B.at(x, 0, z, o.ry || 0, () => {
+    const jar = K.lathe('potTreeJar', [[0, 0], [0.16, 0], [0.18, 0.02], [0.23, 0.12], [0.245, 0.22], [0.232, 0.3], [0.212, 0.34], [0.228, 0.36], [0.228, 0.385], [0, 0.385]], 22);
+    B.p('matte', jar, '#eef1f6', 0, 0, 0, s, s, s);
+    for (const [y, h, rr] of [[0.045, 0.03, 0.195], [0.2, 0.05, 0.247], [0.37, 0.02, 0.23]]) B.p('matte', K.cyl(1, 1, 22), '#3b5ba5', 0, y * s, 0, rr * s, h * s, rr * s);
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; B.p('matte', K.SPH, '#3b5ba5', Math.cos(a) * 0.236 * s, 0.13 * s, Math.sin(a) * 0.236 * s, 0.03 * s, 0.03 * s, 0.012 * s, 0, -a + Math.PI / 2, 0, { ao: false }); }
+    B.p('matte', K.cyl(1, 1, 16), '#4e4034', 0, 0.375 * s, 0, 0.21 * s, 0.02 * s, 0.21 * s);
+    const t0 = [0, 0.37 * s, 0], t1 = [0.04 * s, 0.62 * s, 0.02 * s], t2 = [-0.02 * s, 0.84 * s, 0];
+    B.beam('bark', t0, t1, 0.036 * s, '#5a4636'); B.beam('bark', t1, t2, 0.028 * s, '#5a4636');
+    const C = [0, 1.0 * s, 0];
+    for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.4; B.beam('bark', t2, [Math.cos(a) * 0.17 * s, 0.98 * s, Math.sin(a) * 0.17 * s], 0.016 * s, '#5a4636'); }
+    for (let i = 0; i < 11; i++) {
+      const a = i * 2.4 + r(), e = (r() - 0.3) * 1.1, d = 0.2 * s, sc = (0.13 + r() * 0.05) * s;
+      B.p('leaf', K.ICO1, i % 3 ? '#4e7d3a' : '#5d8c44', C[0] + Math.cos(a) * Math.cos(e) * d, C[1] + Math.sin(e) * d * 0.8, C[2] + Math.sin(a) * Math.cos(e) * d, sc, sc * 0.82, sc, r(), r() * 3, 0, { w: 0.15 });
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.2 + r() * 0.5, e = (r() - 0.2) * 1.2, d = 0.3 * s;
+      B.p('leaf', K.ICO1, fl, Math.cos(a) * Math.cos(e) * d, C[1] + Math.sin(e) * d * 0.75, Math.sin(a) * Math.cos(e) * d, 0.028 * s, 0.032 * s, 0.028 * s, 0, 0, 0, { w: 0.2 });
+    }
+    B.circ(0, 0, 0.26 * s);
+  });
+}
 function buildYongshou(B) {
   const K = B.K, low = B.low, EX = 12.2, NZ = -9.4, SZ = 8.6, HZ = -6.7, HD = 2.2, MY = 0.3;
   const HF = HZ + HD / 2, MZ0 = HF + 0.34, MZ1 = -4.2;
@@ -3904,6 +4037,15 @@ function buildYongshou(B) {
     for (const [x, z] of [[-13.2, -3.6], [13.2, -3.0], [-13.2, 4.8], [13.2, 5.2]]) willow(B, x, z, 1.0, { block: false });
   }, false);
   fallers(B, [-6.6, -4.6, -1.4, 0.6], 44, 'petal', ['#ffc4d2', '#ffe0e8', '#ffffff']);
+  // ---- lived-in touches: potted pomegranates along the way, a globe in the study (she learns the foreign tongue), a thrush by the east walk ----
+  for (const sx of [-1, 1]) potTree(B, sx * 1.6, 2.1, 1.0);
+  globe(B, -6.6, 0.12, 0.8, 0, 1.0);
+  cageStand(B, 9.2, 5.0, Math.PI, 'hwamei');
+  // ---- rain still dripping from the eaves ----
+  // drip lines sit just outside each roof's lowest eave edge (measured from the built roofs): hall (skipping the throne carpet), gate, side halls, galleries, study
+  eaveDrips(B, [[-3.5, -4.95, -2.35, -4.95, 1.82, 0.02], [-2.25, -4.95, -1.25, -4.95, 1.82, MY], [1.25, -4.95, 2.25, -4.95, 1.82, MY], [2.35, -4.95, 3.5, -4.95, 1.82, 0.02], [-1.25, 7.55, 1.25, 7.55, 1.84, 0.08],
+    [-7.88, -4.5, -7.88, -0.3, 1.43, 0.02], [7.88, -4.5, 7.88, -0.3, 1.43, 0.02], [-10.0, -0.25, -10.0, 8.0, 1.46, 0.02], [10.0, -0.25, 10.0, 8.0, 1.46, 0.02],
+    [-9.1, 3.04, -5.9, 3.04, 1.52, 0.06], [-5.76, -0.3, -5.76, 2.9, 1.52, 0.02]]);
   placeTags(B, [['永寿宫', 0, HZ, 3.4], ['书房', -7.5, 1.3, 3.0], ['西配殿', -9.3, -2.4, 2.6], ['东配殿', 9.3, -2.4, 2.6]]);
 }
 
