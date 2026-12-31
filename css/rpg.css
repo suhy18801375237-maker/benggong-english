@@ -686,6 +686,29 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 }
 @media (max-height: 680px) { .k-advice span { display: none; } }
 @media (max-height: 560px) { .k-advice { display: none; } }
+/* Title key art: the 3D cast stands in front of the hall. Upright screens: logo and scroll on top, buttons at the bottom,
+   the cast in the open band between. Wide screens: the menu column sits on the left, the cast on the right. */
+.k-title .k-load { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.1em; border-radius: 14px; }
+.k-title .k-load > span { white-space: nowrap; }
+@media (max-aspect-ratio: 4/5) {
+  .k-title { justify-content: flex-start; gap: 10px; padding: calc(30px + var(--safe-t)) 16px calc(92px + var(--safe-b));
+    background: linear-gradient(180deg, rgba(28, 10, 6, 0.5), rgba(28, 10, 6, 0) 26%, rgba(28, 10, 6, 0) 56%, rgba(28, 10, 6, 0.5) 80%, rgba(28, 10, 6, 0.7)); }
+  .k-title .k-tag { margin-bottom: auto; max-width: 340px; padding: 8px 14px; font-size: 13px; line-height: 1.7; }
+  .k-title-btns { display: grid; grid-template-columns: 1fr 1fr; width: min(340px, 100%); min-width: 0; gap: 10px; }
+  .k-title-btns > .gold, .k-title-btns > .ghost:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .k-title .k-btn.ghost { height: 44px; padding: 0 8px; font-size: 15px; letter-spacing: 0.08em; --cut: 11px; }
+  .k-title .k-btn.ghost::before { --c: 10px; }
+  .k-title .k-load { font-size: 12px; padding: 4px 14px; }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 700px) {
+  .k-title { padding-top: calc(16px + var(--safe-t)); gap: 8px; }
+  .k-title .k-logo-zh { font-size: 50px; }
+  .k-title .k-tag { font-size: 12px; line-height: 1.6; }
+}
+@media (min-aspect-ratio: 5/4) and (min-width: 860px) {
+  .k-title { padding-right: 46vw;
+    background: linear-gradient(90deg, rgba(28, 10, 6, 0.55), rgba(28, 10, 6, 0.28) 44%, rgba(28, 10, 6, 0) 62%), linear-gradient(180deg, rgba(28, 10, 6, 0) 70%, rgba(28, 10, 6, 0.5)); }
+}
 
 /* ---------- 面板统一：红漆描金标题栏（两头金色祥云）+ 纸底；物品图标框 ---------- */
 :root {

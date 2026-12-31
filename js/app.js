@@ -196,9 +196,9 @@ async function boot(hot) {
   loadChapters().then(() => { chaptersReady = true; fixState(); }, err => { console.error(err); chaptersReady = true; });
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__dbg = DBG;
   // 首张图和画质直接交给 createWorld，免得先搭一遍后宫再拆；画质没手动设过就让它按设备自动判断
-  const firstMap = S.made && MAPS[S.map] ? S.map : 'xuanxiu';
+  const firstMap = 'xuanxiu'; // the title key art is always set in front of this hall; continue fades into the saved map
   const q = S.set.hqSet ? (S.set.hq ? 'high' : 'low') : null;
-  createWorld(stage, { map: firstMap, night: !!(S.made && S.night), ...(q ? { quality: q } : {}), onGround, onEnt, onUnit: id => targetCb && targetCb(id), onSound: ambient, reduceMotion, calm: () => !!S.set.calm })
+  createWorld(stage, { map: firstMap, night: false, ...(q ? { quality: q } : {}), onGround, onEnt, onUnit: id => targetCb && targetCb(id), onSound: ambient, reduceMotion, calm: () => !!S.set.calm })
     .then(w => { W = w; window.__W = w; if (!S.set.hqSet && W.quality) S.set.hq = W.quality === 'high'; if (W.shyHud) W.shyHud('.k-hud > .k-me, .k-hud > .k-quest'); backdrop(); })
     .catch(err => {
       console.warn(err);
@@ -206,11 +206,34 @@ async function boot(hot) {
       if (s) s.textContent = '这台设备打不开 3D 画面（需要 WebGL）。换个浏览器或设备再试试。';
     });
 }
-// 标题页背后的景：读过档的人看到自己所在的地方
+// 标题页背后的景：储英殿前，主角带着小桃和莉莉（标题定格镜头，见 kvScene）
 async function backdrop() {
   if (hud) return;
-  const id = S.made && MAPS[S.map] ? S.map : 'xuanxiu';
-  try { if (W.loadMap && W.mapId !== id) await W.loadMap(id, { at: spotXZ(id, MAPS[id].start), night: S.made && S.night }); } catch (e) { console.warn(e); }
+  const id = 'xuanxiu';
+  try { if (W.loadMap && W.mapId !== id) await W.loadMap(id, { at: spotXZ(id, MAPS[id].start), night: false }); } catch (e) { console.warn(e); }
+  if (!hud && W.mapId === id) kvScene(true);
+}
+// Title key art: the heroine (her own rank and robe once she has a save) with Xiaotao and Lily in front of the hall,
+// held by a fixed camera with a slow drift; one of them stirs now and then. kvScene(false) clears it (travel does).
+const KV = ['kv_me', 'kv_tao', 'kv_lily'];
+let kvT = 0;
+function kvScene(on) {
+  clearInterval(kvT); kvT = 0;
+  if (!W || !W.shot) return;
+  if (!on) { if (W.has('kv_me')) { for (const id of KV) W.remove(id); W.shot(null); } return; }
+  const r = S.made ? S.rank : 1, c = CAST;
+  W.spawn('kv_me', { kind: 'lady', col: RANK_ROBE[r], name: '', rank: r, model: modelFor('me', r), x: 0, z: -0.35, face: 0 });
+  W.spawn('kv_tao', { kind: c.tao.kind, col: c.tao.col, mods: c.tao.mods || '', model: modelFor('tao'), name: '', x: -1.05, z: -0.85, face: 0.3 });
+  W.spawn('kv_lily', { kind: c.lily.kind, col: c.lily.col, mods: c.lily.mods || '', model: modelFor('lily'), name: '', x: 0.95, z: -0.15, face: -0.4 });
+  W.shot({ tx: 0, ty: 0.8, tz: -0.6, dist: 5.3, el: 0.2, az: 0, sway: 0.06, pk: 1.23, pty: -0.2, lx: 0.17 }, true);
+  let n = 0;
+  kvT = setInterval(() => {
+    if (!W.has('kv_me') || document.hidden || S.set.calm) return;
+    n += 1;
+    if (n % 3 === 1) W.gest('kv_me', n % 2, 2600);
+    else if (n % 3 === 2) W.emote('kv_lily', '\u266a', 1400);
+    else W.gest('kv_tao', n % 2, 2400);
+  }, 3800);
 }
 
 function titleScreen() {
@@ -238,7 +261,7 @@ function titleScreen() {
   app.append(el);
   const t = setInterval(() => {
     if (!el.isConnected) { clearInterval(t); return; }
-    if (W && chaptersReady) { el.querySelector('.k-load').textContent = `序章到终章，共 ${Object.keys(CH).length} 段剧情　｜　题库 ${ITEM_IDS.length} 题，按你的水平出题`; clearInterval(t); }
+    if (W && chaptersReady) { el.querySelector('.k-load').replaceChildren(h('span', {}, `序章到终章，共 ${Object.keys(CH).length} 段剧情`), h('span', {}, `题库 ${ITEM_IDS.length} 题，按你的水平出题`)); clearInterval(t); }
   }, 300);
 }
 async function whenReady(fn) {
@@ -288,7 +311,7 @@ async function enter(isNew) {
   fixState();
   buildHud();
   if (isNew) { await startChapter('pro'); return; }
-  await travel(S.map, S.pos || null, null, { instant: true });
+  await travel(S.map, S.pos || null, null, { instant: W.mapId === S.map });
   applyBeat();
   const b = curBeat();
   if (b.auto && !b.free) runBeat();
@@ -371,6 +394,7 @@ async function fadeIn(el) {
 }
 async function travel(mapId, at = null, face = null, { instant = false } = {}) {
   if (!MAPS[mapId]) mapId = 'hougong';
+  kvScene(false);
   const xz = spotXZ(mapId, at ?? MAPS[mapId].start) || spotXZ(mapId, MAPS[mapId].start) || [0, 0];
   const changing = !W.mapId || W.mapId !== mapId || S.map !== mapId;
   const fade = instant || AUTO.on ? null : await fadeOut(changing ? MAPS[mapId].n : '', changing ? mapId : '');

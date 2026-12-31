@@ -2968,6 +2968,7 @@ void main() {
   let camLift = 0; // 测试页看头饰特写：镜头注视点抬高多少
   let hadMe = false, savedView = null;
   let mode = 'world', lookAt = null, zoom = 1;
+  let shot = null, shotSnap = false; // title key art: a fixed cinematic framing that overrides the follow camera
   const fov = () => (camera.aspect < 1 ? 52 : 40);
   const baseDist = () => (mode === 'battle' ? (camera.aspect < 0.8 ? 15.2 : 10.8) : (camera.aspect < 0.8 ? 13.5 : 11));
   // The map is a diorama on the cloud sea. While following someone, slide the camera target so the ground under the bottom
@@ -3712,7 +3713,19 @@ void main() {
     wlife.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
-    if (mode === 'world') {
+    if (mode === 'world' && shot) {
+      // slow handheld drift around the framing (a few degrees), none with reduced motion
+      const t = now / 1000, still = motionOff(), por = camera.aspect < 0.8;
+      want.tx = shot.tx + (por ? shot.ptx || 0 : 0); want.ty = shot.ty + (por ? shot.pty || 0 : 0); want.tz = shot.tz;
+      want.dist = shot.dist * (por ? shot.pk || 1 : 1) * (still ? 1 : 1 + Math.sin(t * 0.07) * 0.025);
+      want.el = shot.el; want.az = shot.az + (still ? 0 : Math.sin(t * 0.09) * (shot.sway ?? 0.08));
+      // wide screens keep the menu on the left: slide the target so the subject sits lx of the frame width right of centre
+      if (shot.lx && camera.aspect >= 1.25 && cv.clientWidth >= 860) {
+        const off = shot.lx * 2 * want.dist * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect;
+        want.tx -= Math.cos(shot.az) * off; want.tz += Math.sin(shot.az) * off;
+      }
+      if (shotSnap) { shotSnap = false; for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] = want[key]; }
+    } else if (mode === 'world') {
       const me = ents.get('me');
       if (me && !hadMe) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
       hadMe = !!me;
@@ -3976,6 +3989,8 @@ void main() {
       if (E.hop) animE(e, 360, k => { e.body.position.y = Math.sin(Math.PI * k) * 0.13 * E.hop; e.body.scale.set(1 - 0.04 * Math.sin(Math.PI * k), 1 + 0.06 * Math.sin(Math.PI * k), 1); }, ease.out).then(() => { e.body.position.y = 0; e.body.scale.set(1, 1, 1); });
       if (E.shake) animE(e, 460, k => { e.body.rotation.z = Math.sin(k * Math.PI * 6) * 0.07 * (1 - k); }).then(() => { e.body.rotation.z = 0; });
     },
+    // title key art: hold the camera on { tx, ty, tz, dist, el, az, sway, ptx, pty, pk (portrait offsets and distance factor) }; null gives it back
+    shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
     look(x, z, close = true) { lookAt = x == null ? null : { x, z, close }; want.el = lookAt && close ? CEL : WEL; },
     setNight(on, instant) {
       const from = nightK, to = on ? 1 : 0;
