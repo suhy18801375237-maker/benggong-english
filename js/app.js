@@ -820,7 +820,7 @@ function waitTap(el, delay = 220, readMs = 0) {
   return new Promise(res => {
     let timer = 0, over = false;
     const go = e => { if (e && e.target && e.target.closest && e.target.closest('.k-gl, .k-say, .k-tools')) return; done(); };
-    const key = e => { if (histOpen) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); done(); } };
+    const key = e => { if (histOpen || document.querySelector('.modal-wrap')) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); done(); } };
     const done = () => {
       if (over) return;
       over = true; clearTimeout(timer);
@@ -835,7 +835,7 @@ function waitTap(el, delay = 220, readMs = 0) {
       let at = 0, spoke = false;
       const tick = () => {
         if (over || !el.isConnected) return;
-        if (histOpen || el.classList.contains('typing') || isSpeaking()) { if (isSpeaking()) spoke = true; at = 0; timer = setTimeout(tick, 250); return; }
+        if (histOpen || document.querySelector('.modal-wrap') || el.classList.contains('typing') || isSpeaking()) { if (isSpeaking()) spoke = true; at = 0; timer = setTimeout(tick, 250); return; }
         const now = performance.now();
         if (!at) at = now + (spoke ? 900 : readMs);
         if (now >= at) { done(); return; }
@@ -942,7 +942,7 @@ function typewrite(box) {
   const off = () => { box.removeEventListener('click', tap, true); removeEventListener('keydown', key, true); clearTimeout(timer); };
   const end = () => { const was = live(); off(); if (was) { box.classList.remove('typing'); box.classList.add('tw-done'); } };
   const tap = e => { if (!live()) return off(); if (e.target.closest && e.target.closest('.k-say, .k-gl, .k-tools')) return; e.stopImmediatePropagation(); end(); };
-  const key = e => { if (!live()) return off(); if (histOpen || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); e.stopImmediatePropagation(); end(); };
+  const key = e => { if (!live()) return off(); if (histOpen || document.querySelector('.modal-wrap') || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); e.stopImmediatePropagation(); end(); };
   box.addEventListener('click', tap, true);
   addEventListener('keydown', key, true);
   const timer = setTimeout(end, t + 200);
@@ -2208,18 +2208,23 @@ function profile() {
 }
 const PEOPLE = ['tang', 'tao', 'ai', 'ying', 'cui', 'qh', 'emp', 'dow', 'yi', 'qin', 'feng', 'mu', 'ash', 'env', 'lily', 'he', 'zhang', 'gong', 'fu', 'herald'];
 const affLabel = v => (v <= -2 ? '敌视' : v === -1 ? '不睦' : v === 0 ? '平平' : v <= 2 ? '友善' : v <= 4 ? '亲近' : '生死之交');
-// 人物关系图：你在正中，连线颜色 = 对你的情分；没见过的人是剪影，写着第几章登场
+// Relationship graph: you in the middle, line colour = how they feel about you; strangers are silhouettes tagged with their chapter
+// Two hand-checked layouts (tools: scratch relcheck): wide boxes are 100 x 74, phones get a tall 100 x 136 box.
+// Each point is the centre of that person's portrait; the name hangs below it.
 const REL_POS = {
-  me: [50, 34], emp: [50, 7], qh: [35, 10], dow: [65, 10],
-  tang: [24, 25], ai: [9, 33], tao: [21, 50], he: [8, 57],
-  ying: [76, 25], cui: [91, 15], yi: [79, 47], qin: [93, 37], mu: [92, 58],
-  feng: [65, 58], zhang: [79, 64], ash: [36, 57], env: [24, 64], lily: [49, 63],
+  me: [50, 36], emp: [50, 8], qh: [36, 10], dow: [64, 10], tang: [26, 22], ying: [74, 22], ai: [9, 30], cui: [91, 30],
+  tao: [23, 50], yi: [77, 50], he: [8, 50], qin: [92, 50], env: [25, 64], ash: [37, 64], lily: [50, 64], zhang: [62, 64], feng: [74, 64], mu: [88, 64],
+};
+const REL_POS_TALL = {
+  me: [50, 60], emp: [50, 8], qh: [28, 12], dow: [72, 12], tang: [30, 37], ying: [70, 37], ai: [9, 49], cui: [91, 49],
+  he: [8, 72], qin: [92, 72], tao: [25, 78], yi: [75, 78], lily: [57, 94], ash: [33, 107], env: [17, 116], mu: [72, 107], feng: [88, 113], zhang: [48, 120],
 };
 const REL_SHORT = { ash: '艾夫人', env: '艾爵士', zhang: '张阁老', feng: '冯通事' };
 const REL_EDGES = [['emp', 'qh', '帝后'], ['emp', 'dow', '母子'], ['yi', 'mu', '兄妹'], ['yi', 'qin', '主仆'], ['ying', 'cui', '主仆'], ['ash', 'env', '夫妻'], ['ash', 'lily', '母女'], ['mu', 'feng', '门下']];
 const affCol = a => (a >= 3 ? '#c8402f' : a >= 1 ? '#df8a68' : a === 0 ? '#bba98a' : a === -1 ? '#7d8a99' : '#4f5a6a');
 function relGraph(onPick) {
-  const NS = 'http://www.w3.org/2000/svg', H = 70;
+  const NS = 'http://www.w3.org/2000/svg', tall = matchMedia('(max-width: 560px)').matches;
+  const POS = tall ? REL_POS_TALL : REL_POS, H = tall ? 136 : 74;
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'k-rel-lines'); svg.setAttribute('aria-hidden', 'true');
   const line = ([x1, y1], [x2, y2], col, w, dash) => {
@@ -2231,21 +2236,41 @@ function relGraph(onPick) {
   const met = id => id === 'me' || S.met.includes(id);
   const tags = [];
   for (const [a, b, t] of REL_EDGES) if (met(a) && met(b)) {
-    line(REL_POS[a], REL_POS[b], '#cdb894', 1.2, '3 3');
-    if (Math.hypot(REL_POS[a][0] - REL_POS[b][0], REL_POS[a][1] - REL_POS[b][1]) > 17) tags.push(h('i', { class: 'k-rtag', style: { left: `${(REL_POS[a][0] + REL_POS[b][0]) / 2}%`, top: `${((REL_POS[a][1] + REL_POS[b][1]) / 2 / H) * 100}%` } }, t));
+    line(POS[a], POS[b], '#cdb894', 1.2, '3 3');
+    tags.push(h('i', { class: 'k-rtag', 'data-seg': [...POS[a], ...POS[b]].join(',') }, t));
   }
-  for (const id of Object.keys(REL_POS)) if (id !== 'me' && met(id)) { const a = S.aff[id] || 0; line(REL_POS.me, REL_POS[id], affCol(a), 1.4 + Math.min(4, Math.abs(a)) * 0.8, a <= -2 ? '5 4' : null); }
-  const nodes = Object.entries(REL_POS).map(([id, [x, y]]) => {
+  for (const id of Object.keys(POS)) if (id !== 'me' && met(id)) { const a = S.aff[id] || 0; line(POS.me, POS[id], affCol(a), 1.4 + Math.min(4, Math.abs(a)) * 0.8, a <= -2 ? '5 4' : null); }
+  const nodes = Object.entries(POS).map(([id, [x, y]]) => {
     const c = id === 'me' ? { n: meName(), art: 'me' } : CAST[id];
     if (!c) return null;
     const known = met(id), a = S.aff[id] || 0;
     const art = known ? portrait(c.art, id !== 'me' && a < 0 ? 'stern' : 'calm', { crop: true, ...(id === 'me' ? { rank: S.rank } : {}) }) : portrait(c.art, 'calm', { crop: true });
     return h('button', { type: 'button', class: `k-rn${known ? '' : ' unmet'}${id === 'me' ? ' me' : ''}`, style: `left:${x}%;top:${(y / H) * 100}%;--ring:${id === 'me' ? 'var(--gold)' : known ? affCol(a) : '#cfc4b0'}`, disabled: id === 'me' || null, onclick: () => onPick(id) },
       h('span', { class: 'k-rp', html: art }),
-      h('b', {}, known ? (id === 'me' ? RANK_N[S.rank] : REL_SHORT[id] || c.n) : '？？？'),
-      h('small', {}, id === 'me' ? '你' : known ? affLabel(a) : `${labelOf(c.from)}登场`));
+      h('span', { class: 'k-rl' },
+        h('b', {}, known ? (id === 'me' ? RANK_N[S.rank] : REL_SHORT[id] || c.n) : '？？？'),
+        h('small', {}, id === 'me' ? '你' : known ? affLabel(a) : [labelOf(c.from), h('i', {}, '登场')])));
   });
-  return h('div', { class: 'k-rel' }, svg, tags, nodes);
+  const el = h('div', { class: `k-rel${tall ? ' tall' : ''}`, style: `aspect-ratio: 100 / ${H}` }, svg, tags, nodes);
+  // A relation tag sits on its dashed line; slide it along the line until it clears every face and name, else hide it.
+  const fit = () => {
+    const box = el.getBoundingClientRect();
+    if (!box.width || !tags.length) return;
+    const solid = [...el.querySelectorAll('.k-rp, .k-rl b, .k-rl small')].map(e => e.getBoundingClientRect());
+    for (const tag of tags) {
+      const [ax, ay, bx, by] = tag.dataset.seg.split(',').map(Number);
+      let ok = false;
+      for (const t of [0.5, 0.42, 0.58, 0.34, 0.66]) {
+        tag.style.left = `${ax + (bx - ax) * t}%`; tag.style.top = `${((ay + (by - ay) * t) / H) * 100}%`;
+        const r = tag.getBoundingClientRect();
+        if (!solid.some(q => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 1 && r.bottom > q.top - 1)) { ok = true; break; }
+      }
+      tag.style.visibility = ok ? '' : 'hidden';
+    }
+  };
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(el);
+  else requestAnimationFrame(fit);
+  return el;
 }
 function personCard(id, fates) {
   const c = CAST[id];
@@ -2266,7 +2291,7 @@ function peopleView() {
   const fates = {};
   for (const id of CHAPTER_ORDER) for (const f of (CH[id] && CH[id].fate) || []) { const v = S.flags[f.flag]; if (v != null && f.v && f.v[v] != null) (fates[f.who] = fates[f.who] || []).push(fmt(f.v[v])); }
   const met = PEOPLE.filter(id => S.met.includes(id)).length;
-  const detail = h('div', { class: 'k-rdet' }, h('p', { class: 'k-hint' }, '点一个人，看她（他）的来历和命运。连线越粗越红，情分越深；灰蓝虚线是结了怨。'));
+  const detail = h('div', { class: 'k-rdet' }, h('p', { class: 'k-hint' }, '点一个人，看她（他）的来历和命运。连线越粗越红，情分越深；灰蓝虚线是结了怨；剪影是还没见过的人。'));
   const graph = relGraph(id => { detail.innerHTML = ''; detail.append(personCard(id, fates)); });
   const cards = h('div', { class: 'k-ppl', hidden: true }, PEOPLE.map(id => personCard(id, fates)));
   const tabs = h('div', { class: 'k-rtabs' });

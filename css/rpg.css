@@ -239,7 +239,7 @@ button:disabled { cursor: default; }
 .k-res .k-hint { text-align: center; color: #e9c98a; }
 
 /* ---------- 弹窗与提示（ui.js） ---------- */
-.modal-wrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(24, 12, 8, 0.45); animation: fade 0.18s; }
+.modal-wrap { position: absolute; inset: 0; z-index: 29; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(24, 12, 8, 0.45); animation: fade 0.18s; }
 .modal-wrap.out { opacity: 0; transition: opacity 0.18s; }
 .modal { width: min(440px, 100%); max-height: calc(100dvh - 28px); overflow: auto; border-radius: 16px; padding: 16px; }
 .modal-title { font: 26px var(--f-brush); color: var(--red); margin-bottom: 8px; }
@@ -555,9 +555,11 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 .k-rtabs { display: flex; gap: 6px; margin: 0 0 10px; }
 .k-rtabs button { padding: 5px 16px; border-radius: 999px; border: 1px solid var(--line); background: #fffbf2; color: var(--ink2); font: inherit; font-size: 14px; cursor: pointer; }
 .k-rtabs button.on { background: var(--red); border-color: var(--red); color: #fff1c9; }
-.k-rel { position: relative; width: 100%; aspect-ratio: 100 / 70; border-radius: 12px; background: radial-gradient(60% 55% at 50% 48%, #fffaf0, #f3e6cc 70%, #ead8b6); border: 1px solid var(--line); overflow: hidden; }
+.k-rel { position: relative; width: 100%; aspect-ratio: 100 / 74; border-radius: 12px; background: radial-gradient(60% 55% at 50% 48%, #fffaf0, #f3e6cc 70%, #ead8b6); border: 1px solid var(--line); overflow: hidden; }
 .k-rel-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
-.k-rn { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; width: 12%; }
+.k-rn { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 0; border: 0; background: none; font: inherit; cursor: pointer; width: 12%; }
+.k-rl { position: absolute; left: 50%; top: calc(100% + 1px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.k-rn small i { font-style: normal; }
 .k-rn .k-rp { display: block; width: clamp(30px, 62%, 58px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #fffaf0; border: 2.5px solid var(--ring, #cfc4b0); box-shadow: 0 2px 6px rgba(70, 30, 10, 0.25); }
 .k-rn .k-rp svg { width: 100%; height: 100%; display: block; }
 .k-rn b { font-size: 12.5px; line-height: 1.2; color: var(--ink); white-space: nowrap; text-shadow: 0 0 3px #fffaf0, 0 0 3px #fffaf0; }
@@ -579,8 +581,8 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .k-rn .k-rp { transition: none; } }
 .k-ppl[hidden], .k-rel[hidden], .k-rdet[hidden] { display: none; }
 @media (max-width: 560px) {
-  .k-rel { aspect-ratio: 100 / 112; }
   .k-rn { width: 17%; }
+  .k-rn small i { display: none; }
   .k-rn .k-rp { width: clamp(30px, 66%, 46px); }
   .k-rn.me .k-rp { width: clamp(40px, 90%, 58px); }
 }
