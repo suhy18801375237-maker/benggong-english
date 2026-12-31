@@ -436,7 +436,7 @@ float chHole() {
       if (!box) { box = new T.Box3().setFromObject(f.obj); }
       // min：圆窗中心留下多少像素（0 = 全透；树冠之类可以留一点影子）
       // boxes: a shared group of separate pieces (the trees) tests each piece; it never widens the window (that is for walking into a house)
-      fades.push({ us, box, boxes: f.boxes || null, k: 1, min: Math.min(0.3, (f.min ?? 0) * 0.5) });
+      fades.push({ us, box, boxes: f.boxes || null, obj: f.obj, k: 1, min: Math.min(0.3, (f.min ?? 0) * 0.5) });
     }
   }
   const _ray = new T.Ray(), _pt = new T.Vector3(), _hit = new T.Vector3(), _hv = new T.Vector3(), _hb = new T.Vector2();
@@ -457,8 +457,18 @@ float chHole() {
     _hv.copy(camera.position).sub(_pt).normalize().multiplyScalar(0.45).add(_pt).project(camera);
     h.set(cx, cy, r, _hv.z * 0.5 + 0.5);
   }
+  let fadeTick = 0, fadeMs = 0, fadeSum = 0, fadeCnt = 0;
+  const _frc = new T.Raycaster(), FADE_HY = [0.12, 0.5, 0.92], FADE_MID = [0.5];
+  function rayTo(x, y, z) {
+    _ray.origin.copy(camera.position);
+    _ray.direction.set(x, y, z).sub(camera.position);
+    const len = _ray.direction.length();
+    _ray.direction.divideScalar(len);
+    return len;
+  }
   function updateFades(dt) {
     if (!fades.length) return;
+    fadeTick++;
     const pts = [];
     const me = ents.get('me');
     if (me && !me.hidden) pts.push(me);
@@ -469,23 +479,38 @@ float chHole() {
     for (const e of near) pts.push(e);
     const kk = 1 - Math.exp(-dt * 8);
     let any = false, inside = false;
-    for (const f of fades) {
+    const turn = fadeTick % fades.length; // one occluder per frame gets its mesh check redone (spreads the cost)
+    for (let fi = 0; fi < fades.length; fi++) {
+      const f = fades[fi];
       let hit = false;
-      for (const p of pts) {
-        _pt.set(p.x, groundY(p.x, p.z) + 0.75, p.z);
-        _ray.origin.copy(camera.position);
-        _ray.direction.copy(_pt).sub(camera.position);
-        const len = _ray.direction.length();
-        _ray.direction.divideScalar(len);
-        if (f.boxes) {
+      if (f.boxes) {
+        for (const p of pts) {
+          const len = rayTo(p.x, groundY(p.x, p.z) + 0.75, p.z);
           for (const bx of f.boxes) if (_ray.intersectBox(bx, _hit) && _hit.distanceTo(camera.position) < len - 0.15) { hit = true; break; }
           if (hit) break;
-          continue;
         }
-        if (!_ray.intersectBox(f.box, _hit) || _hit.distanceTo(camera.position) >= len - 0.15) continue;
-        hit = true;
-        if (p === me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
-        break;
+      } else {
+        // feet, waist and head of the heroine and whoever she talks to (waist only for others nearby); the box is a quick
+        // reject only (a roof's box stands at ridge height right out to the eaves), so a box hit is confirmed on the real
+        // meshes, redone for one occluder per frame
+        let boxHit = false, meshHit = false;
+        const test = fi === turn || f.mh == null || !f.obj;
+        for (const p of pts) {
+          const gy = groundY(p.x, p.z), ht = (p.top || 1.1) * (p.root ? p.root.scale.y : 1);
+          for (const hy of p === me || p === lookAt ? FADE_HY : FADE_MID) {
+            const len = rayTo(p.x, gy + ht * hy, p.z);
+            if (!_ray.intersectBox(f.box, _hit) || _hit.distanceTo(camera.position) >= len - 0.15) continue;
+            boxHit = true;
+            if (!f.obj) { meshHit = true; break; }
+            if (!test) break;
+            _frc.set(_ray.origin, _ray.direction); _frc.far = len - 0.15;
+            if (_frc.intersectObject(f.obj, true).length) { meshHit = true; break; }
+          }
+          if (meshHit || (boxHit && !test)) break;
+        }
+        if (test) f.mh = meshHit;
+        hit = boxHit && f.mh;
+        if (hit && me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
       }
       // ease toward the target and land on it exactly: a value stalled just above 0 keeps 1 pixel in 16 and reads as speckle
       const k0 = f.k, goal = hit ? f.min : 1;
@@ -2979,12 +3004,12 @@ void main() {
   // edge of the frame (it fills a phone held upright) stays on the slab; never slide so far that the player drops toward
   // the bottom of the screen (MAXS: how far the target may move toward the camera's side of the player).
   const SLAB = 2.8, MAXS = 3.0; // ground slabs reach 3.0 past the walkable bounds (pad in scenery groundPainter)
-  function keepFrameOnSlab(px, pz) {
+  function keepFrameOnSlab(px, pz, az = want.az) {
     const vf = (camera.fov * Math.PI) / 180, el = want.el, a = el + vf / 2;
     if (a >= Math.PI / 2 - 0.02) return;
     const h = Math.sin(el) * want.dist, s = Math.cos(el) * want.dist - h / Math.tan(a); // target -> bottom-centre ground point, toward the camera
     const hw = (h / Math.sin(a)) * Math.sin(vf / 2) * camera.aspect; // half-width of the frame on the ground along its bottom edge
-    const sx = Math.sin(want.az), sz = Math.cos(want.az), rx = sz, rz = -sx;
+    const sx = Math.sin(az), sz = Math.cos(az), rx = sz, rz = -sx;
     const bx = want.tx + sx * s, bz = want.tz + sz * s;
     const xs = [bx - rx * hw, bx + rx * hw], zs = [bz - rz * hw, bz + rz * hw];
     const fit = (v, b0, b1) => { const lo = Math.min(...v), hi = Math.max(...v); return hi - lo > b1 - b0 ? (b0 + b1) / 2 - (lo + hi) / 2 : lo < b0 ? b0 - lo : hi > b1 ? b1 - hi : 0; };
@@ -2993,6 +3018,44 @@ void main() {
     const ahead = (want.tx + dx - px) * sx + (want.tz + dz - pz) * sz; // > 0: target sits between player and camera... < 0: player is nearer the camera
     if (-ahead > MAXS) { const k = (-ahead - MAXS); dx += sx * k; dz += sz * k; }
     want.tx += dx; want.tz += dz;
+  }
+
+  // Talk camera clear shot: when a building stands between the close camera and the people talking, first crane up over
+  // the roof or turn a little (at most ~35 degrees, so people standing side by side do not line up behind each other);
+  // if no framing is clear, keep the usual one and let the roof fade. Trees are left to fade.
+  const _cr = new T.Ray(), _cp = new T.Vector3(), _ch = new T.Vector3(), _rc = new T.Raycaster();
+  function blockedFrom(ax, ay, az, pts) {
+    for (const p of pts) for (const hy of [0.08, 0.5, 1.05]) { // feet to the top of the head
+      _cp.set(p[0], groundY(p[0], p[1]) + hy, p[1]);
+      _cr.origin.set(ax, ay, az);
+      _cr.direction.copy(_cp).sub(_cr.origin);
+      const len = _cr.direction.length();
+      _cr.direction.divideScalar(len);
+      for (const f of fades) {
+        if (f.boxes || !f.box) continue;
+        if (!_cr.intersectBox(f.box, _ch) || _ch.distanceTo(_cr.origin) >= len - 0.2) continue;
+        if (!f.obj) return true;
+        // the box is only a quick reject: a roof's box reaches ridge height right out to the eaves, so test the real meshes
+        _rc.set(_cr.origin, _cr.direction); _rc.far = len - 0.2;
+        if (_rc.intersectObject(f.obj, true).length) return true;
+      }
+    }
+    return false;
+  }
+  const SHOTS = [[0, CEL], [-0.3, CEL], [0.3, CEL], [0, 0.8], [-0.3, 0.8], [0.3, 0.8], [-0.6, 0.8], [0.6, 0.8], [0, 0.98], [-0.3, 0.98], [0.3, 0.98], [-0.95, 0.8], [0.95, 0.8], [-1.3, 0.8], [1.3, 0.8]];
+  function clearShot(x, z, prev) {
+    const me = ents.get('me'), none = { daz: 0, el: CEL };
+    if (!fades.length || !me) return none;
+    const pts = [[me.x, me.z], [2 * x - me.x, 2 * z - me.z]]; // the talk point is the middle of the heroine and the speaker
+    for (const f of fades) if (!f.boxes && f.box && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) return none; // inside a house: no angle helps
+    const dist = baseDist() * zoom * 0.74, ty = groundY(x, z) + 0.35 + camLift;
+    const gx = pts[1][0] - pts[0][0], gz = pts[1][1] - pts[0][1], gap = Math.hypot(gx, gz);
+    for (const [d, el] of prev ? [[prev.daz, prev.el], ...SHOTS] : SHOTS) {
+      const a = want.az + d, ce = Math.cos(el), tx = x + Math.sin(a) * 0.6, tz = z + Math.cos(a) * 0.6;
+      if (d && gap > 0.6 && Math.abs(gx * Math.cos(a) - gz * Math.sin(a)) < Math.min(0.55, gap * 0.8)) continue; // the two would hide each other
+      if (!blockedFrom(tx + Math.sin(a) * ce * dist, ty + Math.sin(el) * dist, tz + Math.cos(a) * ce * dist, pts)) return { daz: d, el };
+    }
+    return none;
   }
 
   function slotPos(side, k, n) {
@@ -3285,6 +3348,7 @@ void main() {
   }
   const _tt = new T.Vector3();
   function stepEnt(e, dt, now) {
+    const talking = !!(lookAt && lookAt.close && mode === 'world');
     if (e.path.length) {
       const [tx, tz] = e.path[0];
       const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), sp = e.speed * dt;
@@ -3298,14 +3362,17 @@ void main() {
         e.idleAt = now + 2500 + Math.random() * 4000;
         const a = Math.random() * Math.PI * 2, r = Math.random() * e.wander.r;
         go(e, e.wander.x + Math.cos(a) * r, e.wander.z + Math.sin(a) * r);
-      } else if (e.route && now > e.idleAt) {
+      } else if (e.route && (now > e.idleAt || (talking && now > (e.shoo || 0) && Math.hypot(e.x - lookAt.x, e.z - lookAt.z) < 2.2))) {
+        // a walker idling inside a conversation's shot moves on to its next stop at once
+        e.shoo = now + 700;
         const p = e.route.pts[e.route.i++ % e.route.pts.length];
         e.idleAt = now + 900; // 走不到就过一会儿换下一站
         go(e, p[0], p[1]);
       }
     }
-    // Ambient walkers (route or wander) greet the player in passing: stop, turn to her, then bow; once every 25-35 s each
-    if ((e.route || e.wander) && !e.inBattle && e.kind !== 'guard' && e.kind !== 'ghost' && now > (e.greetNext || 0)) {
+    // Ambient walkers (route or wander) greet the player in passing: stop, turn to her, then bow; once every 25-35 s each.
+    // Not while she is in a conversation: they would stop right in the shot.
+    if ((e.route || e.wander) && !talking && !e.inBattle && e.kind !== 'guard' && e.kind !== 'ghost' && now > (e.greetNext || 0)) {
       const me = ents.get('me');
       if (me && !me.hidden && me !== e) {
         const dx = me.x - e.x, dz = me.z - e.z;
@@ -3733,19 +3800,21 @@ void main() {
       const me = ents.get('me');
       if (me && !hadMe) { want.az = Math.round(want.az / TAU) * TAU; want.el = WEL; }
       hadMe = !!me;
-      if (lookAt) { want.tx = lookAt.x; want.tz = lookAt.z + 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift; }
+      if (lookAt) { const a = want.az + (lookAt.daz || 0); want.tx = lookAt.x + Math.sin(a) * 0.6; want.tz = lookAt.z + Math.cos(a) * 0.6; want.ty = groundY(lookAt.x, lookAt.z) + 0.35 + camLift; }
       else if (me) { want.tx = me.x; want.tz = me.z + 0.5; want.ty = (me.gy ?? 0) + 0.35 + camLift; }
       else { want.tx = (bounds.x0 + bounds.x1) / 2; want.tz = (bounds.z0 + bounds.z1) / 2 + 0.5; want.ty = 0.3; want.az += dt * 0.04; }
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
       want.dist = me ? baseDist() * zoom * (lookAt && lookAt.close ? 0.74 : 1) : baseDist() * 2.3;
-      if (lookAt) keepFrameOnSlab(lookAt.x, lookAt.z); else if (me) keepFrameOnSlab(me.x, me.z);
+      if (lookAt) keepFrameOnSlab(lookAt.x, lookAt.z, want.az + (lookAt.daz || 0)); else if (me) keepFrameOnSlab(me.x, me.z);
     } else {
       const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
       want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
     }
     const kk = 1 - Math.exp(-dt * 5);
-    for (const key of ['tx', 'ty', 'tz', 'dist', 'el', 'az']) cam[key] += (want[key] - cam[key]) * kk;
+    const azGoal = want.az + (mode === 'world' && !shot && lookAt ? lookAt.daz || 0 : 0);
+    for (const key of ['tx', 'ty', 'tz', 'dist', 'el']) cam[key] += (want[key] - cam[key]) * kk;
+    cam.az += (azGoal - cam.az) * kk * (lookAt && lookAt.daz ? 0.55 : 1); // a slower, deliberate swing into a clear shot
     const ce = Math.cos(cam.el);
     camera.position.set(cam.tx + Math.sin(cam.az) * ce * cam.dist, cam.ty + Math.sin(cam.el) * cam.dist, cam.tz + Math.cos(cam.az) * ce * cam.dist);
     camera.lookAt(cam.tx, cam.ty, cam.tz);
@@ -3758,7 +3827,7 @@ void main() {
     sky.position.copy(camera.position);
     skyMat.uniforms.time.value = now / 1000;
     seaU.time.value = now / 1000;
-    if (mode === 'world') { updateFades(dt); ambience(now); }
+    if (mode === 'world') { const t0 = performance.now(); updateFades(dt); const ms = performance.now() - t0; fadeMs = Math.max(ms, fadeMs); fadeSum += ms; fadeCnt++; ambience(now); }
     // 飘落物：围着镜头落；夜里变萤火（冬天照样下雪）
     const PP = petalGeo.attributes.position, fk = (SEASON[season] || SEASON.spring)[0], hover = nightK > 0.5 && fk !== 'snow';
     petalU.uT.value = now / 1000;
@@ -3995,7 +4064,13 @@ void main() {
     },
     // title key art: hold the camera on { tx, ty, tz, dist, el, az, sway, ptx, pty, pk (portrait offsets and distance factor) }; null gives it back
     shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
-    look(x, z, close = true) { lookAt = x == null ? null : { x, z, close }; want.el = lookAt && close ? CEL : WEL; },
+    shotNow: () => (lookAt ? { at: [lookAt.x, lookAt.z], shot: lookAt.shot || null } : null), // debug: the talk camera's chosen framing
+    look(x, z, close = true) {
+      const prev = lookAt && lookAt.close && lookAt.shot ? lookAt.shot : null;
+      lookAt = x == null ? null : { x, z, close };
+      if (lookAt && close && mode === 'world' && !shot) { lookAt.shot = clearShot(x, z, prev); lookAt.daz = lookAt.shot.daz; }
+      want.el = lookAt && close ? (lookAt.shot ? lookAt.shot.el : CEL) : WEL;
+    },
     setNight(on, instant) {
       const from = nightK, to = on ? 1 : 0;
       el.classList.toggle('night', !!on);
@@ -4200,7 +4275,8 @@ void main() {
       spark(e.x, 0.3, e.z, { n: 10, col: '#9ff0b4', spread: 0.4, rise: 0.5, dur: 700, add: true });
     },
     // 测试用：看反馈是否都回到了静止值
-    fx: () => ({ trauma: +trauma.toFixed(3), frozen: performance.now() < freezeUntil, tweens: tweens.size, cam: { az: +cam.az.toFixed(3), el: +cam.el.toFixed(3), waz: +want.az.toFixed(3), wel: +want.el.toFixed(3) }, units: [...bents.values()].map(e => ({ id: e.id, anim: e.anim || 0, ko: !!e.ko, sc: e.body.scale.toArray().map(v => +v.toFixed(3)), y: +e.y.toFixed(3), em: e.mats[0].emissiveIntensity })), world: [...ents.values()].map(e => ({ id: e.id, mv: e.moving, anim: e.anim || 0, lean: +(e.lean || 0).toFixed(3), peek: +(e.peek || 0).toFixed(3), rx: +e.body.rotation.x.toFixed(3), sy: +e.body.scale.y.toFixed(3) })), puffs: pool.filter(p => p.on).length }),
+    fadeStat: () => { const r = { max: +fadeMs.toFixed(3), avg: +(fadeSum / Math.max(1, fadeCnt)).toFixed(3), n: fadeCnt }; fadeMs = fadeSum = fadeCnt = 0; return r; }, // debug: cost of the occluder fades since the last read
+    fx: () => ({ fadeN: fades.length, fadeTris: fades.reduce((n, f) => { let t = 0; if (f.obj) f.obj.traverse(o => { if (o.isMesh && o.geometry) t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); }); return n + t; }, 0), trauma: +trauma.toFixed(3), frozen: performance.now() < freezeUntil, tweens: tweens.size, cam: { az: +cam.az.toFixed(3), el: +cam.el.toFixed(3), waz: +want.az.toFixed(3), wel: +want.el.toFixed(3) }, units: [...bents.values()].map(e => ({ id: e.id, anim: e.anim || 0, ko: !!e.ko, sc: e.body.scale.toArray().map(v => +v.toFixed(3)), y: +e.y.toFixed(3), em: e.mats[0].emissiveIntensity })), world: [...ents.values()].map(e => ({ id: e.id, mv: e.moving, anim: e.anim || 0, lean: +(e.lean || 0).toFixed(3), peek: +(e.peek || 0).toFixed(3), rx: +e.body.rotation.x.toFixed(3), sy: +e.body.scale.y.toFixed(3) })), puffs: pool.filter(p => p.on).length }),
     unitScreen(id) { const e = bents.get(id) || ents.get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); return { x: scr.x, y: scr.y }; },
     pause() { running = false; },
     resume() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } },
