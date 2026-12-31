@@ -285,7 +285,7 @@ const BEATS_B = [
       { s: 'herald', e: 'stern', zh: '太后懿旨：宣{ME}即刻往慈宁宫回话！' },
       { map: 'cining', at: 'start', face: 3.1 },
       { npc: 'dow', at: 'dow_seat', face: 0 }, { npc: 'qh', at: 'qh_seat', face: 0.2 }, { npc: 'yi', at: 'yi_stand', face: -0.6 }, { npc: 'gong', at: ['qh_seat', -1.2, 0.8], face: 0.4 },
-      { go: 'me_stand' }, { look: 'dow_seat' },
+      { go: 'me_stand' }, { look: ['dow_seat', 0, 1], el: 0.42, az: 0, k: 1.32 }, // low and wide from behind the two standing at the steps: the dowager centred under the eaves
       { mood: 'tense' },
       { s: 'dow', e: 'stern', zh: '哀家听说，你给宫人灌洋药？' },
       { s: 'dow', e: 'stern', zh: '殿选那日哀家说过：会几句洋话，不算本事。如今倒好，本事大到拿洋药试人命了。' },

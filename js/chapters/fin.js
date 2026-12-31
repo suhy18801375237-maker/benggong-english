@@ -511,7 +511,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'final', goal: '太和殿 · 章程之争', auto: true,
+    id: 'final', goal: '太和殿 · 章程之争', auto: true, keepCast: true, // the signing goes on before the same court and crowd
     run: [
       { if: 'yi6=harsh', then: FINAL_ST, else: FINAL_MU },
       { s: 'emp', e: 'calm', zh: '……够了。章程，照正本签。' },
@@ -524,16 +524,15 @@ const BEATS = [
     ],
   },
   {
-    id: 'speech', goal: '走上丹陛，致辞', zone: ['podium', 1], nav: 'podium',
+    id: 'speech', goal: '走上丹陛，致辞', zone: ['podium', 1], nav: 'podium', keepCast: true, // she walks up through the same crowd
     run: [
-      { tp: 'podium', face: 0 }, { look: 'podium' },
+      { tp: 'podium', face: 0 }, { look: ['podium', 0, -0.7], el: 0.3, az: 0.3, k: 1.05 }, // low from the square: she speaks at the lectern, the three thrones behind her, all above the answer panel
       { nar: '你先用中文，把这一年的事说给百官听：一封求药的信，一份被换过的章程，一个学会了读书的小宫女。' },
       { tip: '接下来是英文稿：每一段，选出最得体的说法。' },
       SP1, { if: 'sp1=1', then: [{ add: { speech: 1 } }] },
       SP2, { if: 'sp2=1', then: [{ add: { speech: 1 } }, { emote: 'zhang', icon: '…' }] },
       SP3, { if: 'sp3=1', then: [{ add: { speech: 1 } }] },
       SP4, { if: 'sp4=1', then: [{ add: { speech: 1 } }] },
-      { look: null },
       { if: 'speech>=3',
         then: [
           { sfx: 'reward' },

@@ -290,9 +290,10 @@ const BEATS = [
   },
   {
     id: 'debate', goal: '御前辩折', npc: 'emp', map: 'yangxin',
-    setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'mu', at: 'mu_stand', face: -1.2 }, { npc: 'feng', at: 'feng_stand', face: -1.2 }, { npc: 'env', at: ['line_e', 0, -1.2], face: -1.57 }, { npc: 'official', at: ['line_w', 0, -0.6], face: 1.57 }],
+    setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'mu', at: 'mu_stand', face: -1.2 }, { npc: 'feng', at: 'feng_stand', face: -1.2 }, { npc: 'env', at: [-2.5, -3.9], face: 2.3 }, { npc: 'official', at: ['line_e', 0, -0.6], face: -1.57 }],
+    // the envoy stands by the interpreter on the west, Lord Mu's men on the east, so a phone's upright frame holds both sides
     run: [
-      { go: 'me_stand' }, { look: 'court' }, { mood: 'tense' },
+      { go: 'me_stand' }, { look: ['desk', -0.4, 0.4], el: 0.36, az: 0, k: 1.38 }, { mood: 'tense' }, // the envoy and the interpreter at the left, Lord Mu at the right, the Emperor between them at his desk
       { cg: 'ev_ch4' },
       { s: 'mu', e: 'stern', en: L('This treaty is a trap, Your Majesty!', 'This treaty is a trap, Your Majesty. Today Ningbo — tomorrow their warships.', 'The treaty is a snare, Your Majesty. Today they ask for Ningbo; tomorrow their warships will ask for the rest.'), zh: '皇上！这条约是个圈套。今日让他们进宁波，明日兵船就开进来了！' },
       { s: 'emp', e: 'stern', zh: '使臣就在这里。艾希沃思爵士，你自己说。' },
@@ -308,6 +309,7 @@ const BEATS = [
       { s: 'mu', e: 'angry', zh: '巧言令色！夷人嘴上说的，未必是纸上写的！' },
       { if: 'feng2=mercy',
         then: [
+          { look: ['feng_stand', -0.8, -1.0], el: 0.36, az: -0.6, k: 1.0 }, // from the interpreter's side: Feng steps out of Lord Mu's shadow, both faces to the camera
           { s: 'feng', e: 'worried', zh: '皇上！……臣，臣有话说。' },
           { s: 'mu', e: 'angry', zh: '冯通事！' },
           { s: 'feng', e: 'worried', en: L('I changed the words. Lord Mu told me to.', 'I changed the translation, Your Majesty. Lord Mu ordered me to.', "The translation was altered, Your Majesty — by my hand, and at Lord Mu's instruction."), zh: '译本是臣改的——是穆大人让臣改的！' },
@@ -320,7 +322,7 @@ const BEATS = [
           { set: { feng4: 'silent' } },
           { if: 'aid4=ai', then: [{ battle: 'debateA', weakenBy: 'edge4' }], else: [{ battle: 'debateT', weakenBy: 'edge4' }] },
         ] },
-      { mood: 'grand' },
+      { mood: 'grand' }, { look: ['desk', -0.4, 0.4], el: 0.36, az: 0, k: 1.38 }, // back to the whole court for the verdict
       { if: 'aid4=ai',
         then: [{ s: 'ai', e: 'stern', zh: '穆大人。二十年前，卢守言也站在这里。你家老大人说他通夷——今日，我替他把话说完：他译的，一个字都没错。' }, { s: 'mu', e: 'surprised', zh: '卢守言？你是……卢家的？' }],
         else: [{ s: 'tang', e: 'happy', zh: '皇上圣明！我家妹妹一字一句，都是照着原文念的！' }] },

@@ -529,17 +529,31 @@ async function crowdTalk(id) {
   sayEn(lines[k].en, CROWD_VOICE[c.who] || 'lady');
 }
 // 每到一个节点（含读档）：清掉上一段戏摆的人，常驻的人回位，摆好这段戏的人，标出要找的人
+// a beat marked keepCast goes on with the scene the beat before it left: the same people, where they stood, the hidden ones still hidden.
+// When that stage is gone (the game was reloaded there, or the heroine went to another map and came back),
+// the nearest earlier beat's cast on this map is set up again.
+function beatCast(b) {
+  if (!b.keepCast) return b.setup || [];
+  const list = beatsOf();
+  for (let j = list.indexOf(b) - 1; j >= 0; j--) {
+    const p = list[j];
+    if (p.setup) return p.setup;
+    if (p.map && p.map !== S.bmap) break;
+  }
+  return [];
+}
 function applyBeat() {
   if (!W || !S.made) return;
   const b = curBeat(), here = S.map === S.bmap;
+  const keep = here && b.keepCast && staged.size > 0;
   const res = residentsFor(S.map), party = activeParty();
-  for (const id of [...staged]) {
+  if (!keep) for (const id of [...staged]) {
     staged.delete(id);
     if (id in res || party.includes(id)) continue;
     W.remove(id); spawned.delete(id); hidden.delete(id);
   }
   spawnResidents(false);
-  if (here) for (const st of b.setup || []) npcCmd(st);
+  if (here && !keep) for (const st of beatCast(b)) npcCmd(st);
   spawnParty(false);
   for (const id of spawned) W.mark(id, null);
   if (here && b.npc && W.has(b.npc) && !hidden.has(b.npc)) W.mark(b.npc, '!');
@@ -659,6 +673,7 @@ async function runBeat() {
     else { console.error('[剧本] 出错，跳过这一段', S.ch, b.id, e); alog('!! 出错', S.ch, b.id, String(e && e.message)); if (!AUTO.on) toast('这段剧情出了点岔子，先跳过'); }
   } finally {
     closeDlg();
+    scriptLook = false; // a scripted shot belongs to its beat: the next scene frames its speakers again
     W.look(null);
     setBgmMood(baseMood());
     busy = false;

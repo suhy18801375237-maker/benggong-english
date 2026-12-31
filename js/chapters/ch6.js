@@ -543,7 +543,7 @@ const BEATS = [
     ],
     run: [
       { tp: 'me_stand', face: PI },
-      { look: 'dow_seat' },
+      { look: ['dow_seat', 0, 1], el: 0.42, az: 0, k: 1.32 }, // low and wide from behind the two standing at the steps: the dowager centred under the eaves
       { s: 'dow', e: 'stern', zh: '{ME}。皇上不在，皇后病着，这些事哀家本不想管。可「私通外夷」四个字，哀家不能不管。' },
       { s: 'qh', e: 'worried', zh: '（咳嗽）母后……{ME}是为臣妾求药，臣妾知道的。' },
       { s: 'dow', e: 'stern', zh: '皇后病中心软，哀家知道。所以今日，哀家只看凭据。' },
@@ -583,7 +583,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'court2', goal: '慈宁宫 · 回信与供状', auto: true,
+    id: 'court2', goal: '慈宁宫 · 回信与供状', auto: true, keepCast: true, // the same hearing goes on: everyone stays where court1 left them
     run: [
       { s: 'dow', e: 'stern', zh: '原信写了什么，你们各执一词。那洋人的回信呢？念。' },
       { s: 'student', e: 'calm', zh: '是。这封，是那洋夫人的回信——' },
@@ -610,7 +610,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'court3', goal: '慈宁宫 · 密信', auto: true,
+    id: 'court3', goal: '慈宁宫 · 密信', auto: true, keepCast: true,
     run: [
       { s: 'yi', e: 'smug', zh: '说得好听。可太后，一封求药的信，用得着写洋文吗？若不是心里有鬼——' },
       { me: true, e: 'calm', zh: '用洋文写，是因为读信的人只认得洋文。倒是有一个人，给自己的亲哥哥写信，也用洋文。' },
@@ -627,7 +627,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'verdict', goal: '慈宁宫 · 太后圣断', auto: true, when: 'wit6>=1',
+    id: 'verdict', goal: '慈宁宫 · 太后圣断', auto: true, when: 'wit6>=1', keepCast: true,
     run: [
       { mood: 'grand' },
       { s: 'dow', e: 'stern', zh: '够了。' },
