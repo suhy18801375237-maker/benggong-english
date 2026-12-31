@@ -5569,36 +5569,56 @@ function lgRot(B, x, y, z, rx, ry, rz, fn) {
   try { fn(); } finally { B.M = B.stack.pop(); }
 }
 
-// 屋面积雪：整片雪顺着坡面铺开，在筒瓦的脊上往下凹，凹到瓦面以下的地方露出一道道深色瓦垄
-// （瓦垄距 0.19，与瓦贴图对齐）；下沿按每垄参差，越往上越厚；正脊上压一条圆雪
+// Roof snow: one soft blanket over the slope (the hand-made miniature look), swelling over each row of cover tiles
+// and settling a little in the channels between them (row pitch 0.19, in step with the tile texture), the channels
+// tinted a cool blue-grey; the lower edge is scalloped per channel and rolls over as a rounded lip short of the eave,
+// so a band of dark tiles and the tile ends still frame it; the gable ends taper down to the tiles instead of
+// stopping in a cliff; a round roll of snow along the main ridge.
 function lgRoofSnow(B, rf, o = {}) {
   const T = B.T, I = new T.Matrix4(), seed = o.seed || 17, n = noiseFn(seed, 16), low = B.low;
-  const col = o.col || '#e9ecf2', t0 = o.t ?? 0.04, half = 0.095, nv = low ? Math.min(3, o.nv || 4) : o.nv || 4;
+  const col = o.col || '#f1f4f8', t0 = o.t ?? 0.04, half = 0.095, nv = low ? Math.min(3, o.nv || 4) : (o.nv || 4) + 1;
+  const sub = low ? 1 : 2, step = half / sub, vj = o.vj ?? 0.16, v0 = o.v0 ?? 0.14;
+  const cTop = new T.Color('#ffffff'), cDip = new T.Color('#c3cfdf'), tmp = new T.Color();
   for (let fi = 0; fi < 2; fi++) {
-    const f = rf.faces[fi], sx = fi === 0 ? 1 : -1, l = Math.abs(f.pt(1, 0)[0] - f.pt(0, 0)[0]) / 2;
-    const c0 = Math.ceil((-l + 0.03) / half), c1 = Math.floor((l - 0.03) / half), nc = c1 - c0 + 1, pos = [], idx = [];
+    const f = rf.faces[fi], sx = fi === 0 ? 1 : -1, l = Math.abs(f.pt(1, 0)[0] - f.pt(0, 0)[0]) / 2, sl = f.slope || 1;
+    const c0 = Math.ceil((-l + 0.03) / step), c1 = Math.floor((l - 0.03) / step), nc = c1 - c0 + 1;
+    if (nc < 2) continue;
+    const R = nv + 3, pos = [], cols = [], idx = [];
     for (let c = c0; c <= c1; c++) {
-      const x = c * half, u = (sx * x + l) / (2 * l), chan = (c & 1) === 0, vj = o.vj ?? 0.16;
-      // 雪的下沿：整体只轻轻起伏；每条瓦沟里的雪舌各自长短不一，瓦垄上的雪退得更高
-      const hs = Math.sin(c * 127.1 + fi * 311.7 + seed) * 43758.5453, hh = hs - Math.floor(hs);
-      const vb = (o.v0 ?? 0.14) + vj * (0.15 + 0.4 * n(c * 0.11 + fi * 7.3, 1.9 + fi)) + (chan ? vj * 0.16 * (hh - 0.5) : vj * 0.1 + 0.012);
+      const x = c * step, u = (sx * x + l) / (2 * l);
+      const w = Math.cos((Math.PI * x) / half), swell = (1 - w) / 2; // 1 over a row of cover tiles, 0 in a channel
+      const kc = Math.round(x / (2 * half)), hs = Math.sin(kc * 127.1 + fi * 311.7 + seed) * 43758.5453, hh = hs - Math.floor(hs);
+      // lower edge: a slow wave, each channel's tongue its own length, the cover rows a little higher
+      const vb = Math.max(0.02, v0 + vj * (0.1 + 0.5 * n(x * 1.16 + fi * 7.3, 1.9 + fi)) + vj * 0.6 * (n(x * 3.3 + 11 + fi * 5, 4.2) - 0.5) + vj * 0.1 * swell + vj * 0.12 * (hh - 0.5));
+      // gable ends: the last two columns come down onto the tiles
+      const endK = c === c0 || c === c1 ? 0 : c === c0 + 1 || c === c1 - 1 ? 0.6 : 1;
+      const thAt = v => t0 * (0.5 + 0.5 * smooth(vb, vb + 0.3, v)) * (0.72 + 0.56 * n(x * 2.3 + 2, v * 2.2 + fi * 2));
+      const thE = thAt(vb);
+      // lip: two rows below the edge that roll the blanket down to the tile surface
+      const lip = [[Math.max(0, vb - (thE * 0.95) / sl), -0.004, 0.9], [Math.max(0, vb - (thE * 0.5) / sl), 0.006 + thE * 0.62 * (0.92 + 0.1 * swell), 0.5]];
+      for (const [v, dy, dk] of lip) {
+        const p = rf.P(f, u, v);
+        pos.push(p[0], p[1] + 0.008 + dy * endK - (1 - endK) * 0.004, p[2]);
+        tmp.copy(cTop).lerp(cDip, dk * 0.8); cols.push(tmp.r, tmp.g, tmp.b);
+      }
       for (let j = 0; j <= nv; j++) {
-        const v = vb + (1 - vb) * Math.pow(j / nv, 0.8), p = rf.P(f, u, v);
-        const th = t0 * (0.3 + 0.7 * smooth(vb, vb + 0.25, v)) * (0.8 + 0.4 * n(c * 0.7 + 2, v * 2 + fi * 2));
-        const dy = chan ? th : th * (0.05 - 0.5 * n(c * 0.45 + 5, v * 1.2 + fi * 3.3)) - 0.008;
-        pos.push(p[0], p[1] + 0.008 + dy, p[2]);
+        const v = vb + (1 - vb) * Math.pow(j / nv, 0.8), p = rf.P(f, u, v), th = thAt(v);
+        const dy = 0.006 + th * (0.92 + 0.1 * swell);
+        pos.push(p[0], p[1] + 0.008 + dy * endK - (1 - endK) * 0.004, p[2]);
+        tmp.copy(cTop).lerp(cDip, (1 - swell) * 0.2 * (0.6 + 0.4 * (1 - j / nv))); cols.push(tmp.r, tmp.g, tmp.b);
       }
     }
-    for (let c = 0; c < nc - 1; c++) for (let j = 0; j < nv; j++) { const a = c * (nv + 1) + j, b = a + 1, d = a + nv + 1, e = d + 1; idx.push(a, b, e, a, e, d); }
+    for (let c = 0; c < nc - 1; c++) for (let j = 0; j < R - 1; j++) { const a = c * R + j, b = a + 1, d = a + R, e = d + 1; idx.push(a, b, e, a, e, d); }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
     g.setIndex(idx);
     g.computeVertexNormals();
     const nn = g.attributes.normal; let sy = 0; for (let k = 0; k < nn.count; k++) sy += nn.getY(k);
     if (sy < 0) { for (let k = 0; k < idx.length; k += 3) { const q = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = q; } g.setIndex(idx); g.computeVertexNormals(); }
     B.pm('snow', g, col, I, { ao: false });
   }
-  if (o.H != null && o.L) B.p('snow', B.K.cyl(1, 1, low ? 6 : 8), col, 0, o.H + rf.t * 2.45, 0, rf.t * 0.5, o.L, rf.t * 0.85, 0, 0, Math.PI / 2, { ao: false });
+  if (o.H != null && o.L) B.p('snow', B.K.cyl(1, 1, low ? 6 : 10), col, 0, o.H + rf.t * 2.45, 0, rf.t * 0.55, o.L, rf.t * 0.9, 0, 0, Math.PI / 2, { ao: false });
 }
 // 前檐的冰挂
 function lgIcicles(B, rf, n, o = {}) {

@@ -4334,6 +4334,19 @@ void main() {
     // 人物在屏幕上的位置（腰部），给提示箭头和测试用
     screen(id) { const e = get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); const r = cv.getBoundingClientRect(); return { x: r.left + scr.x, y: r.top + scr.y, vis: scr.vis }; },
     face(id, x, z) { const e = get(id); if (e) { e.want = Math.atan2(x - e.x, z - e.z); e.peekUntil = 0; } },
+    // A conversation under the fixed camera: turn to the partner but cheat out toward the lens, as actors do on a stage,
+    // so whoever stands nearer the camera shows a three-quarter face or a profile instead of the back of the head.
+    // Half of the angle between "at the partner" and "at the camera", at most 85 degrees.
+    faceTalk(id, x, z) {
+      const e = get(id);
+      if (!e) return;
+      const f0 = Math.atan2(x - e.x, z - e.z);
+      const fc = want.az + (mode === 'world' && !shot && lookAt ? lookAt.daz || 0 : 0);
+      let d = fc - f0;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      e.want = f0 + Math.sign(d) * Math.min(Math.abs(d) * 0.5, 1.48);
+      e.peekUntil = 0;
+    },
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
     gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture

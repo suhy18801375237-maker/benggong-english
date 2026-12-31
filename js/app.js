@@ -736,7 +736,7 @@ async function step(st) {
 function greetUp(id) {
   const a = W.pos('me'), b = W.pos(id);
   if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > 3.5) return;
-  W.face('me', b.x, b.z); W.face(id, a.x, a.z);
+  W.faceTalk('me', b.x, b.z); W.faceTalk(id, a.x, a.z);
 }
 async function walkTo(id, p, near = 0, speed) {
   if (AUTO.on) { W.place(id, p[0], p[1]); return; }
@@ -808,14 +808,15 @@ function frameTalk(st) {
   const a = W.pos('me');
   if (!a) return;
   const b = !st.me && st.s && W.has(st.s) ? W.pos(st.s) : null;
-  let x = a.x, z = a.z;
+  let x = a.x, z = a.z, d = 0;
   if (b) {
-    const d = Math.hypot(b.x - a.x, b.z - a.z);
+    d = Math.hypot(b.x - a.x, b.z - a.z);
     if (d > 6) return;
     x = (a.x + b.x) / 2; z = (a.z + b.z) / 2;
-    if (d < 3) { W.face('me', b.x, b.z); W.face(st.s, a.x, a.z); } // a close conversation: the two turn to each other
   }
   W.look(x, z, true);
+  // a close conversation: the two turn to each other, opened a little toward the camera (set by the look above)
+  if (b && d < 3) { W.faceTalk('me', b.x, b.z); W.faceTalk(st.s, a.x, a.z); }
   talkCam = true;
 }
 function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
