@@ -1822,7 +1822,8 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
     tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' },
-    masked: { veil: '#25232b', plume: 0, carry: null, whisk: 0 } };
+    masked: { veil: '#25232b', plume: 0, carry: null, whisk: 0 },
+    student: { robe: 'plain', sleeve: 'wide', head: 'skull', beads: 0, belt: 0, sash: '#2a3350', trim: '#eef0ea' } }; // the interpreters' college student, as in his portrait: plain blue robe, white collar and cuffs, navy sash, black skullcap
   function charBuild(kind, col, rank, old, mods = '') {
     const key = `${quality}|${kind}|${col}|${rank}|${old ? 1 : 0}|${mods}`;
     if (geoCache.has(key)) return geoCache.get(key);
@@ -3777,24 +3778,34 @@ void main() {
         if (opts.onSound && mode === 'world') opts.onSound('step', 1, 0, (e.K.shoe === 'pot' ? 1 : 0) + (season === 'winter' || mapId === 'lenggong' ? 2 : 0) + (stp & 1 ? 4 : 0));
       }
     }
-    // NPCs standing about notice the player close by: the head turns to follow her (with a blink as it turns, and sometimes
-    // a smile), looks away after a few seconds if she lingers, and leaves staged conversations, the title shot and fights alone
+    // People standing about notice each other: an NPC's head turns to follow the player when she comes close, and the
+    // player, standing still, looks at the nearest person beside her (a blink as the head turns, sometimes a smile); after
+    // a few seconds of nothing happening they look away for a while. Staged conversations, the title shot and fights are left alone.
     let lkOn = false;
-    if (e.id !== 'me' && !e.inBattle && !talking && !shot && !still && !e.moving && !e.anim && !e.ko && mode === 'world' && e.kind !== 'ghost' && e.kind !== 'dummy') {
-      const pl = ents.get('me');
-      if (pl && !pl.hidden) {
-        const dx = pl.x - e.x, dz = pl.z - e.z;
+    if (!e.inBattle && !talking && !shot && !still && !e.moving && !e.anim && !e.ko && mode === 'world' && e.kind !== 'ghost' && e.kind !== 'dummy') {
+      let lt = null;
+      if (e.id !== 'me') { const pl = ents.get('me'); if (pl && !pl.hidden) lt = pl; }
+      else {
+        let bd = 2.6 * 2.6;
+        for (const o of ents.values()) {
+          if (o === e || o.hidden || o.kind === 'dummy' || !o.root.visible) continue;
+          const d2 = (o.x - e.x) ** 2 + (o.z - e.z) ** 2;
+          if (d2 < bd) { bd = d2; lt = o; }
+        }
+      }
+      if (lt) {
+        const dx = lt.x - e.x, dz = lt.z - e.z;
         let rel = Math.atan2(dx, dz) - (e.face + e.peek);
         rel = Math.atan2(Math.sin(rel), Math.cos(rel));
-        lkOn = dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(rel) < 2.0 && now > (e.lookCool || 0);
+        lkOn = dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(rel) < (e.id === 'me' ? 1.7 : 2.0) && now > (e.lookCool || 0);
         if (lkOn) {
           e.lookRel = Math.max(-1.05, Math.min(1.05, rel));
           e.peekUntil = 0;
-          if (!e.lookT0) {
-            e.lookT0 = now;
+          if (!e.lookT0 || e.lookAt !== lt.id) {
+            e.lookT0 = now; e.lookAt = lt.id;
             if (!e.blinkEnd) e.blinkEnd = now + 130;
             if (SMILERS.has(e.kind) && Math.random() < 0.45) e.eyeOver = { v: 2, until: now + 900 };
-          } else if (now - e.lookT0 > 4000 + e.seed * 300 && !pl.moving) { e.lookCool = now + 2500 + Math.random() * 2500; e.lookT0 = 0; lkOn = false; }
+          } else if (now - e.lookT0 > 4000 + e.seed * 300 && !lt.moving) { e.lookCool = now + 2500 + Math.random() * 2500; e.lookT0 = 0; lkOn = false; }
         }
       }
     }
