@@ -4329,6 +4329,80 @@ function buildCining(B) {
 }
 
 // ---------- 养心殿（皇上批折子的地方，秋日）----------
+// A bronze armillary sphere on a marble plinth: a cross base, four legs up to the horizon ring, a vertical meridian
+// ring, the equatorial ring tilted to the pole (40 degrees, Beijing), the ecliptic ring, a declination ring turning
+// on the polar axis, a sighting tube and a small globe at the centre. The polar axis points north (local -z)
+function armillary(B, x, z, s = 1, ry = 0) {
+  const K = B.K, T = B.T, BZ = '#7a6a48', HI = '#a8823f', C = 1.15 * s, LAT = 0.698;
+  B.at(x, 0, z, ry, () => {
+    B.p('marble', K.BOX, '#e4ddd0', 0, 0.06 * s, 0, 1.0 * s, 0.12 * s, 1.0 * s);
+    B.p('marble', K.BOX, '#ece6da', 0, 0.15 * s, 0, 0.86 * s, 0.06 * s, 0.86 * s);
+    for (const r of [0, Math.PI / 2]) B.p('bronze', K.BOX, BZ, 0, 0.22 * s, 0, 0.86 * s, 0.08 * s, 0.1 * s, 0, r, 0);
+    const RH = 0.56 * s;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+      tube(B, 'bronze', [ca * 0.4 * s, 0.24 * s, sa * 0.4 * s], [ca * 0.47 * s, C * 0.55, sa * 0.47 * s], 0.04 * s, BZ, 0.8);
+      tube(B, 'bronze', [ca * 0.47 * s, C * 0.55, sa * 0.47 * s], [ca * RH, C - 0.02 * s, sa * RH], 0.032 * s, BZ, 0.8);
+      B.p('gold', K.SPH, HI, ca * RH, C, sa * RH, 0.035 * s, 0.035 * s, 0.035 * s);
+    }
+    const ring = (R, rx, rY, col, w = 0.9) => B.p('bronze', K.ring(0.055, 48), col, 0, C, 0, R, R, R * w, rx, rY, 0);
+    ring(RH, Math.PI / 2, 0, BZ, 1.0);           // horizon
+    ring(0.52 * s, 0, Math.PI / 2, BZ);          // meridian (north-south plane)
+    ring(0.47 * s, LAT, 0, HI);                  // equator: its axis is the polar axis
+    ring(0.47 * s, LAT + 0.41, 0.35, HI);        // ecliptic, 23.5 degrees off the equator
+    // declination ring: contains the polar axis, turned 50 degrees about it
+    const pole = new T.Vector3(0, Math.sin(LAT), -Math.cos(LAT));
+    const q = new T.Quaternion().setFromAxisAngle(pole, 0.87).multiply(new T.Quaternion().setFromEuler(new T.Euler(0, Math.PI / 2, 0)));
+    B.pm('bronze', K.ring(0.055, 48), BZ, new T.Matrix4().compose(new T.Vector3(0, C, 0), q, new T.Vector3(0.42 * s, 0.42 * s, 0.38 * s)));
+    B.p('bronze', K.cyl(1, 1, 8), HI, 0, C, 0, 0.012 * s, 1.08 * s, 0.012 * s, LAT - Math.PI / 2, 0, 0); // polar axis
+    const tq = new T.Quaternion().setFromAxisAngle(pole, 0.87).multiply(new T.Quaternion().setFromEuler(new T.Euler(0.5, 0, 0)));
+    B.pm('bronze', K.cyl(1, 1, 10), BZ, new T.Matrix4().compose(new T.Vector3(0, C, 0), tq, new T.Vector3(0.022 * s, 0.78 * s, 0.022 * s))); // sighting tube
+    B.p('gold', K.SPH, HI, 0, C, 0, 0.06 * s, 0.06 * s, 0.06 * s);
+    B.block(-0.52 * s, -0.52 * s, 0.52 * s, 0.52 * s);
+  });
+}
+// A bronze water clock: three vessels on a red-lacquered stepped stand, each with a lid and a spout that drips into
+// the next, and a tall receiving vessel on the ground whose float rod rises through its lid as the hours pass.
+// The stand climbs toward local -z; the receiving vessel stands in front (+z)
+function waterClock(B, x, z, ry = 0, s = 1) {
+  const K = B.K, BZ = '#857552', HI = '#b08a45', RED = '#8e2a1e', GD = '#c9952e';
+  B.at(x, 0, z, ry, () => {
+    const steps = [[1.24, -0.5], [0.92, -0.08], [0.6, 0.34]]; // [top height, z centre]
+    for (const [h, zc] of steps) {
+      B.p('lacquer', K.BOX, RED, 0, h / 2, zc * s, 0.78 * s, h, 0.42 * s);
+      B.p('gold', K.BOX, GD, 0, h - 0.01 * s, (zc + 0.21) * s, 0.8 * s, 0.025 * s, 0.02 * s);
+      for (const sx of [-1, 1]) B.p('gold', K.BOX, GD, sx * 0.39 * s, h / 2, (zc + 0.21) * s, 0.025 * s, h, 0.02 * s);
+      // sunk panels with a gilt bead on the riser and both sides, so the stand reads as joinery, not a block
+      const ph = h - 0.16 * s, py = h / 2 - 0.01 * s;
+      B.p('lacquer', K.BOX, '#6a1c14', 0, py, (zc + 0.212) * s, 0.6 * s, ph, 0.01 * s);
+      for (const dy of [-1, 1]) B.p('gold', K.BOX, GD, 0, py + dy * ph / 2, (zc + 0.218) * s, 0.6 * s, 0.012 * s, 0.006 * s);
+      for (const sx of [-1, 1]) {
+        B.p('lacquer', K.BOX, '#6a1c14', sx * 0.392 * s, py, zc * s, 0.01 * s, ph, 0.3 * s);
+        for (const dy of [-1, 1]) B.p('gold', K.BOX, GD, sx * 0.396 * s, py + dy * ph / 2, zc * s, 0.006 * s, 0.012 * s, 0.3 * s);
+      }
+    }
+    B.p('lacquer', K.BOX, '#6e1f16', 0, 0.04 * s, -0.08 * s, 0.84 * s, 0.08 * s, 1.36 * s);
+    steps.forEach(([h, zc], i) => {
+      const w = (0.42 - i * 0.04) * s, d = (0.3 - i * 0.03) * s, ph = (0.32 - i * 0.04) * s, y0 = h;
+      B.p('bronze', K.cyl(0.92, 1, 16), BZ, 0, y0 + ph / 2, zc * s, w / 2, ph, d / 2);
+      B.p('bronze', K.cyl(1, 1, 16), HI, 0, y0 + ph + 0.012 * s, zc * s, w / 2 + 0.012 * s, 0.024 * s, d / 2 + 0.012 * s);
+      B.p('bronze', K.SPH, HI, 0, y0 + ph + 0.04 * s, zc * s, 0.03 * s, 0.025 * s, 0.03 * s);
+      // spout from low on the vessel's front, out over the next one
+      const sz = zc * s + d / 2, tip = (zc + 0.3) * s;
+      tube(B, 'bronze', [0, y0 + 0.06 * s, sz - 0.02 * s], [0, y0 + 0.02 * s, tip], 0.018 * s, HI, 0.6);
+      B.p('bronze', K.SPH, HI, 0, y0 + 0.06 * s, sz, 0.035 * s, 0.035 * s, 0.035 * s); // a small beast-head boss at the spout root
+    });
+    // receiving vessel on its own plinth, with the float rod and its gilt marks
+    const RZ = 0.82 * s;
+    B.p('marble', K.BOX, '#e4ddd0', 0, 0.05 * s, RZ, 0.44 * s, 0.1 * s, 0.44 * s);
+    B.p('bronze', K.cyl(1, 1.05, 18), BZ, 0, 0.35 * s, RZ, 0.17 * s, 0.5 * s, 0.17 * s); // its mouth sits just under the last spout
+    for (const yy of [0.2, 0.42]) B.p('bronze', K.cyl(1, 1, 18), HI, 0, yy * s, RZ, 0.178 * s, 0.03 * s, 0.178 * s);
+    B.p('bronze', K.cyl(1, 1, 18), HI, 0, 0.6 * s, RZ, 0.19 * s, 0.03 * s, 0.19 * s);
+    B.p('wood', K.BOX, '#d9c49a', 0, 0.84 * s, RZ, 0.03 * s, 0.46 * s, 0.012 * s);
+    for (let k = 0; k < 5; k++) B.p('gold', K.BOX, GD, 0, (0.7 + k * 0.07) * s, RZ + 0.007 * s, 0.032 * s, 0.006 * s, 0.004 * s);
+    B.block(-0.45 * s, -0.75 * s, 0.45 * s, 1.08 * s);
+  });
+}
 function buildYangxin(B) {
   const K = B.K, low = B.low, TH = 0.65, EX = 13.4, NZ = -10.6, SZ = 9.4, HZ = -8.1, HD = 3.0;
   // ---- 地面：方砖大院，御路，「辩折」处一方浅色石，东西两溜站班的细砖 ----
@@ -4396,6 +4470,9 @@ function buildYangxin(B) {
     vat(B, sx * 6.6, -3.3, 0.9);
     for (const z of [6.4, 2.6]) palaceLamp(B, sx * 1.6, z, 1.0);
   }
+  // court instruments set out in the south corners: a bronze armillary sphere (west) and a bronze water clock (east)
+  armillary(B, -6.7, 5.1, 1.0);
+  waterClock(B, 6.75, 5.0, 0, 1.0);
   // autumn chrysanthemum stands flanking the imperial way, facing the gate; a swept heap of leaves under the old locust
   for (const sx of [-1, 1]) mumStand(B, sx * 4.3, 4.6, 0, 2.2);
   leafPile(B, -9.7, 1.75, 1.0);
