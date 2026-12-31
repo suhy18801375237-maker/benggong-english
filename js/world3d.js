@@ -4159,6 +4159,7 @@ void main() {
     wlife.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
+    let drA = 0, drE = 0; // conversation drift (azimuth, elevation), added to the goal below so it never accumulates
     if (mode === 'world' && shot) {
       // slow handheld drift around the framing (a few degrees), none with reduced motion
       // same breakpoints as the title layout in rpg.css: upright framing up to 11:10 (5:4 when narrower than 860 px)
@@ -4183,14 +4184,20 @@ void main() {
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
       want.dist = me ? baseDist() * zoom * (lookAt && lookAt.close ? 0.74 : 1) : baseDist() * 2.3;
+      if (lookAt && lookAt.close && me && !motionOff()) {
+        // conversation camera: a slow push-in (about a tenth over twelve seconds, then it holds) and a faint handheld drift
+        const t = now / 1000, k = Math.min(1, (now - (lookAt.t0 || now)) / 12000);
+        want.dist *= 1 - 0.1 * k * k * (3 - 2 * k);
+        drA = Math.sin(t * 0.21) * 0.022 + Math.sin(t * 0.13 + 1.3) * 0.012; drE = Math.sin(t * 0.17 + 0.7) * 0.01;
+      }
       if (lookAt) keepFrameOnSlab(lookAt.x, lookAt.z, want.az + (lookAt.daz || 0)); else if (me) keepFrameOnSlab(me.x, me.z);
     } else {
       const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
       want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));
     }
     const kk = 1 - Math.exp(-dt * 5);
-    const azGoal = want.az + (mode === 'world' && !shot && lookAt ? lookAt.daz || 0 : 0);
-    for (const key of ['tx', 'ty', 'tz', 'dist', 'el']) cam[key] += (want[key] - cam[key]) * kk;
+    const azGoal = want.az + (mode === 'world' && !shot && lookAt ? (lookAt.daz || 0) + drA : 0);
+    for (const key of ['tx', 'ty', 'tz', 'dist', 'el']) cam[key] += (want[key] + (key === 'el' ? drE : 0) - cam[key]) * kk;
     cam.az += (azGoal - cam.az) * kk * (lookAt && lookAt.daz ? 0.55 : 1); // a slower, deliberate swing into a clear shot
     const ce = Math.cos(cam.el);
     camera.position.set(cam.tx + Math.sin(cam.az) * ce * cam.dist, cam.ty + Math.sin(cam.el) * cam.dist, cam.tz + Math.cos(cam.az) * ce * cam.dist);
@@ -4468,9 +4475,12 @@ void main() {
     // title key art: hold the camera on { tx, ty, tz, dist, el, az, sway, ptx, pty, pk (portrait offsets and distance factor) }; null gives it back
     shot(o, snap = false) { shot = o || null; shotSnap = !!(o && snap); if (!o) { want.el = WEL; hadMe = false; } },
     shotNow: () => (lookAt ? { at: [lookAt.x, lookAt.z], shot: lookAt.shot || null } : null), // debug: the talk camera's chosen framing
+    camNow: () => ({ cam: { ...cam }, want: { ...want }, t0: lookAt ? lookAt.t0 : null, close: lookAt ? lookAt.close : null, now: performance.now() }), // debug: the camera rig
     look(x, z, close = true) {
       const prev = lookAt && lookAt.close && lookAt.shot ? lookAt.shot : null;
-      lookAt = x == null ? null : { x, z, close };
+      // the slow conversation push-in keeps going from line to line (a new speaker only pans); it starts over once the talk ends
+      const same = lookAt && lookAt.close && close && x != null;
+      lookAt = x == null ? null : { x, z, close, t0: same ? lookAt.t0 : performance.now() };
       if (lookAt && close && mode === 'world' && !shot) { lookAt.shot = clearShot(x, z, prev); lookAt.daz = lookAt.shot.daz; }
       want.el = lookAt && close ? (lookAt.shot ? lookAt.shot.el : CEL) : WEL;
     },

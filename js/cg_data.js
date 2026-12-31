@@ -74,5 +74,10 @@ export const CG = {
   "src": "assets/cg/end_voyage.webp",
   "w": 1344,
   "h": 768
+ },
+ "ev_ch2": {
+  "src": "assets/cg/ev_ch2.webp",
+  "w": 1344,
+  "h": 768
  }
 };
