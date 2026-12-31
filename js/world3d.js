@@ -2936,6 +2936,25 @@ void main() {
   let mode = 'world', lookAt = null, zoom = 1;
   const fov = () => (camera.aspect < 1 ? 52 : 40);
   const baseDist = () => (mode === 'battle' ? (camera.aspect < 0.8 ? 15.2 : 10.8) : (camera.aspect < 0.8 ? 13.5 : 11));
+  // The map is a diorama on the cloud sea. While following someone, slide the camera target so the ground under the bottom
+  // edge of the frame (it fills a phone held upright) stays on the slab; never slide so far that the player drops toward
+  // the bottom of the screen (MAXS: how far the target may move toward the camera's side of the player).
+  const SLAB = 2.8, MAXS = 3.0; // ground slabs reach 3.0 past the walkable bounds (pad in scenery groundPainter)
+  function keepFrameOnSlab(px, pz) {
+    const vf = (camera.fov * Math.PI) / 180, el = want.el, a = el + vf / 2;
+    if (a >= Math.PI / 2 - 0.02) return;
+    const h = Math.sin(el) * want.dist, s = Math.cos(el) * want.dist - h / Math.tan(a); // target -> bottom-centre ground point, toward the camera
+    const hw = (h / Math.sin(a)) * Math.sin(vf / 2) * camera.aspect; // half-width of the frame on the ground along its bottom edge
+    const sx = Math.sin(want.az), sz = Math.cos(want.az), rx = sz, rz = -sx;
+    const bx = want.tx + sx * s, bz = want.tz + sz * s;
+    const xs = [bx - rx * hw, bx + rx * hw], zs = [bz - rz * hw, bz + rz * hw];
+    const fit = (v, b0, b1) => { const lo = Math.min(...v), hi = Math.max(...v); return hi - lo > b1 - b0 ? (b0 + b1) / 2 - (lo + hi) / 2 : lo < b0 ? b0 - lo : hi > b1 ? b1 - hi : 0; };
+    let dx = fit(xs, bounds.x0 - SLAB, bounds.x1 + SLAB), dz = fit(zs, bounds.z0 - SLAB, bounds.z1 + SLAB);
+    // limit how far the shift pushes the player toward the camera side of the frame
+    const ahead = (want.tx + dx - px) * sx + (want.tz + dz - pz) * sz; // > 0: target sits between player and camera... < 0: player is nearer the camera
+    if (-ahead > MAXS) { const k = (-ahead - MAXS); dx += sx * k; dz += sz * k; }
+    want.tx += dx; want.tz += dz;
+  }
 
   function slotPos(side, k, n) {
     const az = 0.62, r = [Math.cos(az), 0, -Math.sin(az)], d = [Math.sin(az), 0, Math.cos(az)];
@@ -3667,6 +3686,7 @@ void main() {
       want.tx = clamp(want.tx, bounds.x0 + 1.5, bounds.x1 - 1.5);
       want.tz = clamp(want.tz, bounds.z0 + 1.5, bounds.z1 + 0.5);
       want.dist = me ? baseDist() * zoom * (lookAt && lookAt.close ? 0.74 : 1) : baseDist() * 2.3;
+      if (lookAt) keepFrameOnSlab(lookAt.x, lookAt.z); else if (me) keepFrameOnSlab(me.x, me.z);
     } else {
       const sh = camera.aspect < 0.8 ? 0.5 : 0; // 竖屏：我方阵型偏右，镜头跟着往右挪一点，最右那位不出画
       want.tx = Math.cos(ARENA_AZ) * sh; want.tz = -Math.sin(ARENA_AZ) * sh; want.ty = 0.3; want.az = ARENA_AZ; want.el = 0.58; want.dist = baseDist() * Math.min(1.25, Math.max(0.85, zoom));

@@ -2581,7 +2581,7 @@ function buildYuanming(B) {
   const PT = { x: 9.7, z: 8.7, r: 1.85, hw: 0.19 }; // round parterre on the south-east lawn (hw: half width of its walks)
 
   // ================= 地面 =================
-  const G = groundPainter(B, { pad: 1.6, seed: 5150, base: '#8ea35d' });
+  const G = groundPainter(B, { pad: 3.0, seed: 5150, base: '#8ea35d' });
   const g = G.g;
   G.grass({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { col: '#8da35c', flowers: 0.25 });
   // 东南草坪：修剪过的条纹

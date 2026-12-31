@@ -3293,7 +3293,7 @@ function buildHougong(B) {
   const K = B.K, low = B.low;
   const POND = { x: -9.5, z: -7.8, a: 2.7, b: 1.9 };
   // ---- 地面 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 611 });
+  const G = groundPainter(B, { pad: 3.0, seed: 611 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#bfae8b', v: 0.1 });
   G.grass({ poly: [[-15.4, -12.4], [-4.4, -12.4], [-4.2, -9.0], [-4.9, -4.9], [-6.2, -3.2], [-15.4, -3.1]] }, { col: '#93bb6c', flowers: 4 });
   for (const [x1, z1, x2, z2] of [[-15.2, 1.4, 15.2, 3.2], [-4.6, -4.9, 14.6, -3.5], [8.3, 3.2, 9.7, 5.4], [-9.7, 3.2, -8.3, 5.4], [8.8, -6.6, 10.2, -4.9], [11.0, -4.9, 12.4, 1.4]]) G.bricks({ rect: [x1, z1, x2, z2] }, { size: 0.36, col: '#d9ccb0', v: 0.06, stagger: true });
@@ -3410,7 +3410,7 @@ function buildXuanxiu(B) {
   const K = B.K, low = B.low, TH = 1.2;
   const EX = 14.3, NZ = -11.3, SZ = 10.3;
   // ---- 地面：院心方砖；御路大石板；站队处浅色细砖；游廊下小砖 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 101 });
+  const G = groundPainter(B, { pad: 3.0, seed: 101 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#c2b08c', v: 0.1 });
   for (const sx of [-1, 1]) { G.bricks({ rect: sx < 0 ? [-10.4, -4.1, -1.05, -2.9] : [1.05, -4.1, 10.4, -2.9] }, { size: 0.36, col: '#d6c9ac', v: 0.05 }); G.bricks({ rect: sx < 0 ? [-10.4, -6.4, -9.2, -2.9] : [9.2, -6.4, 10.4, -2.9] }, { size: 0.36, col: '#d6c9ac', v: 0.05 }); }
   for (const sx of [-1, 1]) G.bricks({ rect: sx < 0 ? [-13.4, -5.4, -11.0, 9.9] : [11.0, -5.4, 13.4, 9.9] }, { size: 0.36, col: '#d6c9ac', v: 0.05 });
@@ -3502,7 +3502,7 @@ const YT_ISLAND = [[-11.0, -10.6], [-7.0, -10.9], [-3.0, -10.7], [1.0, -10.9], [
 function buildYingtai(B) {
   const K = B.K, low = B.low, ISL = YT_ISLAND, LAKE = -0.5, WY = -0.1, H = 0.2;
   // ---- 地面：岛上草地、院心方砖、小路；岛外挖空，露出湖底和水面 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 303, base: '#9fbf78' });
+  const G = groundPainter(B, { pad: 3.0, seed: 303, base: '#9fbf78' });
   G.grass({ poly: ISL }, { col: '#94b96a', flowers: 3 });
   G.bricks({ rect: [-4.4, -2.6, 4.4, 2.8] }, { size: 0.5, col: '#cdbf9f', v: 0.08 });
   G.bricks({ rect: [-9.4, -0.4, -4.4, 0.9] }, { size: 0.36, col: '#d6c9ac', v: 0.05 });
@@ -3590,7 +3590,7 @@ function buildYingtai(B) {
 function buildTaiyi(B) {
   const K = B.K, low = B.low, WX = 14.6, NZ = -11.6, SZ = 10.6;
   // ---- 地面：夹道条砖、两院方砖、北三所土院 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 707 });
+  const G = groundPainter(B, { pad: 3.0, seed: 707 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#b9ac90', v: 0.1 });
   G.bricks({ rect: [-1.85, G.Z0, 1.85, G.Z1] }, { size: 0.36, col: '#c4b89c', v: 0.07 });
   G.fill({ rect: [-0.32, NZ, 0.32, SZ] }, 'rgba(120,100,70,0.12)');
@@ -3954,7 +3954,7 @@ function buildYongshou(B) {
   const K = B.K, low = B.low, EX = 12.2, NZ = -9.4, SZ = 8.6, HZ = -6.7, HD = 2.2, MY = 0.3;
   const HF = HZ + HD / 2, MZ0 = HF + 0.34, MZ1 = -4.2;
   // ---- 地面：冷灰石板，雨后微湿（一块块水渍 + 低粗糙度），几洼积水映着天光 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 515 });
+  const G = groundPainter(B, { pad: 3.0, seed: 515 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#a7a399', v: 0.09, wet: 0.25 });
   imperialWay(G, -1.0, 1.0, MZ1 + 0.4, SZ + 1.4, { size: 0.8, col: '#bdb8ac', mid: '#b5b0a4', wet: 0.3 });
   G.bricks({ rect: [-8.1, 2.9, -1.0, 3.7] }, { size: 0.4, col: '#b3aea3', v: 0.05, wet: 0.3 });
@@ -4053,7 +4053,7 @@ function buildYongshou(B) {
 function buildCining(B) {
   const K = B.K, low = B.low, TH = 1.3, EX = 13.4, NZ = -10.6, SZ = 9.4, HZ = -8.1, HD = 3.0;
   // ---- 地面：方砖院心、御路、西廊前证人站的一溜浅色条石；两棵银杏底下铺满落叶 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 303 });
+  const G = groundPainter(B, { pad: 3.0, seed: 303 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#c0ae8a', v: 0.1 });
   imperialWay(G, -1.1, 1.1, -3.4, SZ + 1.4);
   G.bricks({ rect: [-5.8, -0.7, -3.9, 4.9] }, { size: 0.46, col: '#d8ccb0', v: 0.05, stagger: false });
@@ -4128,7 +4128,7 @@ function buildCining(B) {
 function buildYangxin(B) {
   const K = B.K, low = B.low, TH = 0.65, EX = 13.4, NZ = -10.6, SZ = 9.4, HZ = -8.1, HD = 3.0;
   // ---- 地面：方砖大院，御路，「辩折」处一方浅色石，东西两溜站班的细砖 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 404 });
+  const G = groundPainter(B, { pad: 3.0, seed: 404 });
   G.bricks({ rect: [G.X0, G.Z0, G.X1, G.Z1] }, { size: 0.62, col: '#bdae8f', v: 0.1 });
   imperialWay(G, -1.05, 1.05, -3.45, SZ + 1.4);
   G.bricks({ rect: [-2.6, -3.3, 2.6, 0.3] }, { size: 0.55, col: '#d9ceb4', v: 0.05, stagger: false });
@@ -4865,7 +4865,7 @@ function buildTaihe(B) {
   const T1 = 0.4, T2 = 0.8, T3 = 1.2, F1 = -3.9, F2 = -4.4, F3 = -6.2, NZ = -14.6, X1 = 10, X2 = 9.2, X3 = 8.4;
   const A0 = -3.55, HZ = -11.5, GZ = 13, WA = 4.0, WB = 3.0;
   // ---- 地面：海墁长砖（错缝横铺）、御道、钱眼、污渍与落叶 ----
-  const G = groundPainter(B, { pad: 1.6, seed: 919, base: '#c0b5a0' });
+  const G = groundPainter(B, { pad: 3.0, seed: 919, base: '#c0b5a0' });
   const P0 = { g: G.g, X: G.X, Z: G.Z, U: G.U, r: G.r };
   slabs(P0, G.X0, G.Z0, G.X1, G.Z1, { w: 0.62, h: 0.31, col: '#ab9f88', v: 0.08, seam: 'rgba(70,56,40,0.4)' });
   for (let i = 0; i < (low ? 40 : 110); i++) {
@@ -5667,7 +5667,7 @@ function lgPlanter(B, x0, z0, x1, z1) {
 // 地面：院里旧方砖（缺砖、裂缝），上面一层薄雪：甬路踩出来、炭盆边化开、檐下扫过、墙根积得厚；
 // 雪上有脚印、落叶、断枝、炭灰；院外全是雪
 function lgGround(B, EX, NZ, SZ) {
-  const G = groundPainter(B, { pad: 1.6, seed: 1213, base: '#cfd3db' }), { g, X, Z, U, r } = G, low = B.low;
+  const G = groundPainter(B, { pad: 3.0, seed: 1213, base: '#cfd3db' }), { g, X, Z, U, r } = G, low = B.low;
   G.bricks({ rect: [-EX, NZ, EX, SZ] }, { size: 0.5, col: '#8a8680', v: 0.16, seam: 'rgba(34,30,27,0.55)', stagger: false });
   for (let i = 0; i < 28; i++) {
     const bx = Math.floor((-EX + r() * 2 * EX) / 0.5) * 0.5, bz = Math.floor((NZ + r() * (SZ - NZ)) / 0.5) * 0.5;
