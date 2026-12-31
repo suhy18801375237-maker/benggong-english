@@ -53,7 +53,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'call', goal: '上前应选', auto: true,
+    id: 'call', goal: '上前应选', auto: true, keepCast: true, // the girls in line, Ai and Xiao Tao stay where they stood while she is called up
     setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'qh', at: 'qh_seat', face: 0 }, { npc: 'dow', at: 'dow_seat', face: 0 }, { npc: 'herald', at: 'herald', face: 0.4 }],
     run: [
       { s: 'herald', e: 'calm', zh: '宣——江南{SUR}氏秀女，上前应选——' },

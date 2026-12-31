@@ -546,7 +546,7 @@ const BEATS = [
     ],
   },
   {
-    id: 'grand_exam', goal: '御前大考——去找艾嬷嬷', npc: 'ai',
+    id: 'grand_exam', goal: '御前大考——去找艾嬷嬷', npc: 'ai', keepCast: true, // the Emperor sets the exam before the same court
     setup: [{ npc: 'ai', at: ['me_stand', -2.4, 1.6], face: 1.57 }],
     run: [
       { s: 'ai', e: 'stern', zh: '皇上要亲自考你。考过了，才谈得上「凤印」二字。' },

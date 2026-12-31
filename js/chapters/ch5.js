@@ -131,7 +131,7 @@ const BEATS = [
       { s: 'tang', e: 'worried', zh: '翊坤宫的人……他们弄停喷泉做什么？' },
       { scene: { fountain: true } }, { sfx: 'reward' }, { set: { fountain5: 1 } },
       { nar: '大水法「轰」地一声冲天而起，水珠映着宫灯，满园喝彩。' },
-      { s: 'ash', e: 'surprised', en: L('Lily! Where is Lily?', 'Lily? Lily! Where are you?', 'Lily? Lily! Has anyone seen my daughter?'), zh: '莉莉？莉莉！谁看见我女儿了？' },
+      { s: 'ash', off: true, e: 'surprised', en: L('Lily! Where is Lily?', 'Lily? Lily! Where are you?', 'Lily? Lily! Has anyone seen my daughter?'), zh: '莉莉？莉莉！谁看见我女儿了？' },
       { s: 'tang', e: 'surprised', zh: '是艾希沃思夫人！——他们弄停喷泉，是要趁乱！快回去！' },
       { look: null },
     ],
@@ -212,8 +212,8 @@ const BEATS = [
         else: [{ go: 'dead1' }, { nar: '死胡同！花墙后头蹿出两个黑影——' }, { battle: 'ambush' }, { go: 'j1' }] },
       { go: 'j2' },
       { listen: [
-        { s: 'lily', en: L('Help! Mummy!', 'Help! Is anybody there?', 'Hello? Is anybody there? Please!'), zh: '救命！妈妈！' },
-        { s: 'lily', en: L('A man in a black hat said my mummy was here!', 'A man in a black hat told me my mummy was waiting in here!', 'A man in a black hat said my mummy was waiting for me in here!'), zh: '一个戴黑帽子的人说，我妈妈在这里面等我！' },
+        { s: 'lily', off: true, en: L('Help! Mummy!', 'Help! Is anybody there?', 'Hello? Is anybody there? Please!'), zh: '救命！妈妈！' },
+        { s: 'lily', off: true, en: L('A man in a black hat said my mummy was here!', 'A man in a black hat told me my mummy was waiting in here!', 'A man in a black hat said my mummy was waiting for me in here!'), zh: '一个戴黑帽子的人说，我妈妈在这里面等我！' },
       ], head: '花墙那头，隐隐传来一个孩子的声音——' },
       { ask: '第二个路口。园丁说的是——', once: 'mz2', opts: ['往左拐', '一直往前走', '往回走'],
         why: L('At the second corner, turn left：往左拐。', 'turn left — not straight on：往左拐，别一直走。', "whatever you do, don't carry straight on：千万别一直走——往左拐。") },
@@ -221,7 +221,7 @@ const BEATS = [
         else: [{ go: 'dead2' }, { nar: '又是死胡同。黑影已经堵在了身后——' }, { battle: 'ambush' }, { go: 'j2' }] },
       { go: 'j3' },
       { listen: [
-        { s: 'lily', en: L('I can see a round house!', 'I can see a little round house with a pointy roof!', 'I can see a little round house with a pointed roof — and a man!'), zh: '我看见一座尖顶的小圆房子！' },
+        { s: 'lily', off: true, en: L('I can see a round house!', 'I can see a little round house with a pointy roof!', 'I can see a little round house with a pointed roof — and a man!'), zh: '我看见一座尖顶的小圆房子！' },
       ], head: '声音近了——' },
       { ask: '第三个路口。园丁说的是——', once: 'mz3', opts: ['往回拐，朝那座圆亭走', '走那条长路，去最远的角落', '原路退出迷宫'],
         why: 'go back towards the pavilion：往回拐，朝亭子走。pavilion 就是莉莉说的「尖顶小圆房子」；那条长路只通到最远的死角。' },

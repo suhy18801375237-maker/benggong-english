@@ -44,13 +44,17 @@ const ROUTE_REPLY = {
     emperor: [
       { aff: { emp: 2, qh: -1 } }, { give: { exp: 50, silver: 60 } },
       { s: 'mu', e: 'angry', zh: '……好，好得很。' },
+      { npc: 'mu', hide: true },
       { nar: '当天下午，穆国舅被申饬，罚俸一年，理藩院的译事交给了会同四译馆重新核对。' },
+      { npc: 'gong', at: ['side', -4.2, -1.2], face: 1.57 }, { walk: 'gong', to: ['side', -1.6, -1.2] },
       { s: 'gong', e: 'stern', zh: '（凤仪宫的掌事宫女来传话）娘娘说：这样的大事，凤仪宫竟是最后一个知道的。' },
     ],
     empress: [
       { aff: { qh: 2 } }, { give: { exp: 50, silver: 60 } },
       { s: 'mu', e: 'angry', zh: '……皇后？哼。' },
+      { npc: 'mu', hide: true },
       { nar: '皇后看过供词，当晚便与你一同面圣。穆国舅被申饬，罚俸一年。' },
+      { npc: 'gong', at: ['side', -4.2, -1.2], face: 1.57 }, { walk: 'gong', to: ['side', -1.6, -1.2] },
       { s: 'gong', e: 'calm', zh: '娘娘说：{ME}知礼，凤仪宫记着这份情。' },
     ],
     deal: [

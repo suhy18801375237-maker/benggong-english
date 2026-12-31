@@ -529,31 +529,34 @@ async function crowdTalk(id) {
   sayEn(lines[k].en, CROWD_VOICE[c.who] || 'lady');
 }
 // 每到一个节点（含读档）：清掉上一段戏摆的人，常驻的人回位，摆好这段戏的人，标出要找的人
-// a beat marked keepCast goes on with the scene the beat before it left: the same people, where they stood, the hidden ones still hidden.
-// When that stage is gone (the game was reloaded there, or the heroine went to another map and came back),
-// the nearest earlier beat's cast on this map is set up again.
-function beatCast(b) {
-  if (!b.keepCast) return b.setup || [];
+// the people a beat puts on stage. A beat marked keepCast goes on with the scene the beat before it left (the same people,
+// where they stood, the hidden ones still hidden) and only adds its own setup. When that stage is gone (the game was reloaded
+// there, or the heroine went to another map and came back), the nearest earlier beat's cast on this map is set up first.
+function beatCast(b, fresh) {
+  const own = b.setup || [];
+  if (!b.keepCast || !fresh) return own;
   const list = beatsOf();
   for (let j = list.indexOf(b) - 1; j >= 0; j--) {
     const p = list[j];
-    if (p.setup) return p.setup;
     if (p.map && p.map !== S.bmap) break;
+    if (p.setup && !p.keepCast) return [...p.setup, ...own];
   }
-  return [];
+  return own;
 }
 function applyBeat() {
   if (!W || !S.made) return;
   const b = curBeat(), here = S.map === S.bmap;
-  const keep = here && b.keepCast && staged.size > 0;
+  const keep = here && !!b.keepCast && staged.size > 0;
+  const cast = here ? beatCast(b, !keep) : [];
+  const again = new Set(cast.filter(st => !st.hide).map(st => st.npc)); // people the new beat places again stay up: no pop between beats
   const res = residentsFor(S.map), party = activeParty();
   if (!keep) for (const id of [...staged]) {
     staged.delete(id);
-    if (id in res || party.includes(id)) continue;
+    if (id in res || party.includes(id) || again.has(id)) continue;
     W.remove(id); spawned.delete(id); hidden.delete(id);
   }
   spawnResidents(false);
-  if (here && !keep) for (const st of beatCast(b)) npcCmd(st);
+  for (const st of cast) npcCmd(st);
   spawnParty(false);
   for (const id of spawned) W.mark(id, null);
   if (here && b.npc && W.has(b.npc) && !hidden.has(b.npc)) W.mark(b.npc, '!');
