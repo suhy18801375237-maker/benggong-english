@@ -615,6 +615,7 @@ const BEATS = [
       { s: 'yi', e: 'smug', zh: '说得好听。可太后，一封求药的信，用得着写洋文吗？若不是心里有鬼——' },
       { me: true, e: 'calm', zh: '用洋文写，是因为读信的人只认得洋文。倒是有一个人，给自己的亲哥哥写信，也用洋文。' },
       { s: 'dow', e: 'stern', zh: '谁？' },
+      { if: 'proof6=full|proof6=joined|proof6=half', then: [{ cg: 'ev_ch6' }] },
       { if: 'proof6=full|proof6=joined', then: PROOF_FULL, else: [{ if: 'proof6=half', then: PROOF_HALF, else: PROOF_NONE }] },
       { s: 'yi', e: 'angry', zh: '……好，好得很！太后，她这是早有预谋，串通了一屋子的人来害臣妾！' },
       { s: 'dow', e: 'stern', zh: '那就当着哀家的面，一句一句地辩。' },

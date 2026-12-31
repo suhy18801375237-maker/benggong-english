@@ -240,6 +240,7 @@ const BEATS_B = [
       { sfx: 'gong' },
       { nar: '月台上一片死寂。送钟——送终。' },
       { s: 'yi', e: 'angry', zh: '送钟？！这是咒皇后娘娘！来人——' },
+      { cg: 'ev_ch2' },
       { s: 'qh', e: 'stern', zh: '……' },
       { s: 'ash', e: 'worried', en: L('What is wrong? Did I do something bad?', "What's the matter? Have I done something wrong?", 'Goodness — have I committed some dreadful [[blunder|失礼]]?'), zh: L('怎么了？我做错什么了吗？', '怎么了？我是不是做错了什么？', '天哪——我是不是犯了什么大忌？') },
       { s: 'tang', e: 'worried', zh: '（攥紧了你的手）妹妹，快想想法子……' },

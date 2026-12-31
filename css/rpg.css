@@ -324,7 +324,7 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
-#app:has(.k-dlg, .k-qwrap, .k-cmd, .k-letter, .k-listen, .k-res, .k-rank, .k-chapter, .k-end, .modal-wrap) .k-menu { visibility: hidden; }
+#app:has(.k-dlg, .k-qwrap, .k-cmd, .k-letter, .k-listen, .k-res, .k-rank, .k-chapter, .k-end, .k-evcg, .modal-wrap) .k-menu { visibility: hidden; }
 
 /* 信里的破绽：答错一次后标出来 */
 .k-letter.hinted .k-clue { text-decoration: underline wavy #c0392b; text-underline-offset: 3px; background: rgba(226, 176, 74, 0.22); border-radius: 3px; }
@@ -407,7 +407,7 @@ button:disabled { cursor: default; }
 .k-hint, .k-lzh, .k-zh, .k-len, .k-goal, .k-dlg, .k-q, .k-letter, .k-listen, .k-res, .k-rank, .k-chapter, .k-end { text-wrap: pretty; }
 /* 结算、晋位、章节页：隐去场景里的名牌和血条，正中再压暗一些，字不被挡 */
 .w-labels { transition: opacity 0.25s; }
-body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; }
+body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end, .k-evcg) .w-labels { opacity: 0; }
 .k-res { background: radial-gradient(ellipse 80% 55% at 50% 50%, rgba(24, 12, 8, 0.74), rgba(24, 12, 8, 0.45)); }
 
 /* ================= v2：殿选、晋封考核、抉择、找错译、连词成句、舆图、人物谱、结局 ================= */
@@ -576,7 +576,7 @@ body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; 
 .k-gal > div.lock b { color: #8a7c69; }
 #app:has(.k-intro, .k-edict, .k-fade) .k-menu { visibility: hidden; }
 body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
-body:has(.k-endc) .k-hud { opacity: 0; pointer-events: none; transition: opacity 0.4s; } /* the ending owns the screen */
+body:has(.k-endc, .k-evcg) .k-hud { opacity: 0; pointer-events: none; transition: opacity 0.4s; } /* the ending owns the screen */
 @media (max-width: 560px) {
   .k-menu { gap: 6px; }
   .k-menu button { width: 44px; height: 44px; font-size: 13.5px; }
@@ -1046,3 +1046,30 @@ body:has(.k-intro) .w-labels { opacity: 0; }
 .k-skip.on svg { animation: kAutoPulse 0.7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .k-skip.on svg { animation: none; } }
 .k-gal p.k-clue-lock { color: #6e5a44; font-style: normal; line-height: 1.55; }
+
+/* Event illustration (one per chapter, at its turning point): full screen between letterbox bars, a slow push-in,
+   a caption plate at the lower left. Upright screens show the whole picture as a band with the caption under it. */
+.k-evcg { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #120806; overflow: hidden; cursor: pointer; animation: fade 0.35s ease-out; transition: opacity 0.45s; }
+.k-evcg.out { opacity: 0; }
+.k-evart { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: ev-kb 8s cubic-bezier(0.25, 0.6, 0.35, 1) both; }
+.k-evcg::before, .k-evcg::after { content: ''; position: absolute; left: 0; right: 0; z-index: 2; height: 7vh; background: #0b0504; pointer-events: none; animation: ev-bar 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.k-evcg::before { top: 0; border-bottom: 1px solid rgba(201, 154, 66, 0.4); --bar: -100%; }
+.k-evcg::after { bottom: 0; border-top: 1px solid rgba(201, 154, 66, 0.4); --bar: 100%; }
+@keyframes ev-bar { from { transform: translateY(var(--bar)); } }
+@keyframes ev-kb { from { transform: scale(1.12) translate(1.2%, 0.8%); opacity: 0; } 14% { opacity: 1; } to { transform: scale(1.02); opacity: 1; } }
+.k-evcap { position: absolute; z-index: 3; left: max(28px, calc(var(--safe-l, 0px) + 20px)); bottom: calc(7vh + 22px); display: flex; flex-direction: column; gap: 3px; padding: 12px 30px 13px 18px; border-left: 3px solid var(--gold2); background: linear-gradient(90deg, rgba(20, 8, 4, 0.8), rgba(20, 8, 4, 0.52) 70%, rgba(20, 8, 4, 0)); color: #fbe6b4; animation: ev-cap 0.7s 0.9s ease-out both; pointer-events: none; }
+.k-evcap span { font: 14px var(--f-brush); letter-spacing: 0.3em; color: var(--gold2); }
+.k-evcap b { font: 40px/1.1 var(--f-brush); color: #fff3d6; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7); }
+.k-evcap small { font: italic 15px var(--f-en); color: #e9d2a2; }
+@keyframes ev-cap { from { opacity: 0; transform: translateX(-16px); } }
+@media (prefers-reduced-motion: reduce) { .k-evart, .k-evcap, .k-evcg::before, .k-evcg::after { animation: none; } }
+@media (max-aspect-ratio: 1/1) {
+  .k-evcg::before, .k-evcg::after { display: none; }
+  .k-evcg > .k-evart { position: relative; inset: auto; flex: none; width: 100vw; height: auto; aspect-ratio: 7 / 4; -webkit-mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent); mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent); }
+  .k-evcap { position: relative; left: auto; bottom: auto; margin-top: 16px; align-items: center; text-align: center; border-left: 0; background: none; padding: 0 18px; }
+  .k-evcap b { font-size: 34px; }
+}
+/* gallery: the event illustrations under the endings */
+.k-galh { margin: 18px 2px 10px; font: 22px var(--f-brush); letter-spacing: 0.08em; color: var(--red); }
+.k-gal.ev { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.k-gal.ev b { font-size: 19px; }

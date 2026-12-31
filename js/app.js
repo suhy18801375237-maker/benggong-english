@@ -34,7 +34,7 @@ const AUTO = { on: false, ms: 0, prefs: {}, theta: 4, lose: [], chain: true, log
 const alog = (...a) => { if (AUTO.on) AUTO.log.push(a.join(' ')); };
 
 // ---------- 存档 ----------
-const KEY = 'benggong-rpg-v2', KEY_V1 = 'benggong-rpg-v1', KEY_END = 'benggong-endings', KEY_READ = 'benggong-read';
+const KEY = 'benggong-rpg-v2', KEY_V1 = 'benggong-rpg-v1', KEY_END = 'benggong-endings', KEY_READ = 'benggong-read', KEY_CG = 'benggong-cg';
 const fresh = () => ({
   v: 2, made: false, sur: '沈', robe: 0, lvl: 1, exp: 0, rank: 0, silver: 20, bag: { soup: 1, incense: 0, tip: 1 },
   ch: 'pro', beat: '', bmap: 'xuanxiu', flags: {}, aff: { tang: 1, tao: 2 }, met: [], done: [],
@@ -98,6 +98,9 @@ const rollDaily = () => { if (S.daily.d !== today()) S.daily = { d: today(), n: 
 const SNAP_KEYS = ['ch', 'beat', 'bmap', 'flags', 'aff', 'met', 'done', 'rank', 'party', 'away', 'night', 'map', 'maps', 'exams'];
 const snapStory = () => JSON.parse(JSON.stringify(Object.fromEntries(SNAP_KEYS.map(k => [k, S[k]]))));
 const gallery = () => { try { return JSON.parse(localStorage.getItem(KEY_END) || '[]'); } catch (e) { return []; } };
+// event illustrations seen (kept apart from the save, like endings, so a new game keeps them in the gallery)
+const seenCgs = () => { try { return JSON.parse(localStorage.getItem(KEY_CG) || '[]'); } catch (e) { return []; } };
+function recordCg(id) { const g = seenCgs(); if (!g.includes(id)) { g.push(id); try { localStorage.setItem(KEY_CG, JSON.stringify(g)); } catch (e) { /* ignore */ } } }
 function recordEnding(id) { const g = gallery(); if (!g.includes(id)) { g.push(id); try { localStorage.setItem(KEY_END, JSON.stringify(g)); } catch (e) { /* 忽略 */ } } }
 
 // ---------- 文字 ----------
@@ -271,7 +274,7 @@ function titleScreen() {
     h('div', { class: 'k-title-btns' },
       has ? h('button', { class: 'k-btn gold', onclick: () => enter(false) }, `继续 · ${meName()} Lv${S.lvl}`) : null,
       h('button', { class: `k-btn ${has ? 'ghost' : 'gold'}`, onclick: () => (has ? confirmNew() : create()) }, has ? '重新进宫' : '进宫'),
-      gal.length ? h('button', { class: 'k-btn ghost', onclick: galleryView }, `结局图鉴 ${gal.length}/${ENDINGS.length}`) : null,
+      gal.length || seenCgs().length ? h('button', { class: 'k-btn ghost', onclick: galleryView }, `结局图鉴 ${gal.length}/${ENDINGS.length}`) : null,
       has && S.set.review ? h('button', { class: 'k-btn ghost', onclick: () => whenReady(chapterSelect) }, '选章试玩（评审）') : null),
     h('p', { class: 'k-load' }, '宫门正在打开……'),
     h('footer', { class: 'k-advice' },
@@ -686,6 +689,7 @@ async function step(st) {
   if (st.s || st.me) return say(st);
   if (st.nar) return narrate(T(st.nar));
   if (st.title) return titleCard(T(st.title), T(st.sub));
+  if (st.cg) return cgStep(st);
   if (st.teach) return teach(st);
   if (st.ask) return askStory(st);
   if (st.reply) return replyChoice(st);
@@ -1038,6 +1042,35 @@ async function titleCard(a, b) {
   await Promise.race([sleep(skipOn ? 1000 : art ? 3600 : 2600), waitTap(el, 600)]);
   el.classList.add('out');
   await sleep(400);
+  el.remove();
+}
+// One illustration per chapter, at its turning point: the picture eases in full screen between letterbox bars,
+// a caption plate names the moment, a tap (or a few seconds) moves on. No picture yet: the story just goes on.
+const EVENT_CG = [
+  { id: 'ev_ch1', ch: '第一章', t: '子夜 · 荷花池', en: 'Midnight at the Lotus Pond' },
+  { id: 'ev_ch2', ch: '第二章', t: '送钟风波', en: 'A Clock for the Empress' },
+  { id: 'ev_ch3', ch: '第三章', t: '大病初愈', en: 'The Fever Breaks' },
+  { id: 'ev_ch4', ch: '第四章', t: '御前辩折', en: 'Before the Throne' },
+  { id: 'ev_ch5', ch: '第五章', t: '母女重逢', en: 'Found' },
+  { id: 'ev_ch6', ch: '第六章', t: '一封密信', en: 'The Secret Letter' },
+  { id: 'ev_fin', ch: '终章', t: '章程落笔', en: 'The Treaty Signed' },
+];
+async function cgStep(st) {
+  const art = CG[st.cg], ev = EVENT_CG.find(e => e.id === st.cg);
+  if (!art) return;
+  recordCg(st.cg);
+  if (AUTO.on) return;
+  closeDlg();
+  const img = h('img', { class: 'k-evart', src: art.src, alt: ev ? ev.t : '', decoding: 'async' });
+  try { await Promise.race([img.decode(), sleep(1500)]); } catch (e) { /* show it anyway */ }
+  const el = h('div', { class: 'k-evcg' },
+    h('img', { class: 'k-chbg', src: art.src, alt: '', decoding: 'async', 'aria-hidden': 'true' }), img,
+    ev ? h('div', { class: 'k-evcap' }, h('span', {}, ev.ch), h('b', {}, ev.t), h('small', {}, ev.en)) : null);
+  app.append(el);
+  sfx('whoosh');
+  await Promise.race([sleep(skipOn ? 1200 : 6500), waitTap(el, 900)]);
+  el.classList.add('out');
+  await sleep(450);
   el.remove();
 }
 function teach(st) {
@@ -1697,7 +1730,15 @@ function viewCg(art, title, en) {
 }
 function galleryView() {
   const g = gallery();
-  modal({ title: `结局图鉴 ${g.length}/${ENDINGS.length}`, cls: 'wide', body: h('div', { class: 'k-gal' }, ENDINGS.map(({ id }) => {
+  const evs = EVENT_CG.filter(e => CG[e.id]), seen = seenCgs();
+  const evCard = e => {
+    const got = seen.includes(e.id), open = got ? () => viewCg(CG[e.id], e.t, e.en) : null;
+    const pic = h('span', { class: 'k-galpic' }, h('img', { src: CG[e.id].src, alt: '', loading: 'lazy', decoding: 'async' }), got ? null : h('i', { class: 'k-wlock', html: LOCK_SVG }));
+    const attrs = open ? { class: 'can', role: 'button', tabindex: '0', 'aria-label': `查看「${e.t}」插画`, onclick: open, onkeydown: k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); open(); } } } : { class: 'lock' };
+    return h('div', attrs, pic, h('b', {}, got ? e.t : '？？？'), h('small', {}, got ? e.en : `${e.ch} · 尚未看到`));
+  };
+  const evSec = evs.length ? [h('h4', { class: 'k-galh' }, `剧情插画 ${evs.filter(e => seen.includes(e.id)).length}/${evs.length}`), h('div', { class: 'k-gal ev' }, evs.map(evCard))] : [];
+  modal({ title: `结局图鉴 ${g.length}/${ENDINGS.length}`, cls: 'wide', body: h('div', {}, h('div', { class: 'k-gal' }, ENDINGS.map(({ id }) => {
     const got = g.includes(id), def = CH.fin && CH.fin.endings && CH.fin.endings[id];
     const art = CG['end_' + id], title = (def && def.title) || ENDING_NAMES[id] || '';
     // 每张卡上面一块图：有插画用插画（没达成的蒙灰、糊掉、加锁，只给个影子），还没插画的用朱红底印一个大字
@@ -1707,7 +1748,7 @@ function galleryView() {
     const en = (def && def.en) || '', open = got && art ? () => viewCg(art, title, en) : null;
     const attrs = open ? { class: 'can', role: 'button', tabindex: '0', 'aria-label': `查看「${title}」插画`, onclick: open, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } } : { class: got ? '' : 'lock' };
     return h('div', attrs, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', got ? {} : { class: 'k-clue-lock' }, got ? ENDING_HINT[id] : ENDING_LOCK[id] || '多走几条路，会遇见的。'));
-  })), actions: [{ label: '收起', kind: 'primary' }] });
+  })), ...evSec), actions: [{ label: '收起', kind: 'primary' }] });
 }
 // 终局大考（通关后可选，CSE 9）
 async function finalExam() {
@@ -2411,6 +2452,7 @@ function settings() {
     h('div', { class: 'k-set' }, h('span', {}, h('b', {}, '台词难度'), h('small', {}, '默认跟着位分和水平走')), seg([['auto', '自动'], ['1', '基础'], ['2', '提高'], ['3', '熟练']], v => String(S.set.tier ?? 'auto') === v, v => { S.set.tier = v; }, '台词难度')),
     row('review', '评审试玩', '考核自动通过，可以直接选章看剧情（给审稿、试玩用）', () => { close(); settings(); }),
     S.set.review ? h('button', { class: 'k-btn ghost', type: 'button', disabled: busy || null, onclick: () => { close(); chapterSelect(); } }, '选章试玩') : null,
+    gallery().length || seenCgs().length ? h('button', { class: 'k-btn ghost', type: 'button', onclick: () => { close(); galleryView(); } }, '图鉴：结局与剧情插画') : null,
     h('p', { class: 'k-hint k-credits' }, CREDITS)),
   actions: [{ label: '重新进宫', onClick: confirmNew }, { label: '好', kind: 'primary' }] });
 }

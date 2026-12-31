@@ -516,6 +516,7 @@ const BEATS = [
       { if: 'yi6=harsh', then: FINAL_ST, else: FINAL_MU },
       { s: 'emp', e: 'calm', zh: '……够了。章程，照正本签。' },
       { sfx: 'gong' },
+      { cg: 'ev_fin' },
       { s: 'env', e: 'calm', en: L('For His Majesty the King, I sign.', 'On behalf of His Britannic Majesty, I am honoured to sign.', 'On behalf of His Britannic Majesty, it is my honour to set my hand to this treaty.'), zh: '谨代表英吉利国王陛下，签字。' },
       { if: 'treaty<3',
         then: [{ s: 'env', e: 'surprised', en: L('Wait — this line is different from our copy.', 'One moment. This clause does not match our copy.', 'One moment, if you please — this clause does not accord with our copy.'), zh: '且慢——这一条，和我们手里的那份不一样。' }, { s: 'ai', e: 'stern', zh: '（上前一看）是被换过的那一处。……幸亏爵士眼尖。' }],

@@ -293,6 +293,7 @@ const BEATS = [
     setup: [{ npc: 'emp', at: 'throne', face: 0 }, { npc: 'mu', at: 'mu_stand', face: -1.2 }, { npc: 'feng', at: 'feng_stand', face: -1.2 }, { npc: 'env', at: ['line_e', 0, -1.2], face: -1.57 }, { npc: 'official', at: ['line_w', 0, -0.6], face: 1.57 }],
     run: [
       { go: 'me_stand' }, { look: 'court' }, { mood: 'tense' },
+      { cg: 'ev_ch4' },
       { s: 'mu', e: 'stern', en: L('This treaty is a trap, Your Majesty!', 'This treaty is a trap, Your Majesty. Today Ningbo — tomorrow their warships.', 'The treaty is a snare, Your Majesty. Today they ask for Ningbo; tomorrow their warships will ask for the rest.'), zh: '皇上！这条约是个圈套。今日让他们进宁波，明日兵船就开进来了！' },
       { s: 'emp', e: 'stern', zh: '使臣就在这里。艾希沃思爵士，你自己说。' },
       { if: 'clock=ok', then: [{ s: 'env', e: 'happy', en: L('My wife still talks about the clock, my lady.', 'My wife still speaks of you and the clock, my lady.', 'My wife has not stopped speaking of you since the affair of the clock, my lady.'), zh: '夫人至今还念着西洋钟那件事——多亏了您。' }] },

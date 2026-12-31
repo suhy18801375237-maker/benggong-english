@@ -270,6 +270,7 @@ const BEATS = [
       { walk: 'lily', to: ['terrace', 1.0, 1.4] },
       { mood: 'sad' },
       { nar: '艾希沃思夫人跪在石板地上，把女儿紧紧搂在怀里，眼泪一颗一颗往下掉。' },
+      { cg: 'ev_ch5' },
       { s: 'ash', e: 'sad', en: L('Thank you. Thank you so much.', "I don't know how to thank you. You brought her back to me.", 'I shall never be able to repay you. You brought my daughter back to me.'), zh: '我不知道该怎么谢你。是你把她带回了我身边。' },
       { aff: { ash: 2 } }, { set: { lily5: 1 } },
       { if: 'moon5=legend', then: [{ s: 'lily', e: 'happy', en: L('No rabbit. But I found you!', "I didn't find the rabbit. But I found you!", "I never found the rabbit — but I found you, which is better!"), zh: '我没找到兔子……可是我找到你啦！' }] },

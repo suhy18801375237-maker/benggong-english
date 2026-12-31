@@ -194,6 +194,7 @@ const BEATS = [
       { nar: '池边有人说话。你闪身躲到假山后面——' },
       { go: [-12.0, -3.9] },
       { look: [-9.6, -4.8] },
+      { cg: 'ev_ch1' },
       { listen: [
         { s: 'ying', en: L('Is she here?', 'Is everything ready?', 'Are the [[guards|侍卫]] in position?'), zh: L('她来了吗？', '都准备好了？', '侍卫就位了吗？') },
         { s: 'cui', en: L('Not yet, my lady.', 'Yes, my lady. The [[guards|侍卫]] will pass by at midnight, and no one will find any [[evidence|证据]] that we were here.', "They'll [[make their rounds|巡逻]] at midnight, my lady, just as you instructed. Nothing will [[incriminate|牵连；使显得有罪]] you."), zh: L('还没呢，主子。', '是，主子。侍卫子时会从这儿经过，谁也找不到咱们来过的证据。', '按您的吩咐，侍卫子时巡到这里，主子。什么也牵连不到您。') },

@@ -317,6 +317,7 @@ const BEATS_B = [
     setup: [SICK, { npc: 'he', at: ['xianfu', 1.4, -0.8], face: -1.2 }, { npc: 'tao', at: ['xianfu', -1.4, 1.2], face: 0.6 }, { npc: 'herald', hide: true }],
     run: [
       { scene: { smoke: false } },
+      { cg: 'ev_ch3' },
       { s: 'tang', e: 'happy', zh: '妹妹……我梦见自己掉进了冰窟窿，又被人一把拉了上来。是你吧？' },
       { if: 'half3=1', then: [{ s: 'tang', e: 'happy', zh: '听说翠儿也好了？九包药，救了两个人——妹妹，你是怎么算出来的？' }] },
       { if: 'half3!=1&cui3=1', then: [{ s: 'tang', e: 'calm', zh: '你先救了翠儿？做得对。我底子好，晚好两天罢了。' }] },
