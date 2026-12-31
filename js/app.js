@@ -1065,14 +1065,23 @@ function askStory(st) {
   const acts = h('div', { class: 'k-acts' });
   let first = true, mini = null;
   if (st.letter && lastLetter) { mini = h('div', { class: 'k-letter mini' }, h('div', { class: 'k-paper' }, h('div', { class: 'k-ltext' }, rich(lastLetter)))); app.append(mini); }
+  // Answer reactions: the portrait changes face, the asker reacts in the scene, and an English answer is read aloud.
+  let por = porEl(c.art || 'me', st.by ? 'calm' : 'worried');
+  const mood = m => { if (!por || !por.isConnected) return; const np = porEl(c.art || 'me', m); if (np) { por.replaceWith(np); por = np; } };
+  const actor = st.by && W && W.has && W.has(st.by) ? st.by : W && W.has && W.has('me') ? 'me' : null;
+  const sayAns = t => { const en = plain(t); if (/[A-Za-z]/.test(en) && !/[\u4e00-\u9fff]/.test(en)) speak(en, 'me'); };
+  const strict = st.by && /^(elder|dowager|emperor|queen|consort)$/.test(c.kind || '');
   return new Promise(res => {
     const finish = () => { mini && mini.remove(); res(); };
     const btns = ord.map(k => h('button', { class: 'k-opt', type: 'button', onclick: e => {
       if (box.dataset.done) return;
       const b = e.currentTarget;
       if (k === 0) {
-        b.classList.add('ok');
+        b.classList.add('ok', 'pop');
         sfx('right');
+        mood('happy');
+        if (actor && W.emote) W.emote(actor, '♪', 1300);
+        sayAns(opts[k]);
         box.dataset.done = '1';
         if (st.once) S.flags[st.once] = first ? 1 : 0;
         const okLine = T(st.ok);
@@ -1081,6 +1090,8 @@ function askStory(st) {
       } else {
         b.classList.add('no');
         sfx('wrong');
+        mood(st.by ? (strict ? 'stern' : 'worried') : 'sad');
+        if (actor && W.emote) W.emote(actor, '?', 1100);
         whyEl.hidden = false;
         const nudge = st.hint && first && !st.once ? T(st.hint) : null;
         whyEl.textContent = fmt(nudge || why);
@@ -1089,12 +1100,13 @@ function askStory(st) {
           S.flags[st.once] = 0;
           box.dataset.done = '1';
           btns[ord.indexOf(0)].classList.add('ok');
+          setTimeout(() => sayAns(opts[0]), 650); // let them hear the right answer
           acts.append(h('button', { class: 'k-btn gold', type: 'button', onclick: finish }, '继续'));
         } else { first = false; b.disabled = true; }
       }
     } }, plain(opts[k])));
     box.append(
-      porEl(c.art || 'me', st.by ? 'calm' : 'worried'),
+      por,
       h('div', { class: 'k-box' }, h('div', { class: 'k-name' }, c.n), h('div', { class: 'k-zh solo' }, fmt(T(st.ask))), h('div', { class: 'k-opts' }, btns), whyEl, acts));
   });
 }
@@ -2529,7 +2541,7 @@ const DBG = {
   reset: () => { noSave = true; localStorage.removeItem(KEY); localStorage.removeItem(KEY_V1); location.reload(); },
   play: steps => play(steps), runBeat, startChapter, travel, applyBeat, save, fight, examItems,
   say: st => say(st), narrate: t => narrate(t), close: () => closeDlg(), tapEnt: id => onEnt(id),
-  ask: (id, o = {}) => askItemQ(ITEMS[id], o), item: id => ITEMS[id],
+  ask: (id, o = {}) => askItemQ(ITEMS[id], o), askStory: st => askStory(st), item: id => ITEMS[id],
   setBeat: id => { setBeat(id); applyBeat(); },
   // 跳到某章某节点（不播放）；之后可以 runBeat()
   goto: async (ch, beat) => { await jumpTo(ch); if (beat) { setBeat(beat); applyBeat(); } },

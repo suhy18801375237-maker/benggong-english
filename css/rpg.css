@@ -112,6 +112,12 @@ button:disabled { cursor: default; }
 .k-opt.en small { display: block; margin-top: 2px; color: var(--ink2); font-size: 12px; }
 .k-opt.ok { border-color: #2f9e5a; background: #e3f6e7; color: #155c33; }
 .k-opt.no { border-color: #c0392b; background: #fde4e0; color: #8e1d12; }
+.k-opt.pop { position: relative; animation: kOptPop 0.42s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.k-opt.pop::after { content: ''; position: absolute; right: 12px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='9.2' fill='%232f9e5a'/%3E%3Cpath d='M5.6 10.4l3 3 5.8-6.4' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; animation: kTick 0.36s 0.06s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+.k-opt.no { animation: shake 0.3s ease-in-out; }
+@keyframes kOptPop { 40% { transform: scale(1.035); } }
+@keyframes kTick { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .k-opt.pop, .k-opt.pop::after, .k-opt.no { animation: none; } }
 .k-opt.gone { opacity: 0.3; text-decoration: line-through; }
 .k-why { padding: 8px 10px; border-radius: 8px; background: #fff3dd; border-left: 4px solid var(--gold); font-size: 14px; line-height: 1.6; }
 .k-why.good { border-left-color: var(--jade); background: #eaf5ee; }
