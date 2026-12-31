@@ -4005,12 +4005,13 @@ void main() {
   }
   function placeTag(e, now, declutter) {
     const vis = e.svis, sx = e.sx;
-    // In the world a tag that would hang off the side of the screen slides inward, over its person; a person who is off
-    // the side altogether shows none (no floating tag without a body). While a scene is framed (the talk camera or a
-    // scripted shot) only the people in it keep their tags: those of far-off passers-by fade out.
+    // A tag that would hang off the side of the screen slides inward, over its person (in a fight too: the reverse-angle
+    // shot cuts the one in front at the edge); a person who is off the side altogether shows none (no floating tag
+    // without a body). While a scene is framed (the talk camera or a scripted shot) only the people in it keep their
+    // tags: those of far-off passers-by fade out.
     const hw0 = vis ? (e.tagW || (e.tagW = e.tag.offsetWidth) || 44) / 2 : 22;
-    let tx = vis && mode === 'world' ? Math.min(Math.max(sx, hw0 + 4), Math.max(hw0 + 4, W - hw0 - 4)) : sx; // the tag's x
-    const offSide = vis && mode === 'world' && (e.sx < 2 || e.sx > W - 2);
+    let tx = vis ? Math.min(Math.max(sx, hw0 + 4), Math.max(hw0 + 4, W - hw0 - 4)) : sx; // the tag's x
+    const offSide = vis && (e.sx < 2 || e.sx > W - 2);
     const far = vis && mode === 'world' && e.id !== 'me' && lookAt && lookAt.close && Math.hypot(e.x - lookAt.x, e.z - lookAt.z) > 6.5;
     e.tag.style.display = vis ? '' : 'none';
     const hw = vis ? (e.tagW || (e.tagW = e.tag.offsetWidth) || 44) / 2 : 22, th = e.mark.classList.contains('on') ? 42 : 19;

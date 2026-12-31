@@ -2338,7 +2338,7 @@ async function cutIn(B, e) {
     h('div', { class: 'k-cut-in' },
       h('div', { class: 'k-cut-band' }),
       h('div', { class: 'k-cut-por', html: pic }),
-      h('div', { class: 'k-cut-tx' }, h('small', {}, u.name), h('b', {}, skName(B, e)), e.crit ? h('i', {}, '速答') : null)));
+      h('div', { class: 'k-cut-tx' }, h('small', {}, u.name), h('b', { style: `--n:${[...skName(B, e)].length}` }, skName(B, e)), e.crit ? h('i', {}, '速答') : null)));
   app.append(el);
   sfx('whoosh');
   await sleep(760);
