@@ -3761,7 +3761,9 @@ void main() {
     const bubOn = e.bubble && e.bubble.classList.contains('on');
     if (e.bubble) {
       e.bubble.style.display = vis ? '' : 'none';
-      if (vis) e.bubble.style.transform = `translate(${sx.toFixed(1)}px, ${(ty - 26).toFixed(1)}px) translate(-50%, -100%)`;
+      // keep the whole bubble on screen: someone at the edge of a phone screen speaks with the bubble slid inward
+      const hb = (e.bubW || 0) / 2, bx = hb ? clamp(sx, hb + 6, W - hb - 6) : sx;
+      if (vis) e.bubble.style.transform = `translate(${bx.toFixed(1)}px, ${(ty - 26).toFixed(1)}px) translate(-50%, -100%)`;
     }
     if (e.emoEl) {
       const em = e.emo;
@@ -4115,7 +4117,9 @@ void main() {
       project(f.pos, scr);
       const k = Math.min(1, (now - f.t0) / 1500), kp = Math.min(1, k / 0.16);
       const sc = f.big * (k < 0.16 ? 0.35 + 0.65 * ease.back(kp) : 1);
-      f.d.style.transform = `translate(${(scr.x + f.dx * ease.out(Math.min(1, k * 1.6))).toFixed(1)}px, ${(scr.y - 64 * ease.out(k)).toFixed(1)}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
+      if (!f.hw) f.hw = (f.d.offsetWidth / 2) * f.big + 4; // move names and numbers stay on screen too
+      const fx = clamp(scr.x + f.dx * ease.out(Math.min(1, k * 1.6)), f.hw, W - f.hw);
+      f.d.style.transform = `translate(${fx.toFixed(1)}px, ${(scr.y - 64 * ease.out(k)).toFixed(1)}px) translate(-50%, -50%) scale(${sc.toFixed(3)})`;
       f.d.style.opacity = String(Math.min(1, 3 - k * 3));
     }
   }
@@ -4249,6 +4253,7 @@ void main() {
       if (!e.bubble) { e.bubble = document.createElement('div'); e.bubble.className = 'w-bubble'; labels.append(e.bubble); }
       e.bubble.textContent = text;
       e.bubble.classList.add('on');
+      e.bubW = e.bubble.offsetWidth;
       const now = performance.now();
       e.talkT0 = now;
       e.talkUntil = now + clamp(String(text).length * 70, 500, Math.min(2200, ms));
