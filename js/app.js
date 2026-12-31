@@ -211,7 +211,10 @@ async function backdrop() {
   if (hud) return;
   const id = 'xuanxiu';
   try { if (W.loadMap && W.mapId !== id) await W.loadMap(id, { at: spotXZ(id, MAPS[id].start), night: false }); } catch (e) { console.warn(e); }
-  if (!hud && W.mapId === id) kvScene(true, $('.k-create') ? 'create' : 'title');
+  if (!hud && W.mapId === id) {
+    kvScene(true, $('.k-create') ? 'create' : 'title');
+    requestAnimationFrame(() => requestAnimationFrame(() => { const t = $('.k-title'); if (t) t.classList.add('live'); }));
+  }
 }
 // Title key art: the heroine (her own rank and robe once she has a save) with Xiaotao and Lily in front of the hall,
 // held by a fixed camera with a slow drift; one of them stirs now and then. While the 入宫册 is open the camera moves in
@@ -256,7 +259,9 @@ function titleScreen() {
   $('.k-title') && $('.k-title').remove();
   const has = S.made;
   const gal = gallery();
-  const el = h('div', { class: 'k-title' },
+  const el = h('div', { class: `k-title${W && W.has && W.has('kv_me') ? ' live' : ''}` },
+    // the prologue illustration stands in until the live 3D scene is ready, then fades out (stays if WebGL fails)
+    CG.ch_pro ? h('div', { class: 'k-title-art', 'aria-hidden': 'true', style: `background-image:url(${CG.ch_pro.src})` }) : null,
     h('div', { class: 'k-logo' },
       h('span', { class: 'k-logo-zh' }, '本宫说英语'),
       h('span', { class: 'k-seal', 'aria-hidden': 'true' }, '洋文诏书'),

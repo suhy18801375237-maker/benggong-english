@@ -686,6 +686,11 @@ body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
 }
 @media (max-height: 680px) { .k-advice span { display: none; } }
 @media (max-height: 560px) { .k-advice { display: none; } }
+.k-title { isolation: isolate; }
+.k-title-art { position: absolute; inset: 0; z-index: -1; background: center 42% / cover no-repeat; filter: brightness(0.86) saturate(1.04); transition: opacity 1.3s ease; animation: kKen 20s ease-out both; }
+.k-title.live .k-title-art { opacity: 0; pointer-events: none; }
+@keyframes kKen { from { transform: scale(1.08); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .k-title-art { animation: none; transition: none; } }
 /* Title key art: the 3D cast stands in front of the hall. Upright screens: logo and scroll on top, buttons at the bottom,
    the cast in the open band between. Wide screens: the menu column sits on the left, the cast on the right. */
 .k-title .k-load { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 1.1em; border-radius: 14px; }
