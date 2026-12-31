@@ -478,6 +478,25 @@ class Builder {
   newGroup(name, fade) { const g = { name, fade, buckets: new Map(), extra: [] }; this.groups.push(g); return g; }
   // 在一个新组里搭东西；fade = true 时它会进 fadeables
   group(name, fn, fade = true, min) { const prev = this.cur; const g = this.newGroup(name, fade); if (min != null) g.min = min; this.cur = g; fn(); this.cur = prev; return g; }
+  // a free-standing tree: shared 'trees' fade group with one box per tree (same as scenery.js)
+  tree(fn) {
+    if (this.cur !== this.groups[0]) return fn();
+    let g = this._trees;
+    if (!g) { g = this._trees = this.newGroup('trees', true); g.boxes = []; }
+    const before = new Map();
+    for (const [k, a] of g.buckets) before.set(k, a.length);
+    const prev = this.cur; this.cur = g;
+    let out;
+    try { out = fn(); } finally { this.cur = prev; }
+    const T = this.T, box = new T.Box3(), bb = new T.Box3();
+    for (const [k, a] of g.buckets) for (let i = before.get(k) || 0; i < a.length; i++) {
+      const p = a[i];
+      if (!p.g.boundingBox) p.g.computeBoundingBox();
+      bb.copy(p.g.boundingBox).applyMatrix4(p.m); box.union(bb);
+    }
+    if (!box.isEmpty()) g.boxes.push(box);
+    return out;
+  }
   // 局部坐标：(x, y, z) 平移 + 绕 y 旋转 ry
   at(x, y, z, ry, fn) {
     this.stack.push(this.M.clone());
@@ -799,7 +818,10 @@ function assemble(B, extra = {}) {
       const box = new T.Box3();
       holder.updateMatrixWorld(true);
       holder.traverse(o => { if (o.isMesh || o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); box.union(bb); } });
-      fadeables.push(g.min != null ? { obj: holder, box, mats, name: g.name, min: g.min } : { obj: holder, box, mats, name: g.name });
+      const f = { obj: holder, box, mats, name: g.name };
+      if (g.min != null) f.min = g.min;
+      if (g.boxes && g.boxes.length) f.boxes = g.boxes;
+      fadeables.push(f);
     }
   }
   root.traverse(o => { if (o.isMesh && !o.userData.dynamic) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
@@ -1422,7 +1444,8 @@ const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => {
 function vary(T, hex, r, k = 0.12) { const c = new T.Color(hex); const f = 1 + (r() - 0.5) * 2 * k; c.multiplyScalar(f); return `#${c.getHexString()}`; }
 
 // 松：曲干、平伸的枝，枝头一团团云片状针叶
-function pine(B, x, z, s = 1, o = {}) {
+function pine(B, ...a) { return B.tree(() => pineM(B, ...a)); }
+function pineM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 131 + z * 71) + 7), T = B.T, y0 = o.y || 0;
   const pts = [[x, y0, z], [x + 0.06 * s, y0 + 0.7 * s, z + 0.02 * s], [x - 0.05 * s, y0 + 1.35 * s, z + 0.04 * s], [x + 0.03 * s, y0 + 1.9 * s, z]];
   for (let i = 0; i < 3; i++) limb(B, pts[i], pts[i + 1], (0.1 - i * 0.025) * s, '#6b4a34');
@@ -1442,7 +1465,8 @@ function pine(B, x, z, s = 1, o = {}) {
 }
 // 垂柳
 
-function ginkgo(B, x, z, s = 1, o = {}) {
+function ginkgo(B, ...a) { return B.tree(() => ginkgoM(B, ...a)); }
+function ginkgoM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 59 + z * 83) + 5), T = B.T;
   limb(B, [x, 0, z], [x, 2.3 * s, z], 0.13 * s, '#5a4535', 0.55);
   const cols = ['#e6b43a', '#f0cb52', '#d99a2a', '#f2d46a'];
@@ -1455,7 +1479,8 @@ function ginkgo(B, x, z, s = 1, o = {}) {
 }
 // 老槐：歪干、宽冠
 
-function bareTree(B, x, z, s = 1, o = {}) {
+function bareTree(B, ...a) { return B.tree(() => bareTreeM(B, ...a)); }
+function bareTreeM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 7 + z * 11) + 23);
   const grow = (a, dir, len, rad, depth) => {
     const b = [a[0] + dir[0] * len, a[1] + dir[1] * len, a[2] + dir[2] * len];
@@ -2019,7 +2044,8 @@ function noCast(f) { return function (B, ...a) { const p = B.nocast; B.nocast = 
 // weeping willow: a stout, leaning trunk forks low into limbs that arch up and out under a low, wide crown made
 // of twigs alone: sprays arch over the top and shoulders, a long curtain falls from the rim and flares outward, a
 // short inner ring fills the gap under it. A small dull mass inside keeps the crown from being see-through
-function willow(B, x, z, s = 1, o = {}) {
+function willow(B, ...a) { return B.tree(() => willowM(B, ...a)); }
+function willowM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 97 + z * 53) + 3), T = B.T, K = B.K;
   const ln = r() * Math.PI * 2, lx = Math.cos(ln) * 0.17 * s, lz = Math.sin(ln) * 0.17 * s;
   const knee = [x + lx * 0.4, 0.5 * s, z + lz * 0.4], fork = [x + lx, 0.98 * s, z + lz];
@@ -2390,7 +2416,8 @@ function osmanthus(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.14 * s);
 }
 // 红枫：斜干分枝，枝头红橙叶团
-function maple(B, x, z, s = 1, o = {}) {
+function maple(B, ...a) { return B.tree(() => mapleM(B, ...a)); }
+function mapleM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 53 + z * 29) + 17), T = B.T;
   const t1 = [x + 0.08 * s, 0.9 * s, z - 0.03 * s];
   limb(B, [x, 0, z], t1, 0.09 * s, '#4e3b30');

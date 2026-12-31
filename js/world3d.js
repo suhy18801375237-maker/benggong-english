@@ -433,7 +433,8 @@ float chHole() {
       let box = f.box;
       if (!box) { box = new T.Box3().setFromObject(f.obj); }
       // min：圆窗中心留下多少像素（0 = 全透；树冠之类可以留一点影子）
-      fades.push({ us, box, k: 1, min: Math.min(0.3, (f.min ?? 0) * 0.5) });
+      // boxes: a shared group of separate pieces (the trees) tests each piece; it never widens the window (that is for walking into a house)
+      fades.push({ us, box, boxes: f.boxes || null, k: 1, min: Math.min(0.3, (f.min ?? 0) * 0.5) });
     }
   }
   const _ray = new T.Ray(), _pt = new T.Vector3(), _hit = new T.Vector3(), _hv = new T.Vector3(), _hb = new T.Vector2();
@@ -474,11 +475,15 @@ float chHole() {
         _ray.direction.copy(_pt).sub(camera.position);
         const len = _ray.direction.length();
         _ray.direction.divideScalar(len);
-        if (_ray.intersectBox(f.box, _hit) && _hit.distanceTo(camera.position) < len - 0.15) {
-          hit = true;
-          if (p === me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
-          break;
+        if (f.boxes) {
+          for (const bx of f.boxes) if (_ray.intersectBox(bx, _hit) && _hit.distanceTo(camera.position) < len - 0.15) { hit = true; break; }
+          if (hit) break;
+          continue;
         }
+        if (!_ray.intersectBox(f.box, _hit) || _hit.distanceTo(camera.position) >= len - 0.15) continue;
+        hit = true;
+        if (p === me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
+        break;
       }
       const k0 = f.k;
       f.k += ((hit ? f.min : 1) - f.k) * kk;

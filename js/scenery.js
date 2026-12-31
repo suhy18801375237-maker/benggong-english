@@ -521,6 +521,27 @@ class Builder {
   newGroup(name, fade) { const g = { name, fade, buckets: new Map(), extra: [] }; this.groups.push(g); return g; }
   // 在一个新组里搭东西；fade = true 时它会进 fadeables
   group(name, fn, fade = true, min) { const prev = this.cur; const g = this.newGroup(name, fade); if (min != null) g.min = min; this.cur = g; fn(); this.cur = prev; return g; }
+  // a free-standing tree: its parts go into one shared fade group ('trees') that keeps a box per tree,
+  // so a canopy between the camera and a person opens the see-through window without a draw call per tree.
+  // Trees built inside an explicit group (named fade groups, 'trees-out' and the like) stay where they are.
+  tree(fn) {
+    if (this.cur !== this.groups[0]) return fn();
+    let g = this._trees;
+    if (!g) { g = this._trees = this.newGroup('trees', true); g.boxes = []; }
+    const before = new Map();
+    for (const [k, a] of g.buckets) before.set(k, a.length);
+    const prev = this.cur; this.cur = g;
+    let out;
+    try { out = fn(); } finally { this.cur = prev; }
+    const T = this.T, box = new T.Box3(), bb = new T.Box3();
+    for (const [k, a] of g.buckets) for (let i = before.get(k) || 0; i < a.length; i++) {
+      const p = a[i];
+      if (!p.g.boundingBox) p.g.computeBoundingBox();
+      bb.copy(p.g.boundingBox).applyMatrix4(p.m); box.union(bb);
+    }
+    if (!box.isEmpty()) g.boxes.push(box);
+    return out;
+  }
   // 局部坐标：(x, y, z) 平移 + 绕 y 旋转 ry
   at(x, y, z, ry, fn) {
     this.stack.push(this.M.clone());
@@ -841,7 +862,10 @@ function assemble(B, extra = {}) {
       const box = new T.Box3();
       holder.updateMatrixWorld(true);
       holder.traverse(o => { if (o.isMesh || o.isPoints) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); box.union(bb); } });
-      fadeables.push(g.min != null ? { obj: holder, box, mats, name: g.name, min: g.min } : { obj: holder, box, mats, name: g.name });
+      const f = { obj: holder, box, mats, name: g.name };
+      if (g.min != null) f.min = g.min;
+      if (g.boxes && g.boxes.length) f.boxes = g.boxes;
+      fadeables.push(f);
     }
   }
   root.traverse(o => { if (o.isMesh && !o.userData.dynamic) { o.matrixAutoUpdate = false; o.updateMatrix(); } });
@@ -1625,7 +1649,8 @@ const blob = (B, x, y, z, sx, sy, sz, col, w = 0.6, ry = 0, geo) => {
 function vary(T, hex, r, k = 0.12) { const c = new T.Color(hex); const f = 1 + (r() - 0.5) * 2 * k; c.multiplyScalar(f); return `#${c.getHexString()}`; }
 
 // 松：曲干、平伸的枝，枝头一团团云片状针叶
-function pine(B, x, z, s = 1, o = {}) {
+function pine(B, ...a) { return B.tree(() => pineM(B, ...a)); }
+function pineM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 131 + z * 71) + 7), T = B.T, y0 = o.y || 0;
   const pts = [[x, y0, z], [x + 0.06 * s, y0 + 0.7 * s, z + 0.02 * s], [x - 0.05 * s, y0 + 1.35 * s, z + 0.04 * s], [x + 0.03 * s, y0 + 1.9 * s, z]];
   for (let i = 0; i < 3; i++) limb(B, pts[i], pts[i + 1], (0.1 - i * 0.025) * s, '#6b4a34');
@@ -1647,7 +1672,8 @@ function pine(B, x, z, s = 1, o = {}) {
 // weeping willow: a stout, leaning trunk forks low into limbs that arch up and out under a low, wide crown made
 // of twigs alone: sprays arch over the top and shoulders, a long curtain falls from the rim and flares outward, a
 // short inner ring fills the gap under it. A small dull mass inside keeps the crown from being see-through
-function willow(B, x, z, s = 1, o = {}) {
+function willow(B, ...a) { return B.tree(() => willowM(B, ...a)); }
+function willowM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 97 + z * 53) + 3), T = B.T, K = B.K;
   const ln = r() * Math.PI * 2, lx = Math.cos(ln) * 0.17 * s, lz = Math.sin(ln) * 0.17 * s;
   const knee = [x + lx * 0.4, 0.5 * s, z + lz * 0.4], fork = [x + lx, 0.98 * s, z + lz];
@@ -1687,7 +1713,8 @@ function willow(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.13 * s);
 }
 // 花树（海棠、桃、玉兰）：枝头花团，夹几团绿叶
-function blossomTree(B, x, z, s = 1, o = {}) {
+function blossomTree(B, ...a) { return B.tree(() => blossomTreeM(B, ...a)); }
+function blossomTreeM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 113 + z * 37) + 11), T = B.T;
   B.bloom(x, z, 1.0 * s, -1);
   const c1 = o.c1 || '#f4a9bd', c2 = o.c2 || '#fbd3de', lf = o.leaf || '#6f9e52';
@@ -1709,7 +1736,8 @@ function blossomTree(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.12 * s);
 }
 // 银杏：直干，卵形金黄树冠
-function ginkgo(B, x, z, s = 1, o = {}) {
+function ginkgo(B, ...a) { return B.tree(() => ginkgoM(B, ...a)); }
+function ginkgoM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 59 + z * 83) + 5), T = B.T;
   limb(B, [x, 0, z], [x, 2.3 * s, z], 0.13 * s, '#5a4535', 0.55);
   const cols = ['#e6b43a', '#f0cb52', '#d99a2a', '#f2d46a'];
@@ -1721,7 +1749,8 @@ function ginkgo(B, x, z, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.16 * s);
 }
 // 老槐：歪干、宽冠
-function locust(B, x, z, s = 1, o = {}) {
+function locust(B, ...a) { return B.tree(() => locustM(B, ...a)); }
+function locustM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 41 + z * 29) + 13), T = B.T;
   const p1 = [x + 0.1 * s, 0.9 * s, z + 0.05 * s], p2 = [x - 0.05 * s, 1.5 * s, z];
   limb(B, [x, 0, z], p1, 0.17 * s, '#4f3f33'); limb(B, p1, p2, 0.13 * s, '#4f3f33');
@@ -1748,7 +1777,8 @@ function bamboo(B, x, z, n = 7, s = 1, o = {}) {
   if (o.block !== false) B.circ(x, z, 0.35 * s);
 }
 // 枯树
-function bareTree(B, x, z, s = 1, o = {}) {
+function bareTree(B, ...a) { return B.tree(() => bareTreeM(B, ...a)); }
+function bareTreeM(B, x, z, s = 1, o = {}) {
   const r = rng(Math.round(x * 7 + z * 11) + 23);
   const grow = (a, dir, len, rad, depth) => {
     const b = [a[0] + dir[0] * len, a[1] + dir[1] * len, a[2] + dir[2] * len];
@@ -4184,10 +4214,10 @@ function buildYongshou(B) {
   bamboo(B, -9.4, 5.6, 7, 1.0);
   rock(B, -8.7, 0.1, 6.3, 0.42, '#8f8d86', 0.6, 2); rock(B, -9.9, 0.06, 4.6, 0.3, '#9a978c', 1.4, 3);
   // ---- 海棠（盛开、落花）、金鱼缸 ----
-  B.group('haitang', () => blossomTree(B, -4, -2, 1.4, { c1: '#f27fa0', c2: '#fbc4d4', leaf: '#6f9e52' }), true, 0.25);
+  B.group('haitang', () => blossomTree(B, -4, -2, 1.4, { c1: '#f27fa0', c2: '#fbc4d4', leaf: '#6f9e52' }), true);
   vat(B, 4, -2.2, 1.15, { fish: true, water: '#2f5f66' });
   // ---- 玉兰、松、花坛、宫灯 ----
-  B.group('yulan', () => blossomTree(B, 6.2, 5.6, 1.2, { c1: '#d98cc0', c2: '#f4dcea', leaf: '#7aa35a' }), true, 0.25);
+  B.group('yulan', () => blossomTree(B, 6.2, 5.6, 1.2, { c1: '#d98cc0', c2: '#f4dcea', leaf: '#7aa35a' }), true);
   for (const sx of [-1, 1]) {
     const x0 = sx < 0 ? -5.4 : 3.1;
     curb(B, x0, 6.1, x0 + 2.3, 7.4);
@@ -4339,12 +4369,12 @@ function buildCining(B) {
     for (const z of [0.9, 3.9]) hangLamp(B, sx * 6.9, 1.28, z, 0.7);
   }
   // ---- 银杏（落金叶）：树冠挡人时淡出 ----
-  for (const sx of [-1, 1]) B.group(sx < 0 ? 'ginkgo-w' : 'ginkgo-e', () => ginkgo(B, sx * 7, -3, 1.45), true, 0.25);
+  for (const sx of [-1, 1]) B.group(sx < 0 ? 'ginkgo-w' : 'ginkgo-e', () => ginkgo(B, sx * 7, -3, 1.45), true);
   // ---- 松、枫、缸、宫灯、花盆 ----
   for (const sx of [-1, 1]) {
     pine(B, sx * 11.6, -8.6, 1.2);
     pine(B, sx * 3.6, 6.9, 1.05);
-    B.group(sx < 0 ? 'maple-w' : 'maple-e', () => { blossomTree(B, sx * 10.4, 4.6, 1.15, { c1: '#d9532f', c2: '#e8873a', leaf: '#8a6a3a' }); blossomTree(B, sx * 12.2, 7.6, 1.0, { c1: '#e0663a', c2: '#c9402a', leaf: '#8a6a3a' }); }, true, 0.25);
+    B.group(sx < 0 ? 'maple-w' : 'maple-e', () => { blossomTree(B, sx * 10.4, 4.6, 1.15, { c1: '#d9532f', c2: '#e8873a', leaf: '#8a6a3a' }); blossomTree(B, sx * 12.2, 7.6, 1.0, { c1: '#e0663a', c2: '#c9402a', leaf: '#8a6a3a' }); }, true);
     vat(B, sx * 9.3, 6.6, 0.85);
     for (const z of [6.6, 2.6]) palaceLamp(B, sx * 1.75, z, 1.0);
     pot(B, sx * 2.9, 8.6, sx < 0 ? '#f6d36b' : '#f2a23a', 1.25);
@@ -5715,7 +5745,8 @@ function lgHut(B) {
 }
 
 // 老树：歪着的主干、板根、一根断枝（断口发白）、树洞；枝上积雪，枝梢挂着几片残叶，一个旧鸟窝
-function lgTree(B, x, z, s = 1) {
+function lgTree(B, ...a) { return B.tree(() => lgTreeM(B, ...a)); }
+function lgTreeM(B, x, z, s = 1) {
   const K = B.K, r = rng(Math.round(x * 13 + z * 29) + 41), low = B.low, bc = '#4a3f38', snowy = [], tips = [];
   const grow = (a, dir, len, rad, depth) => {
     const b = [a[0] + dir[0] * len, a[1] + dir[1] * len, a[2] + dir[2] * len];
