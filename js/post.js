@@ -103,8 +103,8 @@ void main() {
 
 const FINAL_FS = `${IGN}
 ${DEPTH}
-uniform sampler2D tScene, tDepth, tAO, tBloom, tBlur;
-uniform vec2 uRes, uBlurTex;
+uniform sampler2D tScene, tDepth, tAO, tBloom, tBlur, tBlur2;
+uniform vec2 uRes, uBlurTex, uBlurTex2;
 uniform float uExposure, uBloom, uAO, uSat, uContrast, uVig, uTime;
 uniform vec3 uWarm, uTeal;
 uniform vec4 uTilt; // 强度、清晰带中心（屏幕 y）、清晰带半宽、过渡宽
@@ -123,13 +123,12 @@ vec3 aces(vec3 c) { // 与 three 的 ACESFilmicToneMapping 一致，高低两档
   return clamp(OUT * c, 0.0, 1.0);
 }
 vec3 toSRGB(vec3 c) { return mix(pow(c, vec3(1.0 / 2.4)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
-vec3 blurAt(vec2 uv) {
-  vec2 t = uBlurTex;
-  return (texture2D(tBlur, uv + vec2(-t.x, t.y)).rgb + texture2D(tBlur, uv + vec2(t.x, t.y)).rgb
-    + texture2D(tBlur, uv + vec2(-t.x, -t.y)).rgb + texture2D(tBlur, uv + vec2(t.x, -t.y)).rgb
-    + 2.0 * (texture2D(tBlur, uv + vec2(0.0, t.y)).rgb + texture2D(tBlur, uv + vec2(0.0, -t.y)).rgb
-    + texture2D(tBlur, uv + vec2(t.x, 0.0)).rgb + texture2D(tBlur, uv + vec2(-t.x, 0.0)).rgb)
-    + 4.0 * texture2D(tBlur, uv).rgb) / 16.0;
+vec3 blurAt(sampler2D tb, vec2 t, vec2 uv) {
+  return (texture2D(tb, uv + vec2(-t.x, t.y)).rgb + texture2D(tb, uv + vec2(t.x, t.y)).rgb
+    + texture2D(tb, uv + vec2(-t.x, -t.y)).rgb + texture2D(tb, uv + vec2(t.x, -t.y)).rgb
+    + 2.0 * (texture2D(tb, uv + vec2(0.0, t.y)).rgb + texture2D(tb, uv + vec2(0.0, -t.y)).rgb
+    + texture2D(tb, uv + vec2(t.x, 0.0)).rgb + texture2D(tb, uv + vec2(-t.x, 0.0)).rgb)
+    + 4.0 * texture2D(tb, uv).rgb) / 16.0;
 }
 void main() {
   vec3 col = texture2D(tScene, vUv).rgb;
@@ -139,12 +138,17 @@ void main() {
   col *= ao;
 #endif
 #ifdef USE_BLUR
-  float k = uTilt.x * smoothstep(uTilt.z, uTilt.z + uTilt.w, abs(vUv.y - uTilt.y));
+  float k = uTilt.x * smoothstep(uTilt.z, uTilt.z + uTilt.w, abs(vUv.y - uTilt.y)), far = 0.0;
   if (uDof.x > 0.0) {
-    float dist = viewDist(texture2D(tDepth, vUv).x);
-    k = max(k, uDof.x * smoothstep(uDof.z, uDof.z + uDof.w, abs(dist - uDof.y)));
+    float ad = abs(viewDist(texture2D(tDepth, vUv).x) - uDof.y);
+    k = max(k, uDof.x * smoothstep(uDof.z, uDof.z + uDof.w, ad));
+    far = smoothstep(uDof.z + uDof.w, uDof.z + uDof.w * 2.0, ad); // well behind the focus: from the level below, softer still
   }
-  if (k > 0.003) col = mix(col, blurAt(vUv) * ao, k);
+  if (k > 0.003) {
+    vec3 b = blurAt(tBlur, uBlurTex, vUv);
+    if (far > 0.003) b = mix(b, blurAt(tBlur2, uBlurTex2, vUv), far);
+    col = mix(col, b * ao, k);
+  }
 #endif
 #ifdef USE_BLOOM
   col += texture2D(tBloom, vUv).rgb * uBloom;
@@ -183,9 +187,10 @@ export function createPost(T, renderer, cfg = {}) {
   const rtAO2 = new T.WebGLRenderTarget(1, 1, color());
   const rtHalf = new T.WebGLRenderTarget(1, 1, color());
   const rtBlur = new T.WebGLRenderTarget(1, 1, color());
-  const rtBlur8 = new T.WebGLRenderTarget(1, 1, color()); // one more halving for depth of field on a big frame
+  const rtBlur8 = new T.WebGLRenderTarget(1, 1, color()); // depth of field: one and two more halvings (see render)
+  const rtBlur16 = new T.WebGLRenderTarget(1, 1, color());
   const blooms = [0, 1, 2, 3, 4].map(() => new T.WebGLRenderTarget(1, 1, color()));
-  const all = [rtScene, rtAO, rtAO2, rtHalf, rtBlur, rtBlur8, ...blooms];
+  const all = [rtScene, rtAO, rtAO2, rtHalf, rtBlur, rtBlur8, rtBlur16, ...blooms];
 
   const near = cfg.camera ? cfg.camera.near : 0.5, far = cfg.camera ? cfg.camera.far : 400;
   const cam2 = { value: new T.Vector2(near, far) };
@@ -195,8 +200,8 @@ export function createPost(T, renderer, cfg = {}) {
   const downPre = mk(DOWN_FS, { tSrc: { value: null }, uTex: { value: new T.Vector2() }, uThresh: { value: 1 }, uKnee: { value: 0.5 } }, { PREFILTER: '' });
   const up = mk(UP_FS, { tSrc: { value: null }, uTex: { value: new T.Vector2() }, uScale: { value: 1 } }, {}, { blending: T.AdditiveBlending, transparent: true });
   const finU = {
-    tScene: { value: rtScene.texture }, tDepth: { value: depthTex }, tAO: { value: rtAO.texture }, tBloom: { value: blooms[0].texture }, tBlur: { value: rtBlur.texture },
-    uRes: { value: new T.Vector2(1, 1) }, uBlurTex: { value: new T.Vector2() }, uCam: cam2,
+    tScene: { value: rtScene.texture }, tDepth: { value: depthTex }, tAO: { value: rtAO.texture }, tBloom: { value: blooms[0].texture }, tBlur: { value: rtBlur.texture }, tBlur2: { value: rtBlur8.texture },
+    uRes: { value: new T.Vector2(1, 1) }, uBlurTex: { value: new T.Vector2() }, uBlurTex2: { value: new T.Vector2() }, uCam: cam2,
     uExposure: { value: 1 }, uBloom: { value: 0.3 }, uAO: { value: 0.7 }, uSat: { value: 1.08 }, uContrast: { value: 1.04 }, uVig: { value: 0.28 }, uTime: { value: 0 },
     uWarm: { value: new T.Color(1, 0.97, 0.92) }, uTeal: { value: new T.Color(0.0, 0.03, 0.05) },
     uTilt: { value: new T.Vector4(0.6, 0.55, 0.3, 0.25) }, uDof: { value: new T.Vector4(0, 10, 1.5, 3) },
@@ -222,6 +227,7 @@ export function createPost(T, renderer, cfg = {}) {
     rtAO.setSize(hw, hh); rtAO2.setSize(hw, hh); rtHalf.setSize(hw, hh);
     rtBlur.setSize(Math.max(1, W >> 2), Math.max(1, H >> 2));
     rtBlur8.setSize(Math.max(1, W >> 3), Math.max(1, H >> 3));
+    rtBlur16.setSize(Math.max(1, W >> 4), Math.max(1, H >> 4));
     blooms.forEach((rt, i) => rt.setSize(Math.max(1, W >> (i + 2)), Math.max(1, H >> (i + 2))));
     finU.uRes.value.set(W, H);
     finU.uBlurTex.value.set(1 / Math.max(1, W >> 2), 1 / Math.max(1, H >> 2));
@@ -264,12 +270,17 @@ export function createPost(T, renderer, cfg = {}) {
       down.uniforms.tSrc.value = rtHalf.texture; down.uniforms.uTex.value.copy(texel(rtHalf));
       pass(down, rtBlur);
     }
-    // depth of field on a big frame (a desktop, a tablet): blur from one level lower, so the background goes as soft
-    // as it does on a phone (the blur's reach is a few pixels of its own texture, so it shrinks as the frame grows)
-    const deep = useBlur && P.dof && P.dof[0] > 0.01 && Math.min(W, H) >= 1000;
-    if (deep) { down.uniforms.tSrc.value = rtBlur.texture; down.uniforms.uTex.value.copy(texel(rtBlur)); pass(down, rtBlur8); }
-    finU.tBlur.value = deep ? rtBlur8.texture : rtBlur.texture;
-    finU.uBlurTex.value.copy(texel(deep ? rtBlur8 : rtBlur));
+    // Depth of field. The blur reaches a few texels of its own texture, so it shrinks as the frame grows: a big frame
+    // (a desktop, a tablet) blurs from one level lower, to go as soft as a phone; the far background, well behind the
+    // focus, fades into the level below that, softer still, the way a lens melts what is far behind its subject.
+    const dof = useBlur && P.dof && P.dof[0] > 0.01, big = Math.min(W, H) >= 1000;
+    if (dof) {
+      down.uniforms.tSrc.value = rtBlur.texture; down.uniforms.uTex.value.copy(texel(rtBlur)); pass(down, rtBlur8);
+      if (big) { down.uniforms.tSrc.value = rtBlur8.texture; down.uniforms.uTex.value.copy(texel(rtBlur8)); pass(down, rtBlur16); }
+    }
+    const b1 = dof && big ? rtBlur8 : rtBlur, b2 = big ? rtBlur16 : rtBlur8;
+    finU.tBlur.value = b1.texture; finU.uBlurTex.value.copy(texel(b1));
+    finU.tBlur2.value = b2.texture; finU.uBlurTex2.value.copy(texel(b2));
     if (useBloom) {
       downPre.uniforms.tSrc.value = rtHalf.texture; downPre.uniforms.uTex.value.copy(texel(rtHalf));
       downPre.uniforms.uThresh.value = P.thresh ?? 1.0;
