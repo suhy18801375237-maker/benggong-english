@@ -17,7 +17,7 @@ import { hasPor, warmPor, porInfo, porImg } from './portraits.js';
 import { livePor } from './livepor.js';
 import { itemIcon, LOCK_SVG, KNOT_SVG } from './icons.js';
 import { CG } from './cg_data.js';
-import { speak, sfx, ambient, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak } from './audio.js';
+import { speak, sfx, ambient, startBgm, stopBgm, setBgmMood, bindSettings, initCaps, unlockAudio, canSpeak, isSpeaking } from './audio.js';
 import { h, toast, modal, pickOne, shuffle } from './ui.js';
 import { joinRoom, newCode } from './net.js';
 import { drawShareCard } from './share.js';
@@ -41,7 +41,7 @@ const fresh = () => ({
   theta: newProfileTheta(3.5), counts: {}, cards: {}, seen: [], stats: { n: 0, ok: 0, fast: 0, battles: 0 }, cst: { n: 0, ok: 0, fast: 0 },
   party: [], away: [], night: false, map: 'xuanxiu', maps: [], pos: null,
   place: null, exams: {}, snaps: {}, daily: { d: '', n: 0 },
-  set: { sfx: true, bgm: true, voice: true, rate: 1, relax: false, calm: false, review: false, tier: 'auto', hq: true },
+  set: { sfx: true, bgm: true, voice: true, rate: 1, relax: false, calm: false, review: false, tier: 'auto', hq: true, autoAdv: false },
 });
 let S = fresh();
 let W = null, busy = false, booted = false, chaptersReady = false;
@@ -814,14 +814,71 @@ function frameTalk(st) {
   talkCam = true;
 }
 function closeDlg() { lastPor = ''; if (dlg) { dlg.remove(); dlg = null; } if (talkCam) { talkCam = false; if (!scriptLook && W) W.look(null); } }
-function waitTap(el, delay = 220) {
+function waitTap(el, delay = 220, readMs = 0) {
   if (AUTO.on) return sleep(AUTO.ms);
   return new Promise(res => {
-    const go = e => { if (e && e.target && e.target.closest && e.target.closest('.k-gl, .k-say')) return; done(); };
-    const key = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); done(); } };
-    const done = () => { el.removeEventListener('click', go); removeEventListener('keydown', key); sfx('page'); res(); };
+    let timer = 0, over = false;
+    const go = e => { if (e && e.target && e.target.closest && e.target.closest('.k-gl, .k-say, .k-tools')) return; done(); };
+    const key = e => { if (histOpen) return; if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); done(); } };
+    const done = () => {
+      if (over) return;
+      over = true; clearTimeout(timer);
+      if (autoCtl && autoCtl.el === el) autoCtl = null;
+      el.removeEventListener('click', go); removeEventListener('keydown', key); sfx('page'); res();
+    };
+    // Auto play (story lines only): once the line is fully shown and any reading aloud has finished, wait a reading pause, then turn the page.
+    // The pause starts over while the story log is open; a voiced line gets a short pause after the voice stops.
+    const arm = () => {
+      clearTimeout(timer);
+      if (!readMs || !S.set.autoAdv || over) return;
+      let at = 0, spoke = false;
+      const tick = () => {
+        if (over || !el.isConnected) return;
+        if (histOpen || el.classList.contains('typing') || isSpeaking()) { if (isSpeaking()) spoke = true; at = 0; timer = setTimeout(tick, 250); return; }
+        const now = performance.now();
+        if (!at) at = now + (spoke ? 900 : readMs);
+        if (now >= at) { done(); return; }
+        timer = setTimeout(tick, Math.min(250, at - now));
+      };
+      timer = setTimeout(tick, 350);
+    };
+    if (readMs) { autoCtl = { el, arm, stop: () => clearTimeout(timer) }; arm(); }
     setTimeout(() => { el.addEventListener('click', go); addEventListener('keydown', key); }, delay);
   });
+}
+// ---------- Story log and auto play ----------
+// The last 120 spoken or narrated lines; the log panel lists them with a replay button on each English line
+const HIST = [];
+let histOpen = false, autoCtl = null;
+const histPush = o => { HIST.push(o); if (HIST.length > 120) HIST.shift(); };
+// reading pause for auto play: about 9 Chinese characters or 5 English words a second, 1.6 s to 7 s
+const readMsOf = (en, zh) => Math.max(1600, Math.min(7000, 900 + [...plain(zh || '')].length * 110 + plain(en || '').split(/\s+/).filter(Boolean).length * 190));
+function dlgTools(box) {
+  const auto = h('button', { class: `k-tool k-auto${S.set.autoAdv ? ' on' : ''}`, type: 'button', 'aria-pressed': String(!!S.set.autoAdv), title: '自动播放剧情', 'aria-label': '自动播放剧情',
+    onclick: e => {
+      e.stopPropagation();
+      S.set.autoAdv = !S.set.autoAdv;
+      auto.classList.toggle('on', S.set.autoAdv);
+      auto.setAttribute('aria-pressed', String(S.set.autoAdv));
+      sfx('tap');
+      save();
+      if (autoCtl) { if (S.set.autoAdv) autoCtl.arm(); else autoCtl.stop(); }
+    } }, h('span', {}, '自动'), h('i', { 'aria-hidden': 'true' }));
+  box.append(h('div', { class: 'k-tools' },
+    h('button', { class: 'k-tool', type: 'button', title: '剧情回顾', 'aria-label': '剧情回顾', onclick: e => { e.stopPropagation(); showHist(); }, html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 4.5h9M3.5 8h9M3.5 11.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>回顾</span>' }),
+    auto));
+}
+function showHist() {
+  if (histOpen) return;
+  histOpen = true;
+  sfx('page');
+  const rows = HIST.map(r => h('div', { class: `k-hrow${r.n ? '' : ' nar'}${r.me ? ' me' : ''}` },
+    r.n ? h('div', { class: 'k-hname' }, r.n) : null,
+    r.en ? h('div', { class: 'k-hen' }, plain(r.en), speakBtn(r.en, r.voice)) : null,
+    r.zh ? h('div', { class: 'k-hzh' }, fmt(r.zh)) : null));
+  const list = h('div', { class: 'k-hist' }, rows.length ? rows : h('p', { class: 'k-hint' }, '还没有剧情。'));
+  modal({ title: '剧情回顾', body: list, cls: 'k-histm', actions: [{ label: '回到剧情', kind: 'primary' }], onClose: () => { histOpen = false; if (autoCtl) autoCtl.arm(); } });
+  requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
 }
 // 逐字显现：中文一字一字、英文一词一词地出来，标点处稍停。
 // 第一下点击（或空格、回车）先把整句显完，第二下才翻页；朗读键和生词随时能点
@@ -862,8 +919,8 @@ function typewrite(box) {
   const live = () => box.isConnected && box.dataset.tw === id && box.classList.contains('typing');
   const off = () => { box.removeEventListener('click', tap, true); removeEventListener('keydown', key, true); clearTimeout(timer); };
   const end = () => { const was = live(); off(); if (was) { box.classList.remove('typing'); box.classList.add('tw-done'); } };
-  const tap = e => { if (!live()) return off(); if (e.target.closest && e.target.closest('.k-say, .k-gl')) return; e.stopImmediatePropagation(); end(); };
-  const key = e => { if (!live()) return off(); if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopImmediatePropagation(); end(); };
+  const tap = e => { if (!live()) return off(); if (e.target.closest && e.target.closest('.k-say, .k-gl, .k-tools')) return; e.stopImmediatePropagation(); end(); };
+  const key = e => { if (!live()) return off(); if (histOpen || (e.key !== ' ' && e.key !== 'Enter')) return; e.preventDefault(); e.stopImmediatePropagation(); end(); };
   box.addEventListener('click', tap, true);
   addEventListener('keydown', key, true);
   const timer = setTimeout(end, t + 200);
@@ -922,16 +979,20 @@ function sayLine(st) {
       en ? h('div', { class: 'k-en' }, rich(en), speakBtn(en, c.voice || 'me')) : null,
       zh ? h('div', { class: en ? 'k-zh' : 'k-zh solo' }, fmt(zh)) : null,
       h('div', { class: 'k-next', 'aria-hidden': 'true' }, '▼')));
+  dlgTools(box);
+  histPush({ n: c.n, en, zh, voice: c.voice || 'me', me: !!st.me });
   typewrite(box);
   if (en) sayEn(en, c.voice || 'me');
-  return waitTap(box);
+  return waitTap(box, 220, readMsOf(en, zh));
 }
 function narrate(text) {
   if (!text) return Promise.resolve();
   const box = dlgBox('nar');
   box.append(h('div', { class: 'k-box' }, h('div', { class: 'k-zh solo' }, fmt(text)), h('div', { class: 'k-next' }, '▼')));
+  dlgTools(box);
+  histPush({ n: '', zh: text });
   typewrite(box);
-  return waitTap(box);
+  return waitTap(box, 220, readMsOf('', text));
 }
 async function titleCard(a, b) {
   closeDlg();

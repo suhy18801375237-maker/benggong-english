@@ -4487,6 +4487,16 @@ void main() {
     unitScreen(id) { const e = bents.get(id) || ents.get(id); if (!e) return null; tmp.set(e.root.position.x, e.root.position.y + 0.6 * e.s, e.root.position.z); project(tmp, scr); return { x: scr.x, y: scr.y }; },
     pause() { running = false; },
     resume() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } },
+    // debug: while paused, run n frames of ms each on a synthetic clock (a hidden, throttled tab can still be filmed frame by frame);
+    // each() is called right after every frame is drawn, while the canvas still holds it
+    step(n = 1, ms = 1000 / 30, each) {
+      if (running) return false;
+      const raf = window.requestAnimationFrame;
+      running = true; window.requestAnimationFrame = () => 0;
+      try { let t = last; for (let i = 0; i < n; i++) { t += ms; loop(t); if (each) each(i, renderer.domElement); } }
+      finally { window.requestAnimationFrame = raf; running = false; }
+      return true;
+    },
     // 测试页用：帧率、绘制次数、三角数等；镜头档（far 远景 / mid 平常 / near 近景）
     stats: () => ({ fps: +fps.toFixed(1), ms: +frameMs.toFixed(2), calls: info.calls, tris: info.tris, quality, post: !!post, lite: postLite, map: mapId, ents: ents.size + bents.size, geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : 0, pr: renderer.getPixelRatio() }),
     view(v) {
