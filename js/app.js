@@ -662,7 +662,7 @@ async function step(st) {
   if (st.meet) { const big = needIntro(st.meet); if (big) await meetCard(st.meet); return meet(st.meet, big); }
   if (st.scene) { const fn = W.sceneState || W.setSceneState || W.setState; for (const [k, v] of Object.entries(st.scene)) if (fn) fn.call(W, k, v); return; }
   if (st.npc) return npcCmd(st);
-  if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) await walkTo(st.walk, p, 0, st.speed); return; }
+  if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) { await walkTo(st.walk, p, 0, st.speed); if (st.greet) greetUp(st.walk); } return; }
   if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) await walkTo('me', p); return; }
   if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) W.place('me', p[0], p[1], st.face); return; }
   if ('look' in st) { const p = st.look == null ? null : spotXZ(S.map, st.look); scriptLook = !!p; talkCam = false; W.look(p ? p[0] : null, p ? p[1] : null); return; }
@@ -676,6 +676,13 @@ async function step(st) {
   if (st.end) return chapterEnd();
   if (st.ending) return playEnding(st.ending);
   console.warn('[剧本] 不认识的步骤', st);
+}
+// `greet` on a walk step: the walker came over to speak to the heroine, so the two end the walk face to face
+// (also under a scripted camera, where the talk camera does not turn them)
+function greetUp(id) {
+  const a = W.pos('me'), b = W.pos(id);
+  if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > 3.5) return;
+  W.face('me', b.x, b.z); W.face(id, a.x, a.z);
 }
 async function walkTo(id, p, near = 0, speed) {
   if (AUTO.on) { W.place(id, p[0], p[1]); return; }

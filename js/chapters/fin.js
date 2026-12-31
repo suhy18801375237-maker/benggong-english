@@ -253,7 +253,7 @@ const IDLE = {
 
 // ---------- 演出片段：前文的人，各自来回话 ----------
 const TANG_HELP = [
-  { npc: 'tang', at: 'gate', face: PI }, { walk: 'tang', to: ['start', -0.8, -1.4] },
+  { npc: 'tang', at: 'gate', face: PI }, { walk: 'tang', to: ['start', -0.8, -1.4], greet: 1 },
   { s: 'tang', e: 'happy', zh: '妹妹！大典的中文稿，我替你誊好了——一个字一个字对过的。' },
   { if: 'tang6=won', then: [{ s: 'tang', e: 'sad', zh: '那晚你若没说那番话，我就……妹妹，谢谢你没有放弃我。' }],
     else: [{ s: 'tang', e: 'calm', zh: '我爹来信了。他在江南听人讲了慈宁宫的事——他说，养了个有骨头的女儿。' }] },
@@ -278,7 +278,7 @@ const TANG_BETRAY = [
     } },
 ];
 const YING_ALLY = [
-  { npc: 'ying', at: 'gate', face: PI }, { walk: 'ying', to: ['start', 0.8, -1.4] },
+  { npc: 'ying', at: 'gate', face: PI }, { walk: 'ying', to: ['start', 0.8, -1.4], greet: 1 },
   { s: 'ying', e: 'smug', zh: '十三行的商户联名上了一份禀帖，求朝廷开同文馆、立章程——英文那份，是我亲手写的。' },
   { s: 'ying', e: 'calm', zh: '你帮我看看，有没有错。……不许笑。' },
   { letter: '十三行禀帖（英文稿）', text: L('With a fair treaty, less merchants will need to smuggle.', 'With a fair treaty, less merchants will need to smuggle, and the Emperor will receive his duties.', "Under a fair treaty, less merchants would be driven to smuggle, and His Majesty's duties would be paid in full."), hint: '瑛贵人的老毛病，又犯了一处。' },
@@ -293,7 +293,7 @@ const YING_ALLY = [
 const YING_NEUTRAL = [{ s: 'tao', e: 'calm', zh: '瑛贵人那边差人送了张字条：「大典那日，十三行的人会在午门外看着。」——就这一句。' }];
 const YING_ENEMY = [{ s: 'tao', e: 'worried', zh: '听说瑛贵人称病，谁也不见。翠儿在门口哭了一场，被她骂回去了。' }];
 const FENG_JOIN = [
-  { npc: 'feng', at: 'gate', face: PI }, { walk: 'feng', to: ['start', 0, -1.6] },
+  { npc: 'feng', at: 'gate', face: PI }, { walk: 'feng', to: ['start', 0, -1.6], greet: 1 },
   { s: 'feng', e: 'calm', zh: '下官奉旨，调入同文馆任教习。特来谢娘娘。' },
   { s: 'feng', e: 'sad', zh: '下官这辈子，改过太多的字。往后，想一个字一个字地，教人译对。' },
   { aff: { feng: 1 } },
@@ -416,7 +416,7 @@ const BEATS = [
         } },
       { if: 'lily5=1',
         then: [
-          { walk: 'lily', to: ['start', 0, -2.2] },
+          { walk: 'lily', to: ['start', 0, -2.2], greet: 1 },
           { s: 'lily', e: 'happy', en: L('I drew you a picture! This is you, and this is me in the maze!', 'I drew you a picture! That is you, finding me in the maze!', "I've drawn you a picture! That's you, finding me in the maze — and those are the fireworks!"), zh: '我给你画了一幅画！这是你，在迷宫里找到了我！' },
           { me: true, e: 'happy', en: L('It is beautiful, Lily. Thank you.', 'It is beautiful, Lily. I will keep it forever.', "It's beautiful, Lily. I shall treasure it always."), zh: '真好看，莉莉。我会一直留着它。' },
           { aff: { ash: 1 } },
@@ -585,7 +585,7 @@ const ENDINGS = {
     { me: true, e: 'calm', zh: '不急。来，昨天那一页，读到哪儿了？' },
     { s: 'tao', e: 'calm', en: L('"Every word you learn is a door."', '"Every word you learn is a door that no one can lock."', '"Every word you learn is a door, and no wall in the world can lock it."'), zh: '（捧着书，念得一字不差）「你学会的每一个字，都是一扇门——世上没有哪堵墙锁得住它。」' },
     { s: 'tao', e: 'sad', zh: '娘娘，这是最后一本了。……咱们，从头再读一遍？' },
-    { npc: 'ai', at: 'gate', face: PI }, { walk: 'ai', to: ['door', -1.2, 2.4] },
+    { npc: 'ai', at: 'gate', face: PI }, { walk: 'ai', to: ['door', -1.2, 2.4], greet: 1 },
     { s: 'ai', e: 'calm', zh: '老身老得快走不动了，还是来了。' },
     { s: 'ai', e: 'calm', zh: '同文馆开馆了。头一天，来了三百多人——有王府的格格，也有挑水的丫头。' },
     { s: 'ai', e: 'sad', zh: '门口的匾是皇上亲笔，两个字：「同文」。皇上说，这两个字，是看了慈宁宫那桩信案的供状才想起来的。' },
@@ -746,7 +746,7 @@ const ENDINGS = {
     { me: true, e: 'happy', zh: '一个错字也没有。' },
     { s: 'ai', e: 'calm', zh: '协理六宫，管着账，教着丫头，喝着茶——这日子，老身看着都眼馋。' },
     { me: true, e: 'calm', zh: '凤印也好，同文馆也好，出洋也好……都有人去做。总得有人，守着这里。' },
-    { if: 'tang6!=betray', then: [{ npc: 'tang', at: 'gate', face: PI }, { walk: 'tang', to: ['start', 0, -1] }, { s: 'tang', e: 'happy', zh: '妹妹！御花园的荷花开了，去不去？' }] },
+    { if: 'tang6!=betray', then: [{ npc: 'tang', at: 'gate', face: PI }, { walk: 'tang', to: ['start', 0, -1], greet: 1 }, { s: 'tang', e: 'happy', zh: '妹妹！御花园的荷花开了，去不去？' }] },
     { if: 'yi6=mercy', then: [{ nar: '寿康宫偶尔送来一卷抄好的经。你也偶尔回一张字条——用英文写。' }] },
     { nar: '宫里太平。你在永寿宫，宠辱不惊，一年又一年。' },
   ] },

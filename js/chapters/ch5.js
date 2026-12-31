@@ -169,7 +169,7 @@ const BEATS = [
       { if: 'fate=mercy',
         then: [
           { npc: 'ying', at: ['maze_gate', 1.8, 1.4], face: -1.2 },
-          { walk: 'ying', to: ['maze_gate', 0.8, 0.6] },
+          { walk: 'ying', to: ['maze_gate', 0.8, 0.6], greet: 1 },
           { s: 'ying', e: 'worried', en: L('Wait! I brought the book!', 'Wait! I brought the ledger — the one I told you about.', 'Wait! I have the ledger — the one I told you about. My father risked his neck for it.'), zh: '等等！账本我带来了——就是我跟你说过的那本。' },
           { letter: '十三行暗账（一页）', text: L(
             'SHIP: Golden Fortune\nCargo: 300 boxes of tea\nTold to the officers: {{30 boxes}}\nPaid to the Mu family: 2,000 [[taels|两（银子）]]',
@@ -246,7 +246,7 @@ const BEATS = [
       { mood: 'battle' },
       { if: 'ying5=ally|ying5=turned', then: [{ battle: 'pavilionY', weakenBy: 'edge5' }], else: [{ battle: 'pavilion', weakenBy: 'edge5' }] },
       { npc: 'guard', hide: true }, { npc: 'guard#2', hide: true },
-      { walk: 'lily', to: ['center', 0.6, 0] },
+      { walk: 'lily', to: ['center', 0.6, 0], greet: 1 },
       { s: 'lily', e: 'happy', en: L('You found me!', 'You found me! I knew you would!', 'You found me! I knew you would — Mummy says you can read anything.'), zh: '你找到我啦！我就知道你会来！' },
       { choice: '秦公公被按在地上，还想喊冤。怎么处置？', flag: 'qin5',
         opts: [{ zh: '当场拿下，押到御前', k: 'caught' }, { zh: '放他回翊坤宫——派人盯着，顺藤摸瓜', k: 'loose' }, { zh: '交给瑛贵人看管，明日当面对质', k: 'ying', req: 'ying5=ally|ying5=turned', lock: '需要瑛贵人站在你这边' }],

@@ -94,7 +94,7 @@ const BEATS = [
         ] },
       { s: 'tao', e: 'happy', zh: '还有桩喜事——内务府下了条子，奴婢升了永寿宫的掌事宫女！管着八个人呢！' },
       { npc: 'tang', at: 'gate', face: 3.14 },
-      { walk: 'tang', to: ['start', 1.2, -0.6] },
+      { walk: 'tang', to: ['start', 1.2, -0.6], greet: 1 },
       { s: 'tang', e: 'happy', en: L('Congratulations, sister!', 'Congratulations on your new palace!', 'Congratulations — a palace of your own at last!'), zh: '妹妹——不，如今该叫娘娘了。（福了一福）恭喜搬新宫！' },
       { s: 'tang', e: 'calm', zh: '我这条命，是你从那匣金鸡纳霜里抢回来的。往后永寿宫的门槛，我是要踏平的。' },
       { if: 'dow3=impressed', then: [{ s: 'tang', e: 'happy', zh: '慈宁宫也松了口：太后前日赏了你一匣点心，说是给「那个会读洋方子的」。' }] },
