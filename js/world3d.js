@@ -566,9 +566,10 @@ float chHole() {
       } else {
         // feet, waist and head of the heroine and whoever she talks to (waist only for others nearby); the box is a quick
         // reject only (a roof's box stands at ridge height right out to the eaves), so a box hit is confirmed on the real
-        // meshes, redone for one occluder per frame
+        // meshes, redone for one occluder per frame - and at once on the frame its box starts being hit, so a roof that
+        // slides in front of someone opens its window without waiting for its turn
         let boxHit = false, meshHit = false;
-        const test = fi === turn || f.mh == null || !f.obj;
+        const test = fi === turn || f.mh == null || !f.obj || !f.bh;
         for (const p of pts) {
           const gy = groundY(p.x, p.z), ht = (p.top || 1.1) * (p.root ? p.root.scale.y : 1);
           for (const hy of p === me || p === lookAt ? FADE_HY : FADE_MID) {
@@ -583,6 +584,7 @@ float chHole() {
           if (meshHit || (boxHit && !test)) break;
         }
         if (test) f.mh = meshHit;
+        f.bh = boxHit;
         hit = boxHit && f.mh;
         if (hit && me && me.x > f.box.min.x && me.x < f.box.max.x && me.z > f.box.min.z && me.z < f.box.max.z) inside = true;
       }
@@ -3256,7 +3258,7 @@ void main() {
   let pinch = 0;
   const cv = renderer.domElement;
   cv.style.touchAction = 'none';
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
+  cv.addEventListener('pointerdown', e => { try { cv.setPointerCapture(e.pointerId); } catch (_) { /* a pointer the browser no longer tracks: the tap still counts */ } ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false }); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); } });
   cv.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId);
     if (!p) return;
