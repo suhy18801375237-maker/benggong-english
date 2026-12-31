@@ -366,7 +366,7 @@ export function ambient(name, v = 1, pan = 0, n = 1) {
   if (!ctx || ctx.state !== 'running') return; // 玩家还没点过屏幕时不出声，也不在这里新建声音环境
   const c = ctx, t = c.currentTime + 0.02, r = Math.random, out = c.createGain();
   out.gain.value = Math.min(1, v) * 0.85;
-  if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); out.connect(p).connect(c.destination); }
+  if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Number.isFinite(pan) ? Math.max(-1, Math.min(1, pan)) : 0; out.connect(p).connect(c.destination); }
   else out.connect(c.destination);
   const tone = (t0, f, f1, dur, peak, type = 'sine', dest = out) => {
     const o = c.createOscillator(), g = c.createGain();

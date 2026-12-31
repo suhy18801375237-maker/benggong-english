@@ -9,7 +9,7 @@ import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, 
 import { paintGrass, scatterTufts, GRASS_MS, tuftGeos } from './groundfx.js';
 import { puddleMaterial, puddleEdge } from './puddles.js';
 import { bannerKit, BANNER_MS, bannerCell, bannerUV, WAVE_GLSL } from './banners.js';
-import { lakeMaterial, noteWater } from './waterfx.js';
+import { lakeMaterial, noteWater, noteLakeMesh } from './waterfx.js';
 
 // 已完成（按 brief 搭好）的地图
 export const SCENERY_MAPS = ['hougong', 'xuanxiu', 'yingtai', 'taiyi', 'yongshou', 'cining', 'yangxin', 'taihe', 'lenggong'];
@@ -50,7 +50,7 @@ export async function buildMap(T, id, ctx = {}) {
     BUILDERS[id](B);
     mb = assemble(B);
     mb.blooms = B.blooms;
-    mb.puddles = B.puddles || null;
+    mb.puddles = B.puddles || B.lakeRefl || null; // whatever water on this map mirrors the world (one plane)
     mb.perches = B.perches || null;
   } else mb = placeholder(T, id, ctx, info);
   if (ctx.night) mb.setNight(true);
@@ -3338,6 +3338,7 @@ function waterMesh(B, shape, o = {}) {
   if (!lake) { if (shape.kind === 'ellipse') puddleEdge(T, g, shape.x, shape.z, shape.a, shape.b); else g.setAttribute('aEdge', new T.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); }
   const m = new T.Mesh(g, lake ? B.lakeMat : B.waterMat);
   m.position.y = o.y ?? 0.045;
+  if (lake) noteLakeMesh(B, m);
   if (!lake) (B.puddles || (B.puddles = { meshes: [], y: m.position.y, uniforms: [B.waterMat.userData.puddle] })).meshes.push(m);
   m.receiveShadow = true;
   m.name = 'water';

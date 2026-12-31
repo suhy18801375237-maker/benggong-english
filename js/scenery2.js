@@ -7,7 +7,7 @@
 import { MAPS } from './maps.js';
 import { foliageKit, FOLIAGE_MS, canopyCards, billify, cardDepth, mergeCorners, willowTwig, willowArc, alphaDepth } from './foliage.js';
 import { paintGrass, scatterTufts, GRASS_MS } from './groundfx.js';
-import { lakeMaterial, noteWater } from './waterfx.js';
+import { lakeMaterial, noteWater, noteLakeMesh } from './waterfx.js';
 
 // 已完成、并通过站位检查的地图（只会列 yuanming）
 export const SCENERY_MAPS = ['yuanming'];
@@ -35,6 +35,7 @@ export async function buildMap(T, id, ctx = {}) {
     mb = assemble(B);
     mb.blooms = B.blooms;
     mb.perches = B.perches || null;
+    mb.puddles = B.lakeRefl || null; // the lake mirrors the world on high quality
     // 个别 fadeable 的触发盒要收窄（例：机房只在人走进屋里时才淡，站门口不淡）
     if (B.fadeClip) for (const f of mb.fadeables) if (f.box && B.fadeClip[f.name]) B.fadeClip[f.name](f.box);
   } else mb = placeholder(T, id, ctx, info);
@@ -1899,6 +1900,7 @@ function waterMesh(B, shape, o = {}) {
   g.setAttribute('uv', new T.BufferAttribute(uv, 2));
   const m = new T.Mesh(g, lake ? B.lakeMat : B.waterMat);
   m.position.y = o.y ?? 0.045;
+  if (lake) noteLakeMesh(B, m);
   m.receiveShadow = true;
   m.name = 'water';
   B.root.add(m);

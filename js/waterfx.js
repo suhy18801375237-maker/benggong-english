@@ -50,6 +50,19 @@ function edt(src, W, H) {
   return out;
 }
 
+// Lake meshes for the planar mirror (puddles.js createMirror): one plane per map, the level holding the most water.
+// Every lake mesh is hidden while the reflection renders; only fragments on the chosen level sample it.
+export function noteLakeMesh(B, m) {
+  const U = B.lakeMat && B.lakeMat.userData.puddle;
+  if (!U) return;
+  const R = B.lakeRefl || (B.lakeRefl = { meshes: [], y: m.position.y, uniforms: [U], area: {} });
+  R.meshes.push(m);
+  m.geometry.computeBoundingBox();
+  const bb = m.geometry.boundingBox, key = m.position.y.toFixed(3);
+  R.area[key] = (R.area[key] || 0) + (bb.max.x - bb.min.x) * (bb.max.z - bb.min.z);
+  const best = Object.keys(R.area).reduce((a, b) => (R.area[a] >= R.area[b] ? a : b));
+  R.y = +best; U.uReflY.value = +best;
+}
 export function noteWater(B, shape, o = {}) { (B._wShapes || (B._wShapes = [])).push({ shape, land: o.land || [], y: o.y ?? 0.045 }); }
 
 // 不参与吃水线的网格：水面本身、湖底、地面画布、植物（荷叶、芦苇、树叶卡片会在水里点出一堆白点）
@@ -153,10 +166,25 @@ uniform sampler2D uMask;
 uniform vec2 uMin, uSize;
 uniform float uTime, uDay, uOpacity;
 uniform vec3 uShallow, uDeep;
+uniform sampler2D tReflect;
+uniform mat4 uReflM;
+uniform float uReflK, uReflY;
 varying vec3 vWPos;
 float wh21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float wvn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wh21(i), wh21(i + vec2(1.0, 0.0)), f.x), mix(wh21(i + vec2(0.0, 1.0)), wh21(i + vec2(1.0, 1.0)), f.x), f.y); }`;
+  return mix(mix(wh21(i), wh21(i + vec2(1.0, 0.0)), f.x), mix(wh21(i + vec2(0.0, 1.0)), wh21(i + vec2(1.0, 1.0)), f.x), f.y); }
+// Caustic web: thin bright lines where two drifting Worley cells meet (F2 - F1 close to 0)
+float cWeb(vec2 p, float t) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 9.0, d2 = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y)), c = i + g;
+    vec2 o = g + 0.5 + 0.36 * sin(t + 6.2831 * vec2(wh21(c), wh21(c + 17.3))) - f;
+    float d = dot(o, o);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return 1.0 - smoothstep(0.0, 0.16, sqrt(d2) - sqrt(d1));
+}`;
 
 export function lakeMaterial(B, o = {}) {
   const T = B.T, K = B.K;
@@ -170,7 +198,11 @@ export function lakeMaterial(B, o = {}) {
     uMask: { value: blank }, uMin: { value: new T.Vector2(-1000, -1000) }, uSize: { value: new T.Vector2(2000, 2000) },
     uTime: B.uTime, uDay: { value: 1 }, uOpacity: { value: o.opacity ?? 0.86 },
     uShallow: { value: new T.Color(o.shallow || '#86cbbb') }, uDeep: { value: new T.Color(o.deep || '#2a6577') },
+    // planar reflection (puddles.js createMirror fills these on high quality; uReflK stays 0 otherwise)
+    tReflect: { value: blank }, uReflM: { value: new T.Matrix4() }, uReflK: { value: 0 }, uReflY: { value: o.y ?? 0.045 },
   };
+  if (B.low) mat.defines = { LAKE_LOW: '' };
+  mat.userData.puddle = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
@@ -194,19 +226,48 @@ export function lakeMaterial(B, o = {}) {
         float ring = (1.0 - smoothstep(lw * 0.45, lw, abs(dF - rr))) * (1.0 - ph) * smoothstep(0.32, 0.5, n2);
         foam = max(foam, ring * 0.85);
         float wet = 1.0 - smoothstep(0.0, 0.45, dF);       // 吃水线附近的水更亮、更透
-        diffuseColor.rgb = mix(uShallow, uDeep, deepK * (1.0 - 0.45 * wet)) * (0.94 + 0.12 * n1);
+        // a second, slower fall-off: the middle of a wide lake sinks to a darker, bluer green
+        float deep2 = smoothstep(1.1, 3.7, dShore + 0.55 * (n0 - 0.5));
+        // broad, slow wind patches: some stretches a shade lighter and glassier, others duller
+        float wind = wvn(vWPos.xz * 0.13 + vec2(uTime * 0.018, -uTime * 0.011));
+        vec3 wc = mix(uShallow, uDeep, deepK * (1.0 - 0.45 * wet));
+        wc = mix(wc, uDeep * vec3(0.6, 0.73, 0.86), deep2 * 0.8);
+        diffuseColor.rgb = wc * (0.94 + 0.12 * n1) * (0.92 + 0.16 * wind);
         diffuseColor.a = mix(0.48, uOpacity, deepK) * (1.0 - 0.25 * wet);
         diffuseColor.a = max(diffuseColor.a, foam * 0.94);
         vec2 gp = vWPos.xz * 3.0, ci = floor(gp), cf = fract(gp);
         float rnd = wh21(ci);
         float tw = smoothstep(0.93, 1.0, sin(uTime * 1.7 + rnd * 40.0));
-        float spark = tw * step(0.5, rnd) * smoothstep(0.13, 0.0, length(cf - vec2(wh21(ci + 7.1), wh21(ci + 3.7)))) * deepK * (1.0 - foam);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.85, foam);')
-      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, vec3(0.95, 0.98, 1.0) * mix(0.3, 1.0, uDay), foam * 0.92);
+        float spark = tw * step(0.5, rnd) * smoothstep(0.13, 0.0, length(cf - vec2(wh21(ci + 7.1), wh21(ci + 3.7)))) * deepK * (1.0 - foam);
+        // sunlight caustics rippling over the shallows (skipped on low quality)
+        float caus = 0.0;
+        #ifndef LAKE_LOW
+        float shal = (1.0 - smoothstep(0.25, 1.8, dShore)) * smoothstep(0.03, 0.22, dF) * (1.0 - foam);
+        if (shal > 0.003) {
+          vec2 cp = vWPos.xz * 1.35 + 0.35 * vec2(n1, n2);
+          caus = pow(min(1.0, 0.62 * (cWeb(cp, uTime * 0.9) + cWeb(cp * 1.43 + 5.7, -uTime * 0.75 + 2.0))), 1.7) * shal * (1.0 - 0.55 * deepK);
+        }
+        #endif`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * (0.7 + 0.8 * wind), 0.85, foam);')
+      .replace('#include <opaque_fragment>', `outgoingLight += vec3(0.88, 1.0, 0.86) * caus * 0.24 * mix(0.1, 1.0, uDay);
+        diffuseColor.a = min(1.0, diffuseColor.a + caus * 0.18);
+        if (uReflK > 0.0) {
+          // the world mirrored in the lake: rippled by the normal map, stronger in deep water and at grazing angles
+          float onP = 1.0 - smoothstep(0.015, 0.04, abs(vWPos.y - uReflY));
+          vec4 rc = uReflM * vec4(vWPos, 1.0);
+          vec3 refl = texture2D(tReflect, rc.xy / rc.w + normal.xy * 0.045).rgb;
+          float rl = dot(refl, vec3(0.3, 0.59, 0.11));
+          refl = mix(refl, vec3(rl), 0.2) * mix(vec3(1.0), uShallow * 1.25, 0.22);
+          float fr = 0.34 + 0.66 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
+          float rk = uReflK * fr * onP * (1.0 - foam) * (0.5 + 0.5 * deepK);
+          outgoingLight = mix(outgoingLight, refl, rk);
+          diffuseColor.a = mix(diffuseColor.a, 0.97, rk);
+        }
+        outgoingLight = mix(outgoingLight, vec3(0.95, 0.98, 1.0) * mix(0.3, 1.0, uDay), foam * 0.92);
         outgoingLight += vec3(1.0, 0.95, 0.8) * spark * 1.6 * mix(0.25, 1.0, uDay);
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'lake-v2';
+  mat.customProgramCacheKey = () => (B.low ? 'lake-v3-low' : 'lake-v3');
   B.onUpdate(t => { nm.offset.set(t * 0.012, t * 0.008); });
   let built = false;
   B.onUpdate(() => { if (!built) { built = true; buildMask(B, U); } });
