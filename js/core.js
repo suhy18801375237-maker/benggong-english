@@ -13,7 +13,7 @@ export const SURNAMES = ['沈', '林', '苏', '顾', '温', '叶', '陆', '江',
 export const SUR_EN = { 沈: 'Shen', 林: 'Lin', 苏: 'Su', 顾: 'Gu', 温: 'Wen', 叶: 'Ye', 陆: 'Lu', 江: 'Jiang', 宋: 'Song', 许: 'Xu' };
 export const ROBES = ['#7fa8c9', '#e58aa5', '#8fbf8a', '#b495d6'];
 // 主角袍色随位分变（和对话头像 art.js 的 0–9 档一致）：秀女素白 → 嫔绿 → 妃绛 → 贵妃金 → 皇后明黄 → 太后深青
-export const RANK_ROBE = ['#b4c4d2', '#9db7c9', '#7fa8c9', '#c98a9f', '#4f8a74', '#b8564a', '#cf9a2e', '#dcaa2c', '#f2c63a', '#3b3a6a'];
+export const RANK_ROBE = ['#b4c4d2', '#9db7c9', '#7fa8c9', '#c98a9f', '#6eaa8a', '#b8564a', '#cf9a2e', '#dcaa2c', '#f2c63a', '#3b3a6a'];
 
 // 称呼：{ADDR} 宫人对你的称呼；{SELF} 你的自称（嫔以上有了自己的宫，可称「本宫」）
 export const addrOf = rank => (rank >= 4 ? '娘娘' : rank >= 1 ? '小主' : '小主');
