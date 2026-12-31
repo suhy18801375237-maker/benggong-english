@@ -716,7 +716,11 @@ async function step(st) {
   if (st.meet) { const big = needIntro(st.meet); if (big) await meetCard(st.meet); return meet(st.meet, big); }
   if (st.scene) { const fn = W.sceneState || W.setSceneState || W.setState; for (const [k, v] of Object.entries(st.scene)) if (fn) fn.call(W, k, v); return; }
   if (st.npc) return npcCmd(st);
-  if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) { await walkTo(st.walk, p, 0, st.speed); if (st.greet) greetUp(st.walk); } return; }
+  // walk: bg = start the walk and go straight on to the next step (two people walking in together)
+  if (st.walk) { closeDlg(); const p = spotXZ(S.map, st.to); if (p && W.has(st.walk)) { const w = walkTo(st.walk, p, 0, st.speed); if (st.bg) return; await w; if (st.greet) greetUp(st.walk); } return; }
+  // turn: someone turns to look at a spot; sneak: the hide-and-peek stance (side 1 = out to her right, -1 left, 0 stands up)
+  if (st.turn) { const p = spotXZ(S.map, st.to); if (p && W.has(st.turn)) W.face(st.turn, p[0], p[1]); return; }
+  if (st.sneak) { if (W.sneak && W.has(st.sneak)) W.sneak(st.sneak, st.side ?? 1); return; }
   if (st.go) { closeDlg(); const p = spotXZ(S.map, st.go); if (p) await walkTo('me', p); return; }
   if (st.tp) { const p = spotXZ(S.map, st.tp); if (p) W.place('me', p[0], p[1], st.face); return; }
   if ('look' in st) { const p = st.look == null ? null : spotXZ(S.map, st.look); scriptLook = !!p; talkCam = false; W.look(p ? p[0] : null, p ? p[1] : null); return; }
@@ -1251,7 +1255,8 @@ function listen(st) {
   const zhBtn = h('button', { class: 'k-btn ghost', type: 'button', disabled: true, onclick: () => list.classList.toggle('zh') }, '译文');
   const go = h('button', { class: 'k-btn gold', type: 'button', disabled: true }, '听完了');
   const playAll = () => {
-    lines.forEach((l, i) => setTimeout(() => { if (!W.has || W.has(l.who)) W.say(l.who, plain(l.en), 2600); }, i * 2400)); // 只闻其声：人不在场就不冒气泡
+    // only people on stage get a bubble; while the subtitles are still hidden it shows "……" (who is talking), not the words
+    lines.forEach((l, i) => setTimeout(() => { if (!W.has || W.has(l.who)) W.say(l.who, list.classList.contains('blur') ? '……' : plain(l.en), 2600); }, i * 2400));
     speak(lines.map(l => ({ text: plain(l.en), who: voiceOf(l.who) })));
     if (!played) { played = true; setTimeout(() => { subBtn.disabled = false; zhBtn.disabled = false; go.disabled = false; }, 1500); }
   };

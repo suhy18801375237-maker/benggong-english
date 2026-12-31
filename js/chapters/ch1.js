@@ -190,10 +190,17 @@ const BEATS = [
     id: 'pond', goal: '子时，悄悄去信上约的地方', zone: [-9.5, -6.6, 4.4], nav: [-7.2, -4.2],
     run: [
       { stop: true },
-      { npc: 'ying', at: [-7.6, -5.6], face: -2.4 }, { npc: 'cui', at: [-7.0, -6.3], face: -2.2 },
-      { nar: '池边有人说话。你闪身躲到假山后面——' },
-      { go: [-12.0, -3.9] },
-      { look: [-9.6, -4.8] },
+      // staging: she hides on the far (west) side of the rockery, so the rock stands between her and the pond-side path;
+      // the two come in from the long street with a lantern and stop on the near shore, face to face
+      { nar: '子时的御花园静悄悄的，池边一个人也没有。长街那头，忽然晃过来一点灯笼光——你闪身躲到假山后面。' },
+      { go: [-14.2, -4.9] },
+      { turn: 'me', to: [-11.45, -5.15] },
+      { sneak: 'me', side: 1 },
+      { npc: 'cui', at: [-6.3, -3.9], face: -1.6, mods: 'lantern' }, { npc: 'ying', at: [-6.9, -4.3], face: -1.6 },
+      { look: [-12.65, -5.0] },
+      { walk: 'cui', to: [-11.1, -5.0], bg: true },
+      { walk: 'ying', to: [-11.8, -5.3] },
+      { turn: 'ying', to: [-11.1, -5.0] }, { turn: 'cui', to: [-11.8, -5.3] },
       { cg: 'ev_ch1' },
       { listen: [
         { s: 'ying', en: L('Is she here?', 'Is everything ready?', 'Are the [[guards|侍卫]] in position?'), zh: L('她来了吗？', '都准备好了？', '侍卫就位了吗？') },
@@ -201,8 +208,9 @@ const BEATS = [
         { s: 'ying', en: L('When she comes, [[call the guards|叫侍卫来]]. She will be in big [[trouble|麻烦]].', "Good. It's the perfect [[trap|圈套]]. Once she's caught wandering at night, the Empress will have no choice but to [[punish|惩罚]] her.", "Splendid. Being caught out after [[curfew|宵禁]] is a serious breach of palace rules. Even the Empress can't [[turn a blind eye|睁一只眼闭一只眼]] to that."), zh: L('她一来，你就叫侍卫。她可要有大麻烦了。', '好。这圈套天衣无缝。只要她夜游被抓个正着，皇后就不得不罚她。', '妙极。宵禁后擅自外出，是犯了宫规的大忌。这种事，连皇后也不能睁一只眼闭一只眼。') },
       ] },
       { ask: '她们打算做什么？', opts: ['等你一来，就叫侍卫抓你夜游', '在池边给你赔礼道歉', '约你一起赏月', '把那封信烧掉'], why: L('call the guards 是叫侍卫；trouble 是麻烦。', 'trap 是圈套；caught wandering at night 是夜游被抓。', 'make their rounds 是巡逻；curfew 是宵禁；breach 是违反。'), once: 'pond' },
-      { if: 'pond=1', then: [{ nar: '你听明白了：这是个圈套。你屏住呼吸，贴着假山悄悄退了出去。身后，子时的梆子响了——灯笼照到池边，那里空无一人。' }, { give: { exp: 30 } }, { tip: '听懂了，全身而退！' }],
-        else: [{ nar: '你没听清她们说什么，正想探头——脚下「咔嚓」，踩断了一根枯枝。' }, { s: 'ying', e: 'smug', en: L('Guards! Over here!', 'Guards! Over here, quickly!', 'Guards! Do come and see who is out for a stroll.'), zh: L('侍卫！在这儿！', '侍卫！快过来！', '侍卫！快来瞧瞧，谁在这儿散步。') }, { battle: 'guards' }, { nar: '你甩开侍卫，一路跑回了储秀宫。' }] },
+      { if: 'pond=1', then: [{ sneak: 'me', side: 0 }, { walk: 'me', to: [-14.9, -3.7], bg: true }, { nar: '你听明白了：这是个圈套。你屏住呼吸，贴着假山悄悄退了出去。身后，子时的梆子响了——灯笼照到池边，那里空无一人。' }, { give: { exp: 30 } }, { tip: '听懂了，全身而退！' }],
+        else: [{ nar: '你没听清她们说什么，正想探头——脚下「咔嚓」，踩断了一根枯枝。' }, { sneak: 'me', side: 0 }, { turn: 'ying', to: [-14.2, -4.9] }, { turn: 'cui', to: [-14.2, -4.9] }, { s: 'ying', e: 'smug', en: L('Guards! Over here!', 'Guards! Over here, quickly!', 'Guards! Do come and see who is out for a stroll.'), zh: L('侍卫！在这儿！', '侍卫！快过来！', '侍卫！快来瞧瞧，谁在这儿散步。') }, { battle: 'guards' }, { nar: '你甩开侍卫，一路跑回了储秀宫。' }] },
+      { sneak: 'me', side: 0 },
       { npc: 'ying', hide: true }, { npc: 'cui', hide: true },
       { look: null },
       { tp: [9, 4.4], face: 0 },

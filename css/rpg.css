@@ -148,6 +148,15 @@ button:disabled { cursor: default; }
 .k-lzh { display: none; color: var(--ink2); font-size: 13px; }
 .k-llist.blur .k-len { filter: blur(6px); user-select: none; }
 .k-llist.zh .k-lzh { display: block; }
+/* overheard talk: the panel sits low like the dialogue box and only the bottom is shaded, so the speakers stay in view above it;
+   title and play button share the first row to keep the panel short on phones */
+.k-listen { align-items: flex-end; padding-bottom: calc(10px + var(--safe-b)); background: linear-gradient(180deg, rgba(24, 12, 8, 0) 35%, rgba(24, 12, 8, 0.5)); }
+.k-listen .k-paper { width: min(640px, 100%); max-height: calc(60dvh - var(--safe-b)); padding: 14px 18px 12px; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; animation: rise2 0.22s ease-out; }
+.k-listen .k-paper > :not(.k-ltitle, .k-play) { grid-column: 1 / -1; }
+.k-listen .k-ltitle { margin: 0; font-size: 22px; }
+.k-listen .k-play { margin: 0; padding: 9px 24px; font-size: 17px; }
+.k-listen .k-hint { margin: 6px 0 2px; }
+.k-listen .k-llist { margin: 4px 0 6px; }
 .k-chapter { flex-direction: column; gap: 10px; background: radial-gradient(ellipse at center, rgba(30, 12, 8, 0.6), rgba(30, 12, 8, 0.85)); color: #fbe6b4; transition: opacity 0.4s; }
 .k-chapter.out { opacity: 0; }
 .k-chapter.has-art { background: #1e0c08; overflow: hidden; }

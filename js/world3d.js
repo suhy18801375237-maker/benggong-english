@@ -764,16 +764,22 @@ float chHole() {
   const NPL = 4;
   const plights = [];
   for (let i = 0; i < NPL; i++) { const l = new T.PointLight('#ffa860', 0, 7, 2); l.visible = quality === 'high'; scene.add(l); plights.push(l); }
-  let lampList = [], lampAt = 0;
+  let lampList = [], lampAt = 0, lampCarrier = null;
   function updateLamps(now) {
-    if (quality !== 'high' || nightK < 0.02 || !lampList.length || mode !== 'world') { for (const l of plights) l.intensity = 0; return; }
-    if (now > lampAt) {
-      lampAt = now + 400;
+    if (quality !== 'high' || nightK < 0.02 || mode !== 'world') { for (const l of plights) l.intensity = 0; return; }
+    // a lantern someone carries (within 10 m of the shot) takes the last light and follows its carrier every frame
+    let lc = null, ld = 100;
+    for (const e of ents.values()) if (e.K.carry === 'lantern' && e.root.visible) { const d = (e.x - cam.tx) ** 2 + (e.z - cam.tz) ** 2; if (d < ld) { ld = d; lc = e; } }
+    const nS = lc ? NPL - 1 : NPL;
+    if (now > lampAt || lc !== lampCarrier) {
+      lampAt = now + 400; lampCarrier = lc;
       const tx = cam.tx, tz = cam.tz;
-      const near = lampList.map(p => [p, (p.x - tx) ** 2 + (p.z - tz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, NPL);
-      plights.forEach((l, i) => { const p = near[i] && near[i][0]; if (p) { l.position.set(p.x, p.y, p.z); l.color.set(p.color || '#ffa860'); l.userData.on = 1; } else l.userData.on = 0; });
+      const near = lampList.map(p => [p, (p.x - tx) ** 2 + (p.z - tz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, nS);
+      plights.forEach((l, i) => { const p = i < nS && near[i] && near[i][0]; if (p) { l.position.set(p.x, p.y, p.z); l.color.set(p.color || '#ffa860'); l.userData.on = 5.5; } else l.userData.on = 0; });
     }
-    for (const l of plights) l.intensity = l.userData.on ? nightK * 5.5 : 0;
+    // (a hand light sits right by faces: with the inverse-square falloff it needs a fraction of a post lamp's power)
+    if (lc) { const l = plights[NPL - 1], s = lc.s || 1, f = lc.root.rotation.y; l.position.set(lc.x + Math.sin(f) * 0.5 * s, (lc.gy ?? 0) + 0.6 * s, lc.z + Math.cos(f) * 0.5 * s); l.color.set('#ffb070'); l.userData.on = 0.7; }
+    for (const l of plights) l.intensity = (l.userData.on || 0) * nightK;
   }
 
   // =====================================================================
@@ -946,7 +952,7 @@ normal = chFold(normal, vMapUv);
   outgoingLight += uRim * pow(1.0 - chNv, 3.0) * (1.0 - 0.5 * chGold);
   outgoingLight += diffuseColor.rgb * vPbr.w * uGlowK;
   if (vPbr.w > 0.1 && vPbr.w < 0.13) outgoingLight += diffuseColor.rgb * vec3(1.0, 0.42, 0.3) * pow(1.0 - chNv, 1.6) * 0.2 * uGlowK; // 皮肤：边缘透一点暖红，像手办的软质感
-  if (vPbr.w > 0.4) outgoingLight += vec3(0.4, 0.72, 1.0) * pow(1.0 - chNv, 2.0) * 1.25 * uGlowK; } // 鬼：边缘一圈青光
+  if (vPbr.w > 0.4 && vPbr.w < 0.6) outgoingLight += vec3(0.4, 0.72, 1.0) * pow(1.0 - chNv, 2.0) * 1.25 * uGlowK; } // 鬼：边缘一圈青光
 #ifdef CH_FACE
 if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kajiya-Kay），是一圈随光和视角移动、边缘带一排小齿的「天使环」
   vec3 chV = normalize(vViewPosition), chTn = vHT - normal * dot(vHT, normal);
@@ -1828,7 +1834,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     tang: { fl3: ['#f2a7b8', '#f08aa8', '#f2a7b8'], tasc: ['#f6f0e4', '#f6f0e4', '#f2a5b8'], tase: '#e0728e', tas: [1, 1] }, lord: { face: 'lord', beads: 'pearl', pi: '#6e1f2a', mst: '#1d1a1e', plume: 1 }, herald: { head: 'nuan', plume: 0 },
     qin: { head: 'nuan', plume: 0, btn: '#e2b448', face: 'sly', trim: '#c9a24a', belt: 1 },
     sunhat: { head: 'straw', hairCol: '#b0552e', braids: 1, apron: 1 },
-    tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 },
+    tray: { carry: 'tray' }, basket: { carry: 'basket' }, broom: { carry: 'broom', pose: 'fold', whisk: 0 }, lantern: { carry: 'lantern', pose: 'fold', whisk: 0 },
     taobun: { twin: '#f08cb0', hair: 'bang', trim: '#f6efdc', sash: '#f6efdc' },
     masked: { veil: '#25232b', plume: 0, carry: null, whisk: 0 },
     student: { robe: 'plain', sleeve: 'wide', head: 'skull', beads: 0, belt: 0, sash: '#2a3350', trim: '#eef0ea' }, // the interpreters' college student, as in his portrait: plain blue robe, white collar and cuffs, navy sash, black skullcap
@@ -2125,6 +2131,19 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       B.push({ g: cylG(1, 1, 1, 8), m: xf(0, 0.5, 0.27, b, 0, a, 0.011, 0.8, 0.011), col: '#c9b27a', pbr: PBR.wood, ol: false });
       B.push({ g: cylG(1, 1, 1, 8), m: xf(0.2, 0.18, 0.35, b, 0, a, 0.02, 0.03, 0.02), col: '#5a4a3a', pbr: PBR.cotton, ol: false });
       B.push({ g: coneG(1, 1, 10), m: xf(0.27, 0.1, 0.378, b, 0, a, 0.11, 0.24, 0.035), col: '#b39a62', pbr: PBR.straw, ol: false });
+    }
+    if (K.carry === 'lantern') { // night hand lantern: a lacquered stick from the folded hands, a round red gauze lantern hanging off its tip
+      // the gauze is self-lit (glow channel 0.85, above the ghost band, so no cyan rim); the lantern and its cord swing on the tassel spring
+      const lx = 0, lz = 0.46, ly = 0.545, sw = { tas: [0.66, 0.2] };
+      B.push({ g: cylG(1, 1, 1, 8), m: xf(0, 0.58, 0.355, 0.92, 0, 0, 0.0075, 0.265, 0.0075), col: '#5b2318', pbr: PBR.wood, ol: false });
+      B.push({ g: sphG(8, 6), m: xf(lx, 0.662, lz, 0, 0, 0, 0.011), col: C.gold, pbr: PBR.gold, ol: false });
+      B.push({ g: cylG(1, 1, 1, 6), m: xf(lx, 0.637, lz, 0, 0, 0, 0.003, 0.045, 0.003), col: '#3a1a12', pbr: PBR.cotton, ol: false, ...sw });
+      B.push({ g: cylG(1, 1, 1, 14), m: xf(lx, 0.609, lz, 0, 0, 0, 0.032, 0.014, 0.032), col: C.gold, pbr: PBR.gold, ol: false, ...sw });
+      B.push({ g: sphG(18, 14), m: xf(lx, ly, lz, 0, 0, 0, 0.068, 0.062, 0.068), col: '#f2643c', pbr: [0.6, 0, 0.2, 0.85], ol: false, ...sw });
+      for (let k = 0; k < 3; k++) B.push({ g: torG(1, 0.035, 4, 28), m: xf(lx, ly, lz, 0, (k * Math.PI) / 3, 0, 0.0695, 0.0635, 0.0695), col: '#9e2418', pbr: PBR.silk, ol: false, ...sw });
+      B.push({ g: cylG(1, 1, 1, 14), m: xf(lx, 0.481, lz, 0, 0, 0, 0.03, 0.012, 0.03), col: C.gold, pbr: PBR.gold, ol: false, ...sw });
+      B.push({ g: sphG(8, 6), m: xf(lx, 0.472, lz, 0, 0, 0, 0.008), col: C.gold, pbr: PBR.gold, ol: false, ...sw });
+      B.push({ g: cylG(0.004, 0.016, 0.07, 8), m: xf(lx, 0.432, lz), col: '#c8203a', pbr: PBR.silk, ol: false, ...sw });
     }
     // ===== 头 =====
     H.push({ g: headG(), m: xf(0, hc, 0, 0, 0, 0, R, R * 0.96, R * 0.95), col: skin, pbr: PBR.skin, uv: 'face' });
@@ -2653,6 +2672,7 @@ void main() {
       pool.position.y = 0.02; pool.scale.setScalar(0.6); pool.renderOrder = 1;
       root.add(wisp, pool);
     }
+    if (K.carry === 'lantern') { const halo = new T.Sprite(glowMat); halo.position.set(0, 0.545, 0.46); halo.scale.setScalar(0.28); body.add(halo); }
     const s = o.scale || 1;
     root.scale.setScalar(s);
     parent.add(root);
@@ -3739,6 +3759,7 @@ void main() {
     const pk = now < (e.peekUntil || 0) && !e.moving ? e.peekDir : 0;
     e.peek = (e.peek || 0) + (pk - (e.peek || 0)) * Math.min(1, dt * 4);
     e.lean = (e.lean || 0) + ((e.moving ? 0.1 : 0) - (e.lean || 0)) * Math.min(1, dt * 10);
+    e.snkK = motionOff() ? e.snk || 0 : (e.snkK || 0) + ((e.moving ? 0 : e.snk || 0) - (e.snkK || 0)) * Math.min(1, dt * 6);
     const gy = e.inBattle ? 0 : groundY(e.x, e.z);
     e.gy = e.gy == null || Math.abs(gy - e.gy) > 1.5 ? gy : e.gy + (gy - e.gy) * Math.min(1, dt * 14); // 上下台阶平滑一点
     e.root.position.set(e.x, e.gy + e.y, e.z);
@@ -3796,11 +3817,12 @@ void main() {
         b.scale.set(1, 1 + Math.sin(e.walkPh * 2) * 0.018 * wk, 1);
       } else {
         b.position.y = 0;
-        b.rotation.z = still || e.kind === 'dummy' ? 0 : Math.sin(t * 0.8) * 0.012; // slow weight shift while standing
+        const sk = e.snkK || 0, ak = Math.abs(sk); // sneaking: out to one side (+1 her right), forward, knees bent
+        b.rotation.z = (still || e.kind === 'dummy' ? 0 : Math.sin(t * 0.8) * 0.012) + sk * 0.17;
         const sweep = e.K.carry === 'broom' && !still && !bw; // sweeping: the body turns side to side and leans in a little
         b.rotation.y = sweep ? Math.sin(t * 2.6) * 0.22 : 0;
-        b.rotation.x = e.lean + bw * GB[0] + (sweep ? 0.07 : 0);
-        const dip = bw * GB[1]; // knees bend: shorter and a touch wider, feet stay on the ground
+        b.rotation.x = e.lean + bw * GB[0] + (sweep ? 0.07 : 0) + ak * 0.13;
+        const dip = bw * GB[1] + ak * 0.07; // knees bend: shorter and a touch wider, feet stay on the ground
         b.scale.set(1 + dip * 0.4, e.kind === 'dummy' ? 1 : 1 + br * 0.01 - dip, 1 + dip * 0.4);
       }
     }
@@ -4507,6 +4529,7 @@ void main() {
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
     gest(id, i = 0, ms = 2600) { const e = get(id); if (e) gesture(e, ms, i); }, // lab: play one talking gesture
+    sneak(id, side = 1) { const e = get(id); if (e) e.snk = side ? Math.sign(side) : 0; }, // hide-and-peek stance; 0 stands up again
     place(id, x, z, face) { const e = get(id); if (!e) return; if (e.done) { const r = e.done; e.done = null; r(false); } e.path = []; e.x = e.px = x; e.z = e.pz = z; e.gy = null; if (face != null) e.face = e.want = face; },
     go(id, x, z, near = 0, speed) { const e = ents.get(id); if (!e) return Promise.resolve(false); if (speed) e.speed = speed; return go(e, x, z, near); },
     stop(id) { const e = ents.get(id); if (e) { e.path = []; if (e.done) { const r = e.done; e.done = null; r(false); } } },
