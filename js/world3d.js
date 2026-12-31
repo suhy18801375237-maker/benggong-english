@@ -25,7 +25,7 @@ export async function createWorld(el, opts = {}) {
   return w;
 }
 
-const C = { gold: '#e9b43c', goldD: '#c58a1e', wood: '#6e4330', skin: '#f8dcc8', hair: '#1f1a24', red: '#b3342b' };
+const C = { gold: '#e9b43c', goldD: '#c58a1e', wood: '#6e4330', skin: '#fcd3bc', hair: '#1f1a24', red: '#b3342b' };
 // 后宫的地名牌（旧坐标，第一章剧本用）；别的图可由 scenery 返回 places
 export const PLACES = {
   home: { n: '储秀宫', x: 9, z: 6.6, y: 2.3, door: [9, 4.4] },
@@ -1430,7 +1430,7 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
     dowager: { ew: 0.165, eh: 0.215, lid: 0.32, iris: ['#160c0c', '#3e2620', '#7a5a46'], lash: '#22161a', lw: 1, flick: 1.1, brow: '#4a3e40', bw: 0.75, blush: 0.18, mouth: '#8a3a46', lip: '#a33848', lines: 1 },
     elder: { ew: 0.175, eh: 0.27, ey: 0.47, bh: 1.18, irx: 0.8, sly: 0.12, stern: 1, slant: 0.04, iris: ['#160e0c', '#3a2620', '#6a4a3a'], lash: '#2a1e1c', lw: 1.1, flick: 0, brow: '#4a4448', bw: 2.9, barch: 0.1, bfill: 1, hatch: 0, blush: 0.22, mouth: '#8a4448', frown: 1, lines: 1 },
     man: { ew: 0.186, eh: 0.312, ey: 0.45, bh: 1.12, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#1a0f0c', '#4a2e22', '#8a6044'], lash: '#1c1414', lw: 1.05, flick: 0.12, brow: '#221714', bw: 3.2, barch: 0.14, bfill: 1, hatch: 0, blush: 0.26, mouth: '#8a4a42' },
-    emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 3.35, barch: 0.14, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' },
+    emperor: { ew: 0.19, eh: 0.318, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, iris: ['#170c08', '#5a3418', '#b67e3e'], lash: '#1a100e', lw: 1.12, flick: 0.25, brow: '#1a1210', bw: 4.1, barch: 0.07, bfill: 1, hatch: 0, blush: 0.24, mouth: '#8a4440' }, // thick level brows as in his portrait
     lord: { ew: 0.18, eh: 0.285, ey: 0.45, bh: 1.1, irx: 0.78, lid: 0.32, iris: ['#160c0c', '#3a2418', '#6e4a32'], lash: '#1e1414', lw: 1.05, flick: 0, brow: '#1e1614', bw: 3.35, barch: 0.1, bfill: 1, hatch: 0, stern: 1, blush: 0.14, mouth: '#7e4440' },
     sly: { ew: 0.19, eh: 0.3, ey: 0.45, bh: 1.1, irx: 0.8, br: 24, by: 0.315, bx: 0.29, sly: 0.1, stern: 1, slant: 0.3, iris: ['#160c0a', '#3e2418', '#7a5236'], lash: '#141010', lw: 1.25, flick: 0, brow: '#141012', bw: 4.1, barch: 0, bfill: 1, hatch: 0, blush: 0.2, mouth: '#8a4a42' },
     doctor: { ew: 0.17, eh: 0.255, ey: 0.45, bh: 1.18, lid: 0.4, iris: ['#1a1010', '#4a3022', '#7a5a40'], lash: '#2a1e1a', lw: 0.95, flick: 0, brow: '#7e7e88', bw: 3.7, barch: 0.16, bfill: 1, hatch: 0, blush: 0.18, mouth: '#8a4a42', lines: 1 },
@@ -2150,20 +2150,21 @@ if (chHair > 0.5) { // 头发高光：沿发丝方向的各向异性高光（Kaj
       for (const sd of [-1, 1]) for (let k = 0; k < 2; k++) strand(H, sd * (0.205 + k * 0.022), TOP - 0.1, 0.06 - k * 0.07, 7, 0.025, 0.0105, ['#f6f0e4', '#f6f0e4', muted ? '#5fae8f' : '#c8203a'], muted ? '#2a4a6a' : '#c0262d', 0.2);
     } else if (head === 'jifu') { // emperor's summer court hat, as in his portrait: dark rim band, flared crown of red fringe, gold front plaque with three pearls, tiered gold finial
       const hm = xf(0, TOP - 0.125, -0.01, -0.1);
-      HP(latheG([[0.232, 0], [0.258, 0.002], [0.268, 0.022], [0.262, 0.044], [0.24, 0.048]], 32, 8), hm, '#1b1a20', PBR.satin, { olc: '#050508' });
-      const crown = cached('fringeCrown', () => {
-        const g = latheG([[0.262, 0.03], [0.277, 0.05], [0.268, 0.095], [0.234, 0.15], [0.17, 0.2], [0.09, 0.232], [0.001, 0.242]], 48, 14).clone();
+      HP(latheG([[0.232, 0], [0.272, 0.0], [0.29, 0.028], [0.293, 0.052], [0.272, 0.06], [0.24, 0.06]], 40, 8), hm, '#1b1a20', PBR.satin, { olc: '#050508' }); // flared dark brim band
+      HP(torG(0.272, 0.0065, 6, 48), hm.clone().multiply(xf(0, 0.003, 0, Math.PI / 2, 0, 0)), C.gold, PBR.gold, { ol: false }); // gold edge
+      const crown = cached('fringeCrown2', () => { // a flared drum of red fringe with a softly domed top, like the portrait's lampshade crown
+        const g = latheG([[0.262, 0.045], [0.28, 0.075], [0.29, 0.11], [0.289, 0.15], [0.274, 0.188], [0.242, 0.222], [0.188, 0.25], [0.11, 0.27], [0.001, 0.278]], 64, 16).clone();
         const p = g.attributes.position;
-        for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = 1 + 0.016 * Math.sin(Math.atan2(x, z) * 64); p.setX(i, x * k); p.setZ(i, z * k); }
+        for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.022 * Math.min(1, y / 0.06) * Math.sin(Math.atan2(x, z) * 72); p.setX(i, x * k); p.setZ(i, z * k); }
         g.computeVertexNormals();
         return g;
       });
-      const red = lin('#d0302f'), redD = lin('#861418');
-      HP(crown, hm, (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 64); return [0, 1, 2].map(i => red[i] + (redD[i] - red[i]) * k * 0.55); }, [0.7, 0, 0.9, 0], { olc: '#3a0a0c' });
-      const pm = hm.clone().multiply(xf(0, 0.1, 0.262, -0.42));
+      const red = lin('#d6322f'), redD = lin('#7a1216');
+      HP(crown, hm, (x, y, z) => { const k = 0.5 + 0.5 * Math.sin(Math.atan2(x, z) * 72); return [0, 1, 2].map(i => red[i] + (redD[i] - red[i]) * k * 0.7); }, [0.7, 0, 0.9, 0], { olc: '#3a0a0c' });
+      const pm = hm.clone().multiply(xf(0, 0.115, 0.296, -0.12));
       HP(capG(0.5, 0.9), pm.clone().multiply(xf(0, 0, 0, 0, 0, 0, 0.056, 0.05, 0.02)), C.gold, PBR.gold, { olc: '#6a4a10' });
       for (const dy of [-0.024, 0, 0.024]) HP(sphG(8, 6), pm.clone().multiply(xf(0, dy, 0.011, 0, 0, 0, 0.0085)), '#f6efe2', PBR.pearl, { ol: false });
-      const tm = hm.clone().multiply(xf(0, 0.24, 0));
+      const tm = hm.clone().multiply(xf(0, 0.272, 0));
       HP(cylG(0.03, 0.038, 0.026, 14), tm.clone().multiply(xf(0, 0.012, 0)), C.gold, PBR.gold, { ol: false });
       HP(sphG(10, 8), tm.clone().multiply(xf(0, 0.042, 0, 0, 0, 0, 0.024)), C.gold, PBR.gold, { ol: false });
       HP(cylG(0.032, 0.032, 0.008, 14), tm.clone().multiply(xf(0, 0.066, 0)), C.gold, PBR.gold, { ol: false });
