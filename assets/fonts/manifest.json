@@ -4,111 +4,116 @@
    {
     "file": "brush/brush-00.woff2",
     "chars": 346,
-    "bytes": 91844
+    "bytes": 91924
    },
    {
     "file": "brush/brush-01.woff2",
     "chars": 260,
-    "bytes": 108512
+    "bytes": 109628
    },
    {
     "file": "brush/brush-02.woff2",
     "chars": 260,
-    "bytes": 115432
+    "bytes": 115120
    },
    {
     "file": "brush/brush-03.woff2",
     "chars": 260,
-    "bytes": 115592
+    "bytes": 116732
    },
    {
     "file": "brush/brush-04.woff2",
     "chars": 260,
-    "bytes": 119896
+    "bytes": 120512
    },
    {
     "file": "brush/brush-05.woff2",
     "chars": 260,
-    "bytes": 127140
+    "bytes": 125768
    },
    {
     "file": "brush/brush-06.woff2",
     "chars": 260,
-    "bytes": 124716
+    "bytes": 126648
    },
    {
     "file": "brush/brush-07.woff2",
     "chars": 260,
-    "bytes": 125416
+    "bytes": 124036
    },
    {
     "file": "brush/brush-08.woff2",
-    "chars": 259,
-    "bytes": 130544
+    "chars": 260,
+    "bytes": 128916
+   },
+   {
+    "file": "brush/brush-09.woff2",
+    "chars": 1,
+    "bytes": 748
    }
   ],
-  "bytes": 1059092,
-  "chars": 2299
+  "bytes": 1060032,
+  "chars": 2301
  },
  "Noto Serif SC": {
   "files": [
    {
     "file": "serif/serif-00.woff2",
     "chars": 492,
-    "bytes": 109012
+    "bytes": 109544
    },
    {
     "file": "serif/serif-01.woff2",
     "chars": 300,
-    "bytes": 101416
+    "bytes": 100104
    },
    {
     "file": "serif/serif-02.woff2",
     "chars": 300,
-    "bytes": 107368
+    "bytes": 109844
    },
    {
     "file": "serif/serif-03.woff2",
     "chars": 300,
-    "bytes": 112360
+    "bytes": 113196
    },
    {
     "file": "serif/serif-04.woff2",
     "chars": 300,
-    "bytes": 120228
+    "bytes": 118308
    },
    {
     "file": "serif/serif-05.woff2",
     "chars": 300,
-    "bytes": 117052
+    "bytes": 119928
    },
    {
     "file": "serif/serif-06.woff2",
     "chars": 300,
-    "bytes": 118276
+    "bytes": 118772
    },
    {
     "file": "serif/serif-07.woff2",
-    "chars": 248,
-    "bytes": 105896
+    "chars": 250,
+    "bytes": 102728
    }
   ],
-  "bytes": 891608,
-  "chars": 2308
+  "bytes": 892424,
+  "chars": 2310
  },
  "EB Garamond": {
   "files": [
    {
     "file": "en/ebgaramond-latin.woff2",
     "style": "normal",
-    "bytes": 39564
+    "bytes": 39708
    },
    {
     "file": "en/ebgaramond-italic-latin.woff2",
     "style": "italic",
-    "bytes": 40968
+    "bytes": 40948
    }
   ],
-  "bytes": 80532
+  "bytes": 80656
  }
 }

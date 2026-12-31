@@ -222,6 +222,19 @@ function prepSprite(buf, s) {
     out.byStr = STR.map(f => out.notes.reduce((b, n) => (Math.abs(Math.log(f / n[2])) < Math.abs(Math.log(f / b[2])) ? n : b)));
   }
   if (s.hits) out.hits = Object.fromEntries(Object.entries(s.hits).map(([k, [off, len]]) => [k, [at(off, len), len]]));
+  if (s.loops) {
+    // recorder notes: find each attack by the builder's own rule and move the clip and its loop by the difference
+    // (the loop end repeats 20 ms of audio around the loop start, so a few milliseconds off still wrap cleanly)
+    const det = t0 => {
+      const a = Math.max(0, Math.floor((t0 - 0.04) * sr)), e = Math.min(d.length, Math.floor((t0 + 0.3) * sr));
+      let pk = 0, k = a;
+      for (let j = a; j < e; j++) pk = Math.max(pk, Math.abs(d[j]));
+      while (k < e && Math.abs(d[k]) < pk * 0.25) k++;
+      return k / sr;
+    };
+    out.loops = s.loops.map(([off, len, hz, ls, le, at0]) => { const sh = Math.max(-0.03, Math.min(0.03, det(off) - at0)); return [off + sh, len, hz, ls, le]; });
+    out.byStr = STR.map(f => out.loops.reduce((b, n) => (Math.abs(Math.log(f / n[2])) < Math.abs(Math.log(f / b[2])) ? n : b)));
+  }
   return out;
 }
 function loadSamples(c) {
@@ -556,8 +569,43 @@ function gliss(c, out, a, b, t, dur, v) {
     zheng(c, out, a + dir * k, t + dur * Math.pow(x, 1.15), v * (0.4 + 0.6 * x) * (0.9 + Math.random() * 0.2));
   }
 }
+// Xiao line on a recorded bass recorder (VCSL): the nearest recorded note (at most a semitone away), looped for
+// long notes, darkened, with the player's scoop up into the note, a vibrato that arrives late and a puff of breath
+const X_GAIN = 4.4; // matches the synthesised line it replaces (offline render of the sad mood, within 0.5 dB)
+function xiaoS(c, out, X, i, t, dur, v) {
+  const f = STR[i], n = X.byStr[i], u = f / n[2], rel = Math.min(0.35, dur * 0.4), end = t + dur + rel * 1.6;
+  const s = c.createBufferSource(), r = s.playbackRate, g = c.createGain(), lp = c.createBiquadFilter();
+  s.buffer = X.buf;
+  s.loop = true;
+  s.loopStart = n[0] + n[3];
+  s.loopEnd = n[0] + n[4];
+  r.setValueAtTime(u * 0.981, t);
+  r.setTargetAtTime(u, t, 0.045);
+  lp.type = 'lowpass';
+  lp.frequency.value = Math.min(3400, f * 4.2);
+  lp.Q.value = 0.3;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(v * X_GAIN, t + 0.05);
+  g.gain.setValueAtTime(v * X_GAIN, t + dur);
+  g.gain.setTargetAtTime(0.0001, t + dur, rel / 3.5);
+  s.connect(lp).connect(g).connect(out);
+  if (dur > 0.5) {
+    const l = c.createOscillator(), lg = c.createGain();
+    l.frequency.value = 4.8 + Math.random() * 0.6;
+    lg.gain.setValueAtTime(0, t);
+    lg.gain.setValueAtTime(0, t + Math.min(0.45, dur * 0.4));
+    lg.gain.linearRampToValueAtTime(u * 0.007, t + Math.min(1, dur * 0.8));
+    l.connect(lg).connect(r);
+    l.start(t);
+    l.stop(end);
+  }
+  s.start(t, n[0]);
+  s.stop(end);
+  env2(c, lp, t, 0.01, 0, 0.1, v * 0.1, 'bandpass', f * 3, 2);
+}
 // 洞箫：正弦和两条弱泛音，气声、下方滑入、迟到的颤音
 function xiao(c, out, i, t, dur, v) {
+  if (SMP && SMP.xiao) { xiaoS(c, out, SMP.xiao, i, t, dur, v); return; }
   const f = STR[i], g = c.createGain(), lp = c.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = Math.min(4200, f * 5);
