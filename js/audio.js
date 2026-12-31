@@ -412,6 +412,22 @@ export function ambient(name, v = 1, pan = 0, n = 1) {
       for (let i = 0, m = 2 + Math.floor(r() * 4), t0 = t; i < m; i++, t0 += 0.07 + r() * 0.06) { const f = 3400 + r() * 1300; tone(t0, f, f * (0.62 + r() * 0.15), 0.06, 0.03); }
       break;
     }
+    case 'step': { // the player's footsteps, kept very quiet: n = +1 platform shoes, +2 snow, +4 left foot
+      const pot = n & 1, snow = n & 2, side = n & 4 ? 1 : 0.94;
+      if (snow) {
+        for (let i = 0, m = 5 + Math.floor(r() * 4); i < m; i++) env2(c, out, t + i * 0.012 + r() * 0.01, 0.002, 0, 0.02 + r() * 0.02, 0.006 + r() * 0.008, 'bandpass', 2200 + r() * 2200, 1.4);
+        env2(c, out, t, 0.004, 0, 0.07, 0.012, 'lowpass', 220, 0.7);
+      } else if (pot) {
+        const f = (1150 + r() * 120) * side;
+        tone(t, f, f * 0.86, 0.045, 0.016, 'sine');
+        tone(t, f * 2.7, f * 2.3, 0.02, 0.004, 'sine');
+        env2(c, out, t, 0.001, 0, 0.018, 0.007, 'bandpass', 2600, 1.6);
+      } else {
+        env2(c, out, t, 0.004, 0, 0.05, 0.007, 'bandpass', 1500 * side, 0.8);
+        env2(c, out, t, 0.003, 0, 0.04, 0.012, 'lowpass', 160, 0.7);
+      }
+      break;
+    }
     case 'meow': case 'mrrp': { // palace cat: a sawtooth voice through two moving formants, mouth opening /m/ -> /a/ -> /u/
       const trill = name === 'mrrp', dur = trill ? 0.26 + r() * 0.08 : 0.5 + r() * 0.28, f0 = (trill ? 380 : 470) * (0.88 + r() * 0.26);
       const o = c.createOscillator(), g = c.createGain(), b1 = c.createBiquadFilter(), b2 = c.createBiquadFilter(), lp = c.createBiquadFilter(), g2 = c.createGain();

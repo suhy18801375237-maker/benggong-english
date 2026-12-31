@@ -3650,7 +3650,12 @@ void main() {
     }
     if (e.id === 'me' && e.moving && !still) { // 自己走路时脚下扬一点点尘
       const stp = Math.floor(e.walkPh / Math.PI);
-      if (stp !== e.stepN) { e.stepN = stp; spark(e.x - Math.sin(e.face) * 0.12, e.gy + 0.03, e.z - Math.cos(e.face) * 0.12, { n: 2, col: '#e9dcc2', spread: 0.18, rise: 0.04, dur: 420 }); }
+      if (stp !== e.stepN) {
+        e.stepN = stp;
+        spark(e.x - Math.sin(e.face) * 0.12, e.gy + 0.03, e.z - Math.cos(e.face) * 0.12, { n: 2, col: '#e9dcc2', spread: 0.18, rise: 0.04, dur: 420 });
+        // footstep: platform shoes knock on stone, cloth soles scuff, snow crunches (n: +1 platform shoe, +2 snow, +4 left foot)
+        if (opts.onSound && mode === 'world') opts.onSound('step', 1, 0, (e.K.shoe === 'pot' ? 1 : 0) + (season === 'winter' || mapId === 'lenggong' ? 2 : 0) + (stp & 1 ? 4 : 0));
+      }
     }
     // 头：呼吸、说话点头、表情（歪头、低头、摇头）
     let hx = br * 0.014 + bw * GB[2], hy = e.anim || e.ko || e.kind === 'ghost' ? 0 : -b.rotation.y * 0.75, hz = 0;
