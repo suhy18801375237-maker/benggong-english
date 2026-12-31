@@ -990,3 +990,4 @@ body:has(.k-intro) .w-labels { opacity: 0; }
 .k-skip.on { background: linear-gradient(180deg, #f8e19a, #dba843); color: #5a2a10; border-color: #b8842e; }
 .k-skip.on svg { animation: kAutoPulse 0.7s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .k-skip.on svg { animation: none; } }
+.k-gal p.k-clue-lock { color: #6e5a44; font-style: normal; line-height: 1.55; }

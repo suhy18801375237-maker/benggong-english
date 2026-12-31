@@ -1628,6 +1628,16 @@ function shareStep(kind) {
   return new Promise(res => shareView(kind, res));
 }
 const ENDING_HINT = { crown: '接下凤印', crown_alone: '接下凤印，身边却没有人了', sisters: '和姐妹们站在一起', college: '去办一座译馆', voyage: '随使团远渡重洋', quiet: '不争，也不输', cold: '慈宁问对，无人作证' };
+// Clues on the locked cards: enough to know which road to walk next time, without giving the story away
+const ENDING_LOCK = {
+  crown: '线索：御前大考要过，中宫和慈宁宫两处，都得有人肯为你点头。',
+  crown_alone: '线索：凤印若是靠狠心夺来，或把棠贵人越推越远……',
+  sisters: '线索：棠贵人待你极好、慈宁宫里不负你，瑛贵人也成了自己人。',
+  college: '线索：终章皇后问你志向时，想想那些还没读过书的女子。',
+  voyage: '线索：若艾希沃思夫人视你为至交，海那边便有一条路。',
+  quiet: '线索：不争，也是一种答案。',
+  cold: '线索：慈宁问对那一夜，若没有一个人肯替你作证……',
+};
 function galleryView() {
   const g = gallery();
   modal({ title: `结局图鉴 ${g.length}/${ENDINGS.length}`, cls: 'wide', body: h('div', { class: 'k-gal' }, ENDINGS.map(({ id }) => {
@@ -1637,7 +1647,7 @@ function galleryView() {
     const pic = h('span', { class: `k-galpic${art ? '' : ' ph'}` },
       art ? h('img', { src: art.src, alt: '', loading: 'lazy', decoding: 'async' }) : h('em', {}, got ? title.slice(0, 1) : '？'),
       got ? null : h('i', { class: 'k-wlock', html: LOCK_SVG }));
-    return h('div', { class: got ? '' : 'lock' }, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', {}, got ? ENDING_HINT[id] : '多走几条路，会遇见的。'));
+    return h('div', { class: got ? '' : 'lock' }, pic, h('b', {}, got ? title : '？？？'), h('small', {}, got ? ((def && def.en) || '') : '尚未达成'), h('p', got ? {} : { class: 'k-clue-lock' }, got ? ENDING_HINT[id] : ENDING_LOCK[id] || '多走几条路，会遇见的。'));
   })), actions: [{ label: '收起', kind: 'primary' }] });
 }
 // 终局大考（通关后可选，CSE 9）
