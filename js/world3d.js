@@ -3844,19 +3844,25 @@ void main() {
   // 名牌、说话气泡、表情泡跟着人走。先算每个人头顶在屏幕上的位置（tagPre），再按「自己 → 正说话的 → 头上有任务标记的 → 离镜头近的」
   // 依次摆（placeTag）：名牌压在匾额上就往上让；和前面已经摆好的名牌叠在一起就淡下去（人挤在一起时只留看得清的）
   const tagQ = [], tagRects = [];
-  // 名牌被 HUD（身份卡、任务框这类压在画面上的面板）挡住时，把那块面板调淡，人和名字露出来；选择器由界面层给
+  // HUD panels (the heroine's card, the quest box; selector from the UI layer): name tags and place names under a panel
+  // fade out so they never print through its text, and when someone actually stands behind a panel it turns see-through
+  // (.w-shy, a thinner backing in the style sheet) so the figure shows while the panel's text keeps reading
   let shySel = '', shyN = 0;
-  function hudShy() {
-    const els = document.querySelectorAll(shySel);
+  const hudRects = [];
+  function hudScan() {
+    hudRects.length = 0;
+    const els = shySel ? document.querySelectorAll(shySel) : [];
     if (!els.length) return;
     const lr = labels.getBoundingClientRect();
     for (const el of els) {
       let hit = false;
-      if (mode === 'world' && tagRects.length) {
-        const r = el.getBoundingClientRect();
-        if (r.width) {
-          const x0 = r.left - lr.left, y0 = r.top - lr.top, x1 = x0 + r.width, y1 = y0 + r.height;
-          for (let i = 0; !hit && i < tagRects.length; i += 4) hit = tagRects[i + 2] > x0 && tagRects[i] < x1 && tagRects[i + 3] > y0 && tagRects[i + 1] < y1;
+      const r = el.getBoundingClientRect();
+      if (mode === 'world' && r.width) {
+        const x0 = r.left - lr.left, y0 = r.top - lr.top, x1 = x0 + r.width, y1 = y0 + r.height;
+        hudRects.push(x0, y0, x1, y1);
+        for (const e of ents.values()) {
+          if (e.hidden || !e.svis || !e.root.visible || e.kind === 'dummy') continue;
+          if (e.sx > x0 - 6 && e.sx < x1 + 6 && e.sy + 50 > y0 && e.sy < y1) { hit = true; break; } // head and shoulders, just under the tag point
         }
       }
       if (el._shy !== hit) { el.classList.toggle('w-shy', hit); el._shy = hit; }
@@ -3912,17 +3918,19 @@ void main() {
     e.lift = e.lift == null ? lift : e.lift + (lift - e.lift) * k;
     e.liftT = now;
     const ty = e.sy - e.lift;
-    let over = false;
+    let over = false, underHud = false;
     if (vis) {
       e.tag.style.transform = `translate(${sx.toFixed(1)}px, ${ty.toFixed(1)}px) translate(-50%, -100%)`;
       if (declutter) {
         const x0 = sx - hw + 3, x1 = sx + hw - 3, y0 = ty - th + 3, y1 = ty - 3;
+        for (let i = 0; i < hudRects.length && !underHud; i += 4) underHud = x1 > hudRects[i] && x0 < hudRects[i + 2] && y1 > hudRects[i + 1] && y0 < hudRects[i + 3];
+        over = underHud;
         for (let i = 0; i < tagRects.length && !over; i += 4) over = x1 > tagRects[i] && x0 < tagRects[i + 2] && y1 > tagRects[i + 1] && y0 < tagRects[i + 3];
         if (!over) tagRects.push(x0, y0, x1, y1);
       }
     }
     // 战斗里不淡（.ko 的半透明归样式表管）
-    const ta = over ? 0.1 : 1;
+    const ta = underHud ? 0 : over ? 0.1 : 1;
     e.tagA = e.tagA == null ? ta : e.tagA + (ta - e.tagA) * k;
     const op = e.tagA > 0.99 ? '' : e.tagA.toFixed(2);
     if (e.tagOp !== op) { e.tag.style.opacity = op; e.tagOp = op; }
@@ -4271,9 +4279,9 @@ void main() {
     tagQ.length = 0; tagRects.length = 0;
     for (const e of ents.values()) tagPre(e, mode === 'world');
     for (const e of bents.values()) tagPre(e, mode === 'battle');
+    if (shySel && (++shyN & 7) === 1) hudScan();
     tagQ.sort((a, b) => a.sp - b.sp || a.sd - b.sd);
     for (const e of tagQ) placeTag(e, now, mode === 'world');
-    if (shySel && (++shyN & 7) === 0) hudShy();
     // 地名：建筑本身（地面那一点）在画面里才标，镜头从屋顶上方往前看时那屋的地名不会飘到别处；
     // 压着主角或谁的名牌时先淡掉（主角站在屋子正前方、屋子挡在镜头和人之间的时候）
     const placesOn = mode === 'world' && !(lookAt && lookAt.close), me = ents.get('me');
@@ -4289,6 +4297,7 @@ void main() {
         const hw = p.hw || (p.hw = p.d.textContent.length * 9 + 6), x0 = scr.x - hw, x1 = scr.x + hw, y0 = scr.y - 20, y1 = scr.y;
         cover = x1 > mx0 && x0 < mx1 && y1 > my0 && y0 < my1;
         for (let i = 0; !cover && i < tagRects.length; i += 4) cover = x1 > tagRects[i] && x0 < tagRects[i + 2] && y1 > tagRects[i + 1] && y0 < tagRects[i + 3];
+        for (let i = 0; !cover && i < hudRects.length; i += 4) cover = x1 > hudRects[i] && x0 < hudRects[i + 2] && y1 > hudRects[i + 1] && y0 < hudRects[i + 3];
         p.d.style.transform = `translate(${scr.x.toFixed(1)}px, ${scr.y.toFixed(1)}px) translate(-50%, -100%)`;
       }
       p.d.style.display = vis ? '' : 'none';
@@ -4384,7 +4393,7 @@ void main() {
   const api = {
     get places() { return curPlaces; },
     // 哪些 HUD 面板在挡住名牌时要调淡（CSS 选择器）；传空串关掉
-    shyHud(sel) { shySel = sel || ''; if (!shySel) for (const el of document.querySelectorAll('.w-shy')) { el.classList.remove('w-shy'); el._shy = false; } },
+    shyHud(sel) { shySel = sel || ''; hudRects.length = 0; if (!shySel) for (const el of document.querySelectorAll('.w-shy')) { el.classList.remove('w-shy'); el._shy = false; } },
     // o：kind、col、name、x、z、face、mark、cls、speed、wander、rank（lady 的位分 0–9，换头饰与袍面）、old（老者白须）、mods（个别人物的小改动）、scale
     spawn(id, o) {
       const old = ents.get(id);

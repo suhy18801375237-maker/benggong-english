@@ -181,10 +181,6 @@ button:disabled { cursor: default; }
 /* ---------- 头像栏、任务栏、菜单 ---------- */
 .k-hud { position: absolute; inset: 0; pointer-events: none !important; }
 .k-hud > * { pointer-events: auto; }
-/* 有人的名牌在面板后面时，面板调淡（world3d 打 .w-shy）；鼠标移上去恢复 */
-.k-hud > .k-me, .k-hud > .k-quest { transition: opacity 0.2s; }
-.k-hud > .w-shy { opacity: 0.32; }
-.k-hud > .w-shy:hover, .k-hud > .w-shy:focus-within { opacity: 1; }
 .k-me { position: absolute; left: 10px; top: calc(10px + var(--safe-t)); display: flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 40px; background: rgba(251, 245, 232, 0.92); border: 1.5px solid #c99a4a; box-shadow: 0 4px 14px rgba(40, 15, 8, 0.25); }
 .k-mepor { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; background: #f3d9c6; border: 2px solid var(--gold); }
 .k-mepor svg { width: 100%; height: 100%; }
@@ -374,6 +370,15 @@ button:disabled { cursor: default; }
 /* 刘海屏横放时，角落的按钮和卡片让开安全区 */
 .k-me { left: calc(10px + var(--safe-l)); }
 .k-quest { right: calc(10px + var(--safe-r)); }
+/* someone stands behind a HUD panel (world3d sets .w-shy): the backing turns see-through so the figure shows and the text
+   keeps reading (a shadow holds it); name tags and place names under a panel are faded out by world3d. Hover restores it. */
+@property --hud-a { syntax: '<number>'; inherits: false; initial-value: 1; }
+.k-hud > .k-quest { background: var(--orn-lt), linear-gradient(180deg, rgba(62, 29, 19, calc(0.92 * var(--hud-a))), rgba(34, 16, 11, calc(0.9 * var(--hud-a)))); }
+.k-hud > .k-me { background: rgba(251, 245, 232, calc(0.92 * var(--hud-a))); }
+.k-hud > .k-me, .k-hud > .k-quest { --hud-a: 1; transition: --hud-a 0.25s, box-shadow 0.25s; }
+.k-hud > .w-shy:not(:hover):not(:focus-within) { --hud-a: 0.38; box-shadow: none; }
+.k-hud > .k-quest.w-shy:not(:hover):not(:focus-within) { text-shadow: 0 1px 2px rgba(20, 8, 4, 0.95), 0 0 8px rgba(20, 8, 4, 0.75); }
+.k-hud > .k-me.w-shy:not(:hover):not(:focus-within) .k-meinfo { text-shadow: 0 0 3px rgba(255, 250, 240, 0.95), 0 0 8px rgba(255, 250, 240, 0.85); }
 .k-menu { right: calc(10px + var(--safe-r)); }
 /* 逐字显现：点一下先显完整句子，再点才翻页 */
 .tw { opacity: 0; animation: twIn 0.18s ease-out forwards; }
