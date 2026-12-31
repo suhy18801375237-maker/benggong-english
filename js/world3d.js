@@ -2905,8 +2905,8 @@ void main() {
   // stages of [eyes, mouth, ms]; the last stage holds. Eye frames: 0 open, 2 smiling arcs, 3 squeezed with knit brows,
   // 4 wide with raised brows; mouths: 0 smile, 1 small o, 2 laugh, 3 turned down. Head: droop (looks down), tilt (to one side).
   const MOOD = {
-    happy: { st: [[2, 2, 900], [0, 0]], tilt: 0.12 }, smug: { st: [[2, 0, 700], [0, 0]], tilt: 0.16, up: 0.06 },
-    surprised: { st: [[4, 1]], up: 0.08 }, angry: { st: [[3, 3, 1300], [0, 3]] },
+    happy: { st: [[2, 2, 900], [0, 0]], tilt: 0.12, beat: 'bounce' }, smug: { st: [[2, 0, 700], [0, 0]], tilt: 0.16, up: 0.06, beat: 'lift' },
+    surprised: { st: [[4, 1]], up: 0.08, beat: 'start' }, angry: { st: [[3, 3, 1300], [0, 3]], beat: 'stamp' },
     sad: { st: [[0, 3]], droop: 0.6 }, worried: { st: [[0, 3]], droop: 0.3, tilt: -0.1 }, stern: { st: [[0, 3]] },
     warm: { st: [[2, 0, 1300], [0, 0]] }, // a listener's answering smile
   };
@@ -4387,6 +4387,24 @@ void main() {
     e.gestA = a;
     armTo(e, a, 380).then(() => new Promise(r => setTimeout(r, hold))).then(() => { if (e.armOver && e.armOver.a === a) armBack(e, 520); });
   }
+  // A line's feeling moves the speaker's whole body once, when the feeling changes (not on every line): a start back for
+  // surprise, a stamp for anger, a little bounce for joy, rising onto the toes for smugness; sorrow, worry and sternness keep
+  // to the face and head. Arm gestures run beside it; walking, battle moves and reduced motion skip it.
+  function moodBeat(e, kind) {
+    if (motionOff() || mode !== 'world' || e.ko || e.anim || e.moving || e.kind === 'ghost' || e.kind === 'dummy') return;
+    const now = performance.now();
+    if (now - (e.beatAt || 0) < 2500) return;
+    e.beatAt = now;
+    const b = e.body, lean = e.lean || 0;
+    const rest = () => { b.position.y = 0; b.rotation.x = lean; b.scale.set(1, 1, 1); };
+    if (kind === 'start') animE(e, 440, k => { const p = Math.sin(Math.PI * k); b.position.y = 0.07 * p; b.rotation.x = lean - 0.11 * p; b.scale.set(1 - 0.03 * p, 1 + 0.05 * p, 1 - 0.03 * p); }, ease.out).then(rest);
+    else if (kind === 'stamp') animE(e, 420, k => {
+      const up = Math.sin(Math.PI * Math.min(1, k / 0.55)), q = k < 0.55 ? 0 : Math.sin(Math.PI * (k - 0.55) / 0.45);
+      b.position.y = 0.035 * up; b.rotation.x = lean + 0.09 * up; b.scale.set(1 + 0.07 * q, 1 - 0.08 * q + 0.03 * up, 1 + 0.07 * q);
+    }).then(rest);
+    else if (kind === 'bounce') animE(e, 560, k => { const p = Math.abs(Math.sin(2 * Math.PI * k)) * (1 - 0.45 * k); b.position.y = 0.05 * p; b.scale.set(1 - 0.02 * p, 1 + 0.035 * p, 1 - 0.02 * p); }).then(rest);
+    else if (kind === 'lift') animE(e, 620, k => { const p = Math.sin(Math.PI * k); b.position.y = 0.025 * p; b.rotation.x = lean - 0.05 * p; b.scale.set(1 - 0.012 * p, 1 + 0.03 * p, 1 - 0.012 * p); }, ease.inOut).then(rest);
+  }
   // 晋位：身边一圈金光
   function promoteFx(e) {
     const y = e.gy ?? groundY(e.x, e.z);
@@ -4447,7 +4465,12 @@ void main() {
     },
     // the feeling of the line being spoken (calm, happy, smug, surprised, angry, sad, worried, stern) on this person's
     // face and head until it is cleared with null or replaced by the next line
-    mood(id, m) { const e = get(id); if (!e) return; const M = MOOD[m]; e.mood = M ? { M, t0: performance.now(), side: Math.random() < 0.5 ? -1 : 1 } : null; },
+    mood(id, m) {
+      const e = get(id); if (!e) return;
+      const M = MOOD[m], was = e.mood && e.mood.name;
+      e.mood = M ? { M, name: m, t0: performance.now(), side: Math.random() < 0.5 ? -1 : 1 } : null;
+      if (M && M.beat && m !== was) moodBeat(e, M.beat);
+    },
     listen(id, at, react) { const e = get(id); if (!e) return; const now = performance.now(), M = MOOD[react]; e.listen = at ? { at, t0: now, side: Math.random() < 0.5 ? -1 : 1, nodAt: now + 450 + Math.random() * 600, nodT0: -1e9, nodN: 1, mood: M ? { M, t0: now } : null } : null; }, // at: the speaker's id; falsy clears
     // mouth moves and the head bobs for ms, with no bubble (the dialogue box carries the words)
     talk(id, ms = 1600) { const e = get(id); if (!e || e.ko) return; const now = performance.now(); e.talkT0 = now; e.talkUntil = now + ms; gesture(e, ms); },
