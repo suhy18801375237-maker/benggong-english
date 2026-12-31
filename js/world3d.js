@@ -6,6 +6,7 @@ import { MAPS, spotXZ } from './maps.js';
 import { createKoi } from './koi.js';
 import { createBirds } from './birds.js';
 import { createButterflies } from './butterflies.js';
+import { createWaterLife } from './waterlife.js';
 import { createMirror } from './puddles.js';
 
 // three.js r187 随游戏打包在 vendor/three（国内打不开 jsDelivr）；index.html 的 importmap 把 'three' 指过去
@@ -514,6 +515,7 @@ float chHole() {
   // 鸟叫、扑翅的声音：离主角越远越轻（15 米外听不见），按在屏幕上的左右分声道；交给 app.js 的音效
   const _bv = new T.Vector3();
   const butterflies = createButterflies(T, scene); // 花丛边的蝴蝶（花的位置由 scenery 的 B.bloom 记下）
+  const wlife = createWaterLife(T, scene); // mandarin ducks on open water, dragonflies over lotus and reeds (spots from B.perch)
   const mirror = createMirror(T, renderer, scene); // puddles that mirror the world (high quality only)
   const birds = createBirds(T, scene, { onSound: (kind, x, z, n) => {
     if (!opts.onSound || mode !== 'world') return;
@@ -3593,6 +3595,7 @@ void main() {
       birds.setMap(id, b, (x, z) => !rm[cjOf(z) * NX + ciOf(x)] || mbB(x, z), groundY, quality === 'low');
     } catch (err) { console.warn('[birds]', err); birds.clear(); }
     try { butterflies.setMap(id, mb.blooms, groundY, quality === 'low'); } catch (err) { console.warn('[butterflies]', err); butterflies.clear(); }
+    try { wlife.setMap(id, mb.perches, quality === 'low', { bounds: b, anchor: spotXZ(id, MAPS[id].start) }); } catch (err) { console.warn('[waterlife]', err); wlife.clear(); }
     try { const pd = mb.puddles; if (quality === 'high' && pd) mirror.set(pd.meshes, pd.y, pd.uniforms); else mirror.clear(); } catch (err) { console.warn('[mirror]', err); mirror.clear(); }
     setFadeables(mb.fadeables);
     waters = (mb.water || []).filter(Boolean);
@@ -3671,10 +3674,11 @@ void main() {
     const list = mode === 'battle' ? bents : ents;
     if (!frozen) for (const e of list.values()) stepEnt(e, dt, now);
     if (mb && mb.update && mode === 'world') { try { mb.update(now / 1000, dt); } catch (err) { console.warn(err); mb.update = null; } }
-    if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); koiSet = true; } }
+    if (!koiSet && mb && mb.waterMap) { const wmap = mb.waterMap(); if (wmap) { koi.setMap(wmap, quality === 'low'); try { wlife.setWater(wmap); } catch (err) { console.warn('[waterlife]', err); } koiSet = true; } }
     koi.update(dt, now, nightK, motionOff(), mode === 'world');
     birds.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     butterflies.update(dt, now, nightK, motionOff(), mode === 'world', ents);
+    wlife.update(dt, now, nightK, motionOff(), mode === 'world', ents);
     if (arenaSet && arenaSet.update && mode === 'battle') { try { arenaSet.update(now / 1000, dt); } catch (err) { console.warn(err); arenaSet.update = null; } }
     // 镜头
     if (mode === 'world') {

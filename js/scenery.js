@@ -51,6 +51,7 @@ export async function buildMap(T, id, ctx = {}) {
     mb = assemble(B);
     mb.blooms = B.blooms;
     mb.puddles = B.puddles || null;
+    mb.perches = B.perches || null;
   } else mb = placeholder(T, id, ctx, info);
   if (ctx.night) mb.setNight(true);
   return mb;
@@ -532,6 +533,8 @@ class Builder {
   w(x, z, y = 0) { const v = this._v.set(x, y, z).applyMatrix4(this.M); return [v.x, v.z, v.y]; }
   // 记下一处花（世界坐标）给蝴蝶找：r 花丛半径，h 花的高度（落脚处），h < 0 只在旁边绕、不落
   bloom(x, z, r = 0.4, h = 0.4) { const [wx, wz] = this.w(x, z); this.blooms.push(wx, wz, r, h); }
+  // a spot where a dragonfly can settle (a lotus flower or leaf, a reed head): world x, y, z
+  perch(x, y, z) { const v = this._v.set(x, y, z).applyMatrix4(this.M); (this.perches || (this.perches = [])).push(v.x, v.y, v.z); }
   mat4(x, y, z, sx, sy, sz, rx, ry, rz) { return new this.T.Matrix4().compose(this._v.set(x, y, z), this._q.setFromEuler(this._e.set(rx, ry, rz)), this._s.set(sx, sy, sz)); }
   // 放一个零件：材质桶、几何、颜色、位置、缩放、旋转、选项（uvm/uvr/vy/w/wy/base/ao）
   p(mk, geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, o) {
@@ -1868,10 +1871,12 @@ function lotus(B, x, z, s = 1, flower = false) {
   const K = B.K;
   if (!K.LILY) { K.LILY = new B.T.CylinderGeometry(1, 1, 0.02, B.low ? 10 : 16, 1, false, 0.3, Math.PI * 2 - 0.6); K.LILY.userData.shared = true; }
   B.p('leaf', K.LILY, '#4f9a50', x, 0.06, z, 0.26 * s, 1, 0.26 * s, 0, (x * 7 + z * 3) % 6.28, 0, { w: 0.15, vy: [0.8, 1.1] });
+  if (!flower && (Math.round(x * 13 + z * 7) & 3) === 0) B.perch(x + 0.12 * s, 0.075, z - 0.05 * s);
   if (flower) {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; B.p('leaf', K.cone(5), i % 2 ? '#f6a9bf' : '#f08aa6', x + Math.cos(a) * 0.05 * s, 0.2, z + Math.sin(a) * 0.05 * s, 0.045 * s, 0.14 * s, 0.03 * s, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, { w: 0.2 }); }
     B.p('leaf', K.ICO1, '#f3d35a', x, 0.2, z, 0.035 * s, 0.03 * s, 0.035 * s, 0, 0, 0, { w: 0.2 });
     B.p('leaf', K.cyl(1, 1, 5), '#4f8a46', x, 0.12, z, 0.012, 0.16, 0.012, 0, 0, 0, { w: 0.2 });
+    B.perch(x + 0.09 * s, 0.2 + 0.062 * s, z);
   }
 }
 // reed clump: tall arching blades (the grass tuft shapes stretched up) round a few cattails, a thin stem with a
@@ -1892,6 +1897,7 @@ function reeds(B, x, z, n = 9, s = 1) {
     B.p('grass', K.SPH, '#6e4a2c', tx - Math.sin(lx) * 0.105 * s, ty + 0.105 * s, pz, 0.024 * s, 0.014 * s, 0.024 * s, 0, 0, lx, { w: 1.0, ao: false });
     B.p('grass', K.SPH, '#6e4a2c', tx + Math.sin(lx) * 0.005 * s, ty - 0.005 * s, pz, 0.024 * s, 0.014 * s, 0.024 * s, 0, 0, lx, { w: 1.0, ao: false });
     B.p('grass', K.cone(4), '#b7ad7a', tx - Math.sin(lx) * 0.15 * s, ty + 0.15 * s, pz, 0.006 * s, 0.08 * s, 0.006 * s, 0, 0, lx, { w: 1.0 });
+    if (i === 0) B.perch(tx - Math.sin(lx) * 0.19 * s, ty + 0.19 * s, pz);
   }
 }
 
@@ -2656,11 +2662,11 @@ function goldRail(B, p0, p1, y, hh = 0.26) {
 // toward both ends; outer skin, inner skin above the deck, the rim between them, a gold band under the rim and
 // the deck planks. Indexed, so the skin shades smooth
 function hullGeo(T, L, bw, h, o = {}) {
-  const N = o.n || 26, t = 0.05, E = o.taper ?? 0.95, rise = o.rise ?? 0.36, keel = -0.3;
+  const N = o.n || 26, t = o.t ?? 0.05, E = o.taper ?? 0.95, rise = o.rise ?? 0.36, dk = o.dk ?? 1, keel = -0.3 * dk, M = o.mid ?? 1.0, fb = o.top ?? 0.06;
   const half = x => { const u = Math.max(0, (Math.abs(x) - (L / 2 - E)) / E); return Math.max(0.025, (bw / 2) * Math.sqrt(Math.max(0, 1 - u * u))); };
-  const topY = x => { const u = Math.max(0, (Math.abs(x) - 1.0) / (L / 2 - 1.0)); return h + 0.06 + rise * u * u; };
+  const topY = x => { const u = Math.max(0, (Math.abs(x) - M) / (L / 2 - M)); return h + fb + rise * u * u; };
   const lift = x => { const u = Math.abs(x) / (L / 2); return 1 - 0.6 * u * u * u * u; };
-  const prof = [[1, null], [1, 0.02], [0.9, -0.15], [0.62, -0.25], [0.3, -0.29]];
+  const prof = [[1, null], [1, 0.02 * dk], [0.9, -0.15 * dk], [0.62, -0.25 * dk], [0.3, -0.29 * dk]];
   const cols = [...prof.map(([f, y]) => [-f, y]), [0, keel], ...prof.slice().reverse().map(([f, y]) => [f, y])], nc = cols.length;
   const X = i => -L / 2 + (L * i) / N;
   const mk = (pos, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
@@ -2754,6 +2760,115 @@ function dragonBoat(B, x, z, o = {}) {
     B.block(-L / 2 - 0.2, -bw / 2, -L / 2 + 0.65, bw / 2);
     B.carveRect(-L / 2 + 0.6, -bw / 2 + 0.06, L / 2 - 0.6, bw / 2 - 0.06);
     B.raise(-L / 2 + 0.5, -bw / 2, L / 2 - 0.5, bw / 2, h);
+  });
+}
+// a small rowboat moored by a pier: plank hull with a dark rubbing strake, floorboards, two thwarts, a pair of
+// oars shipped along the thwarts, thole pins, a coil of rope in the bow and a line to the post. Built in its own
+// group so it can rock on the water. (x, z): middle of the boat; ry: heading of the bow (as B.at); y: its waterline
+// datum (the floorboards' top); o.post: [x, y, z] in world space where the line is tied
+function rowBoat(B, x, z, ry, o = {}) {
+  const K = B.K, T = B.T, L = o.L ?? 1.9, bw = o.bw ?? 0.64, y0 = o.y ?? -0.03, name = o.name || 'rowboat';
+  const H = hullGeo(T, L, bw, 0, { n: B.low ? 12 : 18, taper: 0.62, rise: 0.1, mid: 0.3, dk: 0.6, top: 0.13, t: 0.035 });
+  let bow = null;
+  B.group(name, () => {
+    B.at(x, y0, z, ry, () => {
+      B.p('wood', H.skin, '#7b5a3c', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+      B.p('wood', H.rim, '#9a7652', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+      B.p('wood', H.band, '#4f3a28', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false });
+      B.p('wood', prismGeo(T, H.poly, -0.06, 0), '#a98761', 0, 0, 0, 1, 1, 1, 0, 0, 0, { ao: false, uvk: 2.5 });
+      for (const zz of [-0.16, -0.08, 0, 0.08, 0.16]) B.p('wood', K.BOX, '#6e5034', 0, 0.002, zz, 1.0, 0.004, 0.008, 0, 0, 0, { ao: false });
+      for (const xi of [-0.42, 0.3]) {
+        const w = 2 * (H.half(xi) - 0.03);
+        B.p('wood', K.BOX, '#b08b63', xi, 0.08, 0, 0.13, 0.025, w);
+        for (const sz of [-1, 1]) B.p('wood', K.BOX, '#7b5a3c', xi, 0.04, sz * (w / 2 - 0.02), 0.06, 0.08, 0.03);
+      }
+      for (const sz of [-1, 1]) {
+        const zz = sz * (H.half(0.02) - 0.02);
+        B.p('bronze', K.cyl(1, 1, 6), '#3a3330', 0.02, H.topY(0.02) + 0.03, zz, 0.011, 0.06, 0.011);
+        // oar: shaft along the thwarts, blade toward the stern
+        tube(B, 'wood', [0.68, 0.11, sz * 0.12], [-0.6, 0.1, sz * 0.1], 0.013, '#a07c55', 1, 6);
+        B.p('wood', K.BOX, '#9c7a55', -0.72, 0.1, sz * 0.1, 0.27, 0.012, 0.075, 0, sz * 0.04, 0);
+        B.p('wood', K.cyl(1, 1, 6), '#6e5034', 0.72, 0.112, sz * 0.122, 0.016, 0.08, 0.016, 0, 0, Math.PI / 2);
+      }
+      const bx = L / 2 - 0.3;
+      for (let i = 0; i < 3; i++) B.p('cloth', K.ring(0.2, 16), i % 2 ? '#c8b287' : '#b8a27a', bx, 0.012 + i * 0.018, 0, 0.075 - i * 0.01, 0.075 - i * 0.01, 0.075 - i * 0.01, Math.PI / 2, 0, 0, { ao: false });
+      B.p('bronze', K.ring(0.25, 12), '#3a3330', L / 2 - 0.13, H.topY(L / 2 - 0.13) - 0.01, 0, 0.022, 0.022, 0.022, 0, 0, 0);
+      bow = B.w(L / 2 - 0.13, 0, H.topY(L / 2 - 0.13) - 0.02);
+    });
+    if (o.post && bow) { // the mooring line, sagging a little
+      const a = [bow[0], bow[2], bow[1]], b = o.post, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05, (a[2] + b[2]) / 2];
+      tube(B, 'cloth', a, m, 0.008, '#b8a27a', 1, 5); tube(B, 'cloth', m, b, 0.008, '#b8a27a', 1, 5);
+      B.p('cloth', K.ring(0.35, 10), '#b8a27a', b[0], b[1], b[2], 0.05, 0.05, 0.03, Math.PI / 2, 0, 0, { ao: false });
+    }
+  });
+  if (B.ctx.reduceMotion) return;
+  // rock gently: a slow roll about the keel, a little pitch, a small bob, all round the middle of the boat
+  // (the group holds world-space parts, so it turns by Ry(ry) * local roll and pitch * Ry(-ry) about the boat's middle)
+  let hold = null;
+  const P = new T.Vector3(x, y0, z), R = new T.Vector3(), eu = new T.Euler(), ql = new T.Quaternion(), Q = new T.Quaternion();
+  const qy = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), ry), qyi = qy.clone().invert();
+  B.onUpdate(t => {
+    if (!hold) { hold = B.root.getObjectByName(name); if (!hold) return; }
+    ql.setFromEuler(eu.set(Math.sin(t * 0.83) * 0.03, 0, Math.sin(t * 1.1 + 0.7) * 0.016));
+    Q.copy(qy).multiply(ql).multiply(qyi);
+    hold.quaternion.copy(Q);
+    R.copy(P).applyQuaternion(Q);
+    hold.position.set(P.x - R.x, P.y - R.y + Math.sin(t * 1.4) * 0.012, P.z - R.z);
+  });
+}
+// the envoys' gifts just landed on a pier: a slatted crate with a red lacquered, brass-cornered chest on it, an
+// iron-bound sea chest beside it and a rolled foreign carpet. (x, z): middle of the pile; y: the pier top
+function giftPile(B, x, y, z, ry = 0) {
+  const K = B.K;
+  B.at(x, y, z, ry, () => {
+    B.p('wood', K.BOX, '#b9976a', 0, 0.2, 0, 0.52, 0.4, 0.42);
+    for (const yy of [0.07, 0.2, 0.33]) for (const sx of [-1, 1]) B.p('wood', K.BOX, '#8f6f48', sx * 0.262, yy, 0, 0.006, 0.012, 0.43);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('wood', K.BOX, '#9c7a50', sx * 0.245, 0.2, sz * 0.195, 0.036, 0.405, 0.036);
+    B.p('cloth', K.BOX, '#c9b58c', 0.07, 0.2, 0, 0.026, 0.41, 0.43);
+    B.at(-0.02, 0.4, 0.01, 0.2, () => { // red lacquered chest with a domed lid
+      B.p('lacquer', K.BOX, '#7c2620', 0, 0.11, 0, 0.44, 0.22, 0.3);
+      B.p('lacquer', K.cyl(1, 1, 16), '#8a2c24', 0, 0.22, 0, 0.06, 0.44, 0.15, 0, 0, Math.PI / 2);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { B.p('gold', K.BOX, '#c9952e', sx * 0.205, 0.11, sz * 0.135, 0.04, 0.226, 0.04); B.p('gold', K.BOX, '#c9952e', sx * 0.205, 0.006, sz * 0.135, 0.045, 0.014, 0.045); }
+      for (const sx of [-0.12, 0.12]) B.p('gold', K.cyl(1, 1, 16), '#d9a83a', sx, 0.222, 0, 0.066, 0.025, 0.156, 0, 0, Math.PI / 2);
+      B.p('gold', K.BOX, '#d9a83a', 0, 0.18, 0.152, 0.06, 0.07, 0.008);
+      B.p('bronze', K.BOX, '#2b2622', 0, 0.172, 0.157, 0.014, 0.022, 0.004);
+    });
+    B.at(0, 0, 0.66, 0, () => { // iron-bound sea chest, the lock toward the walkway
+      B.p('wood', K.BOX, '#4b3122', 0, 0.15, 0, 0.36, 0.3, 0.56);
+      B.p('wood', K.BOX, '#563a28', 0, 0.315, 0, 0.37, 0.04, 0.57);
+      for (const zz of [-0.2, 0, 0.2]) B.p('bronze', K.BOX, '#2e2b29', 0, 0.168, zz, 0.372, 0.345, 0.026);
+      B.p('gold', K.BOX, '#c9952e', -0.184, 0.24, 0.1, 0.008, 0.06, 0.05);
+      for (const sz of [-1, 1]) B.p('bronze', K.ring(0.18, 12), '#2e2b29', 0, 0.2, sz * 0.29, 0.04, 0.04, 0.04);
+    });
+    // rolled carpet: red with a dark spiral end and gold bands
+    B.p('cloth', K.cyl(1, 1, 14), '#8e2b2b', -0.02, 0.085, -0.5, 0.085, 0.62, 0.085, 0, 0, Math.PI / 2);
+    for (const sx of [-1, 1]) {
+      B.p('cloth', K.cyl(1, 1, 14), '#d9b45a', -0.02 + sx * 0.25, 0.085, -0.5, 0.088, 0.04, 0.088, 0, 0, Math.PI / 2);
+      B.p('cloth', K.cyl(1, 1, 14), '#4a1a1c', -0.02 + sx * 0.311, 0.085, -0.5, 0.08, 0.004, 0.08, 0, 0, Math.PI / 2);
+    }
+    B.block(-0.3, -0.62, 0.3, 0.96);
+  });
+}
+// a brass telescope on a wooden tripod (an envoy's gift), pointed out over the water. yaw: where it points
+function telescope(B, x, y, z, yaw = 0, s = 1) {
+  const K = B.K, A = [0, 0.92 * s, 0];
+  B.at(x, y, z, 0, () => {
+    for (let i = 0; i < 3; i++) {
+      const a = yaw + Math.PI + (i - 1) * 2.0944, f = [Math.sin(a) * 0.3 * s, 0, Math.cos(a) * 0.3 * s];
+      tube(B, 'wood', f, A, 0.017 * s, '#5a3a26', 0.7, 6);
+      B.p('gold', K.cyl(1, 1, 8), '#a87c34', f[0], 0.02 * s, f[2], 0.021 * s, 0.04 * s, 0.021 * s);
+    }
+    B.p('gold', K.SPH, '#b98d3e', A[0], A[1], A[2], 0.042 * s, 0.036 * s, 0.042 * s);
+    const pt = 0.2, d = [Math.sin(yaw) * Math.cos(pt), Math.sin(pt), Math.cos(yaw) * Math.cos(pt)];
+    const at = k => [A[0] + d[0] * k * s, A[1] + 0.045 * s + d[1] * k * s, A[2] + d[2] * k * s];
+    tube(B, 'gold', at(-0.5), at(-0.44), 0.018 * s, '#8a6a32', 1, 10);
+    tube(B, 'gold', at(-0.44), at(-0.1), 0.026 * s, '#c79a46', 1, 12);
+    tube(B, 'gold', at(-0.1), at(0.3), 0.037 * s, '#b98d3e', 1, 12);
+    tube(B, 'gold', at(0.3), at(0.56), 0.05 * s, '#c79a46', 1, 12);
+    for (const [k, r] of [[-0.1, 0.044], [0.3, 0.058], [0.55, 0.056]]) tube(B, 'gold', at(k - 0.012), at(k + 0.012), r * s, '#8a6a32', 1, 12);
+    tube(B, 'matte', at(0.562), at(0.566), 0.044 * s, '#1c2833', 1, 12);
+    B.p('gold', K.BOX, '#8a6a32', A[0], A[1] + 0.025 * s, A[2], 0.03 * s, 0.05 * s, 0.03 * s);
+    B.circ(0, 0, 0.34 * s);
   });
 }
 // 石舫：白石船身 + 舱房（卷棚顶）；沿 x，船头朝 +x
@@ -3535,6 +3650,9 @@ function buildYingtai(B) {
   B.carveRect(-0.9, 9.8, 0.9, 10.62, 0);
   B.raise(-0.9, 9.8, 0.9, 10.62, H);
   dragonBoat(B, 0, 10.8, { h: 0.22, gap: 0.9 });
+  // a small rowboat tied to the pier's north-west post, and the envoys' gifts just landed on the pier's east side
+  rowBoat(B, -2.38, 9.05, -Math.PI / 2, { post: [-1.67, 0.38, 9.98] });
+  giftPile(B, 1.22, H, 8.95, 0);
   for (const sx of [-1, 1]) palaceLamp(B, sx * 1.45, 7.78, 0.9, H);
   const br = zigBridge(B, [[0, 7.5], [0, 7.2], [-1.6, 5.6], [0, 4.2], [-1, 3.0], [-1, 2.45]], { w: 1.8, h: H, y0: LAKE });
   {
@@ -3557,6 +3675,7 @@ function buildYingtai(B) {
     for (const sx of [-1, 1]) palaceLamp(B, sx * 3.55, -2.75, 0.85);
   });
   for (const sx of [-1, 1]) pot(B, sx * 1.85, -1.95, sx < 0 ? '#f4a9bd' : '#f6d36b', 1.25);
+  telescope(B, 2.65, 0.5, -3.45, 0.7); // the envoys' brass telescope on the terrace, pointed out over the lake
   // ---- 院心：宫灯、花树 ----
   for (const sx of [-1, 1]) {
     palaceLamp(B, sx * 2.5, 1.2, 1.0);

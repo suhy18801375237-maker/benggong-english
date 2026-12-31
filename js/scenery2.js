@@ -34,6 +34,7 @@ export async function buildMap(T, id, ctx = {}) {
     BUILDERS[id](B);
     mb = assemble(B);
     mb.blooms = B.blooms;
+    mb.perches = B.perches || null;
     // 个别 fadeable 的触发盒要收窄（例：机房只在人走进屋里时才淡，站门口不淡）
     if (B.fadeClip) for (const f of mb.fadeables) if (f.box && B.fadeClip[f.name]) B.fadeClip[f.name](f.box);
   } else mb = placeholder(T, id, ctx, info);
@@ -489,6 +490,8 @@ class Builder {
   w(x, z, y = 0) { const v = this._v.set(x, y, z).applyMatrix4(this.M); return [v.x, v.z, v.y]; }
   // 记下一处花（世界坐标）给蝴蝶找：r 花丛半径，h 花的高度（落脚处），h < 0 只在旁边绕、不落
   bloom(x, z, r = 0.4, h = 0.4) { const [wx, wz] = this.w(x, z); this.blooms.push(wx, wz, r, h); }
+  // a spot where a dragonfly can settle (a lotus flower or leaf, a reed head): world x, y, z
+  perch(x, y, z) { const v = this._v.set(x, y, z).applyMatrix4(this.M); (this.perches || (this.perches = [])).push(v.x, v.y, v.z); }
   mat4(x, y, z, sx, sy, sz, rx, ry, rz) { return new this.T.Matrix4().compose(this._v.set(x, y, z), this._q.setFromEuler(this._e.set(rx, ry, rz)), this._s.set(sx, sy, sz)); }
   // 放一个零件：材质桶、几何、颜色、位置、缩放、旋转、选项（uvm/uvr/vy/w/wy/base/ao）
   p(mk, geo, col, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, o) {
