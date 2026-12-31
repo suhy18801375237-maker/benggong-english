@@ -541,9 +541,29 @@ body:has(.k-title, .k-res, .k-rank, .k-chapter, .k-end) .w-labels { opacity: 0; 
 .k-endc.has-art .k-ch-b { font-size: 48px; }
 @keyframes end-art { from { opacity: 0; filter: brightness(1.6) blur(6px); transform: scale(1.03); } to { opacity: 1; filter: none; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .k-endart img { animation: none; } }
+/* Ending reveal: the picture settles, the title is stamped, the numbers rise, then the fate book is read out line by
+   line. The buttons come early so nobody has to wait for the whole show. */
+.k-endc > .k-ch-a { animation: kEndRise 0.6s 0.9s ease-out both; }
+.k-endc > .k-ch-b { animation: kEndStamp 0.55s 1.15s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.k-endc > .k-rank-c { animation: kEndRise 0.6s 1.5s ease-out both; }
+.k-endc > .k-endstats > div { animation: kEndRise 0.5s ease-out both; }
+.k-endc > .k-endstats > div:nth-child(1) { animation-delay: 1.8s; }
+.k-endc > .k-endstats > div:nth-child(2) { animation-delay: 1.95s; }
+.k-endc > .k-endstats > div:nth-child(3) { animation-delay: 2.1s; }
+.k-endc > .k-endstats > div:nth-child(4) { animation-delay: 2.25s; }
+.k-endc > .k-fate { animation: kEndRise 0.6s 2.5s ease-out both; }
+.k-endc .k-frow { animation: kEndRise 0.45s ease-out both; animation-delay: calc(2.85s + var(--i, 0) * 0.22s); }
+.k-endc > .k-affd, .k-endc > .k-teaser { animation: kEndRise 0.6s ease-out both; animation-delay: calc(3.05s + var(--after, 0) * 0.22s); }
+.k-endc > .k-end-btns { animation: kEndFade 0.5s 1.6s ease-out both; }
+.k-endc .k-frow, .k-endc > .k-affd, .k-endc > .k-teaser { scroll-margin-bottom: 120px; } /* keep the line above the button bar */
+@keyframes kEndRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes kEndStamp { from { opacity: 0; transform: scale(1.35); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes kEndFade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .k-endc > *, .k-endc .k-frow, .k-endc > .k-endstats > div { animation: none !important; } }
 .k-gal > div.lock b { color: #8a7c69; }
 #app:has(.k-intro, .k-edict, .k-fade) .k-menu { visibility: hidden; }
 body:has(.k-intro, .k-edict, .k-fade, .k-endc) .w-labels { opacity: 0; }
+body:has(.k-endc) .k-hud { opacity: 0; pointer-events: none; transition: opacity 0.4s; } /* the ending owns the screen */
 @media (max-width: 560px) {
   .k-menu { gap: 6px; }
   .k-menu button { width: 44px; height: 44px; font-size: 13.5px; }

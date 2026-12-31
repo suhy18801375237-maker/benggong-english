@@ -1590,15 +1590,41 @@ function endingCard({ id, def, rows, rank, aff }) {
       h('div', {}, h('b', {}, String(S.stats.n)), h('small', {}, '一共答题')),
       h('div', {}, h('b', {}, `${S.stats.n ? Math.round((S.stats.ok / S.stats.n) * 100) : 0}%`), h('small', {}, '答对')),
       h('div', {}, h('b', {}, `${g.length}/${ENDINGS.length}`), h('small', {}, '结局图鉴'))),
-    rows.length ? h('div', { class: 'k-fate' }, h('b', {}, '命运簿 · 众人的结局'), rows.map(r => h('div', { class: 'k-frow' }, h('span', {}, r.who), h('small', {}, r.text)))) : null,
-    ppl.length ? h('p', { class: 'k-affd' }, '情分：', ppl.map(k => h('span', { class: (aff[k] || 0) >= 0 ? 'up' : 'down' }, `${CAST[k].n} ${affLabel(aff[k] || 0)}`))) : null,
-    cold ? h('p', { class: 'k-teaser' }, '慈宁宫里，没有一个人站出来替你说话。——可这一回，你还可以重来：去把那些愿意为你作证的人，一个个找回来。') : null,
+    rows.length ? h('div', { class: 'k-fate' }, h('b', {}, '命运簿 · 众人的结局'), rows.map((r, i) => h('div', { class: 'k-frow', style: `--i:${i}` }, h('span', {}, r.who), h('small', {}, r.text)))) : null,
+    ppl.length ? h('p', { class: 'k-affd', style: `--after:${rows.length}` }, '情分：', ppl.map(k => h('span', { class: (aff[k] || 0) >= 0 ? 'up' : 'down' }, `${CAST[k].n} ${affLabel(aff[k] || 0)}`))) : null,
+    cold ? h('p', { class: 'k-teaser', style: `--after:${rows.length}` }, '慈宁宫里，没有一个人站出来替你说话。——可这一回，你还可以重来：去把那些愿意为你作证的人，一个个找回来。') : null,
     h('div', { class: 'k-end-btns' },
       cold ? h('button', { class: 'k-btn gold', type: 'button', 'data-k': 'go' }, '从第六章开头重来') : h('button', { class: 'k-btn gold', type: 'button', 'data-k': 'go' }, '留在宫里'),
       h('button', { class: 'k-btn ghost', type: 'button', 'data-k': 'share' }, '分享卡'),
       h('button', { class: 'k-btn ghost', type: 'button', 'data-k': 'gal' }, '结局图鉴')));
   app.append(el);
   sfx(cold ? 'lose' : 'reward');
+  // Staged reveal (the CSS times it): the title lands with a thud and the numbers count up as they rise.
+  if (!reduceMotion()) {
+    setTimeout(() => { if (el.isConnected) sfx('hit'); }, 1150);
+    const nums = el.querySelectorAll('.k-endstats b');
+    const countUp = (b, delay) => {
+      const m = /^(\d+)(%?)$/.exec(b.textContent.trim());
+      if (!m || +m[1] === 0) return;
+      const to = +m[1], suf = m[2];
+      b.textContent = `0${suf}`;
+      setTimeout(() => {
+        const t0 = performance.now();
+        const step = now => { const k = Math.min(1, (now - t0) / 900); b.textContent = `${Math.round(to * (1 - (1 - k) ** 3))}${suf}`; if (k < 1 && b.isConnected) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      }, delay);
+    };
+    if (nums[1]) countUp(nums[1], 1950);
+    if (nums[2]) countUp(nums[2], 2100);
+    // Follow the fate book down as its lines appear, until the player scrolls or touches the card themselves.
+    let follow = true;
+    const stop = () => { follow = false; };
+    for (const ev of ['wheel', 'touchstart', 'keydown', 'mousedown']) el.addEventListener(ev, stop, { passive: true });
+    el.querySelectorAll('.k-frow, .k-affd, .k-teaser').forEach((r, i) => {
+      const at = r.classList.contains('k-frow') ? 3100 + i * 220 : 3350 + rows.length * 220;
+      setTimeout(() => { if (follow && el.isConnected && el.scrollHeight > el.clientHeight + 4) r.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, at);
+    });
+  }
   return new Promise(res => el.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => { if (b.dataset.k === 'gal') { galleryView(); return; } if (b.dataset.k === 'share') { shareView('ending'); return; } el.remove(); res(); })));
 }
 // ---------- 分享卡：殿选初封、第一次自称「本宫」、结局 ----------
@@ -2550,7 +2576,7 @@ const DBG = {
   reset: () => { noSave = true; localStorage.removeItem(KEY); localStorage.removeItem(KEY_V1); location.reload(); },
   play: steps => play(steps), runBeat, startChapter, travel, applyBeat, save, fight, examItems,
   say: st => say(st), narrate: t => narrate(t), close: () => closeDlg(), tapEnt: id => onEnt(id),
-  ask: (id, o = {}) => askItemQ(ITEMS[id], o), askStory: st => askStory(st), item: id => ITEMS[id],
+  ask: (id, o = {}) => askItemQ(ITEMS[id], o), askStory: st => askStory(st), endCard: id => endingCard({ id, def: CH.fin && CH.fin.endings && CH.fin.endings[id], rows: fateRows(CHAPTER_ORDER, true), rank: S.rank, aff: { ...S.aff } }), item: id => ITEMS[id],
   setBeat: id => { setBeat(id); applyBeat(); },
   // 跳到某章某节点（不播放）；之后可以 runBeat()
   goto: async (ch, beat) => { await jumpTo(ch); if (beat) { setBeat(beat); applyBeat(); } },
