@@ -1801,6 +1801,7 @@ const MATE_PRO = {
   he: { hp: 0.95, atk: 0.7, def: 1.05, spd: 0.95, style: 'medic', skn: { grace: '施针', quip: '讲医理', cite: '引《本草》' } },
 };
 const skName = (B, e) => ((unitOf(B, e.u) || {}).skn || {})[e.skill] || SKILLS[e.skill].n;
+const shadeHex = (hex, f) => (f === 1 || !/^#[0-9a-f]{6}$/i.test(hex) ? hex : '#' + [1, 3, 5].map(i => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * f))).toString(16).padStart(2, '0')).join(''));
 function makeUnits(def, { weaken = 0 } = {}) {
   const units = [{ id: 'me', side: 'a', name: meName(), kind: 'lady', col: RANK_ROBE[S.rank], rank: S.rank, model: modelFor('me', S.rank), lv: S.lvl, ...statsAt(S.lvl), ctl: 'me' }];
   const mates = def.solo ? [] : def.mates || activeParty().slice(0, 2);
@@ -1824,7 +1825,14 @@ function makeUnits(def, { weaken = 0 } = {}) {
     if (role === 'boss' && weaken) st.mhp = Math.round(st.mhp * (1 - weaken));
     seq[k] = (seq[k] || 0) + 1;
     const nm = f.name || c.n || k;
-    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind: f.kind || c.kind || 'maid', col: f.col || c.col || '#888', rank: c.rank, mods: f.kind ? f.mods || '' : c.mods || '', old: !!c.old, cast: f.cast, model: f.kind ? null : modelFor(f.cast || ''), voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale: role === 'boss' ? 1.25 : f.scale || 1, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
+    // Two or more of the same foe: vary robe shade and height a little, and give every second official glasses,
+    // so a squad reads as different people rather than copies.
+    const dup = cnt[k] > 1 && role !== 'boss' ? seq[k] - 1 : 0, kind = f.kind || c.kind || 'maid';
+    let mods = f.kind ? f.mods || '' : c.mods || '';
+    if (dup % 2 === 1 && kind === 'official' && !mods.split(',').includes('glasses')) mods = mods ? `${mods},glasses` : 'glasses';
+    const col = shadeHex(f.col || c.col || '#888888', [1, 0.86, 1.13, 0.93, 1.07][dup % 5]);
+    const scale = role === 'boss' ? 1.25 : (f.scale || 1) * [1, 0.95, 1.04, 0.97, 1.02][dup % 5];
+    units.push({ id: `e${i}`, side: 'e', lv, ...st, kind, col, rank: c.rank, mods, old: !!c.old, cast: f.cast, model: f.kind ? null : modelFor(f.cast || ''), voice: c.voice, acts: f.acts, lines: T(f.lines), boss: role === 'boss', scale, name: cnt[k] > 1 ? `${nm}${'甲乙丙丁戊'[seq[k] - 1]}` : nm });
   });
   return units;
 }
