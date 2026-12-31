@@ -3526,6 +3526,47 @@ function buildHougong(B) {
 }
 
 // ---------- 储英殿（殿选）----------
+// A Beijing covered cart left unhitched outside a gate (candidates and their families came to the palace in these):
+// two big spoked wheels with iron tyres, a cloth cabin under a barrel roof that juts forward over the door, the
+// door curtain rolled half up, small latticed side windows, and two long shafts resting on a trestle, with a
+// stepping stool by the door. Shafts toward local +z
+function beijingCart(B, x, z, ry = 0, o = {}) {
+  const K = B.K, cloth = o.col || '#2f4a6e', roof = o.roof || '#283d5a', wd = '#5a4030', dk = '#3b2a1e', iron = '#3c3a36', R = 0.56, W = 0.66, by = R + 0.06;
+  B.at(x, 0, z, ry, () => {
+    for (const sx of [-1, 1]) { // wheels: felloe, iron tyre, hub, spokes
+      const wx = sx * W;
+      B.p('wood', K.ring(0.11, 36), wd, wx, R, 0, R - 0.04, R - 0.04, 0.55, 0, Math.PI / 2, 0);
+      B.p('matte', K.ring(0.05, 36), iron, wx, R, 0, R, R, 1.25, 0, Math.PI / 2, 0);
+      B.p('wood', K.cyl(0.8, 1, 12), dk, wx + sx * 0.05, R, 0, 0.1, 0.24, 0.1, 0, 0, -sx * Math.PI / 2); // tapers outward
+      B.p('matte', K.cyl(1, 1, 12), iron, wx + sx * 0.16, R, 0, 0.06, 0.03, 0.06, 0, 0, Math.PI / 2);
+      for (let i = 0; i < (B.low ? 10 : 16); i++) { const a = (i / (B.low ? 10 : 16)) * Math.PI * 2; B.beam('wood', [wx, R, 0], [wx, R + Math.sin(a) * (R - 0.07), Math.cos(a) * (R - 0.07)], 0.026, wd); }
+    }
+    B.p('wood', K.cyl(1, 1, 8), dk, 0, R, 0, 0.045, 2 * W + 0.12, 0.045, 0, 0, Math.PI / 2); // axle
+    B.p('wood', K.BOX, dk, 0, by, -0.15, 1.0, 0.08, 1.64);                               // bed
+    for (const sx of [-1, 1]) B.p('wood', K.cyl(0.6, 1, 8), wd, sx * 0.36, by - 0.03, 0.75, 0.035, 3.3, 0.035, Math.PI / 2, 0, 0); // shafts, out to z 2.4
+    B.p('cloth', K.BOX, cloth, 0, by + 0.42, -0.33, 0.92, 0.76, 1.16);                    // cabin
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) B.p('wood', K.BOX, dk, sx * 0.46, by + 0.42, -0.33 + sz * 0.58, 0.04, 0.78, 0.04);
+    B.p('cloth', K.cyl(1, 1, 18), roof, 0, by + 0.8, -0.13, 0.52, 1.66, 0.22, Math.PI / 2, 0, 0); // barrel roof, jutting forward
+    B.p('wood', K.BOX, dk, 0, by + 0.8, 0.7, 1.06, 0.04, 0.04);
+    // the door: dark doorway, curtain rolled half up, a red cord
+    B.p('matte', K.BOX, '#16110d', 0, by + 0.32, 0.255, 0.5, 0.5, 0.01);
+    B.p('cloth', K.BOX, roof, 0, by + 0.66, 0.262, 0.54, 0.26, 0.012);
+    B.p('cloth', K.cyl(1, 1, 10), roof, 0, by + 0.53, 0.27, 0.035, 0.56, 0.035, 0, 0, Math.PI / 2);
+    B.p('cloth', K.BOX, '#b8352a', 0.22, by + 0.48, 0.275, 0.012, 0.12, 0.012, 0, 0, 0, { w: 0.4, wy: -1 });
+    for (const sx of [-1, 1]) { // side windows: dark glass-less opening with a wooden lattice
+      B.p('matte', K.BOX, '#1c1612', sx * 0.462, by + 0.5, -0.3, 0.01, 0.24, 0.32);
+      for (const d of [-0.08, 0, 0.08]) B.p('wood', K.BOX, wd, sx * 0.468, by + 0.5, -0.3 + d, 0.008, 0.24, 0.012);
+      B.p('wood', K.BOX, wd, sx * 0.468, by + 0.5, -0.3, 0.008, 0.012, 0.32);
+    }
+    // trestle under the shaft ends
+    B.p('wood', K.BOX, dk, 0, by - 0.1, 2.05, 0.96, 0.06, 0.06);
+    for (const sx of [-1, 1]) for (const dz of [-1, 1]) B.p('wood', K.BOX, dk, sx * 0.4, (by - 0.12) / 2, 2.05 + dz * 0.08, 0.05, by - 0.08, 0.05, dz * 0.22, 0, 0);
+    // stepping stool by the door
+    B.p('wood', K.BOX, '#6b4a34', 0.62, 0.22, 0.6, 0.42, 0.05, 0.26);
+    for (const sx of [-1, 1]) B.p('wood', K.BOX, '#5a3c2a', 0.62 + sx * 0.17, 0.1, 0.6, 0.05, 0.2, 0.22);
+    B.block(-0.9, -1.0, 0.9, 2.2);
+  });
+}
 function buildXuanxiu(B) {
   const K = B.K, low = B.low, TH = 1.2;
   const EX = 14.3, NZ = -11.3, SZ = 10.3;
@@ -3604,6 +3645,9 @@ function buildXuanxiu(B) {
   // bird stands by the rockeries: a white-eye on the west, a hwamei on the east
   cageStand(B, -10.7, 5.5, 0.4, 'whiteeye');
   cageStand(B, 10.7, 5.5, Math.PI - 0.4, 'hwamei');
+  // outside the gate: the covered carts the candidates came in, unhitched along the wall, shafts toward the gate
+  beijingCart(B, -5.0, 11.6, Math.PI / 2);
+  beijingCart(B, 5.4, 11.75, -Math.PI / 2 - 0.1, { col: '#3e5048', roof: '#33433b' });
   // 墙外的树：从北墙、东西墙头探出来，给院子一点纵深
   B.group('trees-out', () => {
     for (const [x, z, s] of [[-9.5, -12.1, 1.2], [-3.2, -12.3, 1.05], [3.6, -12.2, 1.15], [9.8, -12.0, 1.2]]) pine(B, x, z, s, { block: false });
